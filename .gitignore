@@ -1,0 +1,17 @@
+# Dependencies and build output
+node_modules/
+dist/
+
+# Local tooling and crash dumps
+.playwright-mcp/
+*.stackdump
+*.log
+
+# Pre-refactor safety copy (delete once the tactical-turns work is accepted)
+.backup-pre-tactical/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
