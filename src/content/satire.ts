@@ -733,7 +733,7 @@ export const DECK_KIT_CATALOG: Record<DeckKitId, DeckKitDef> = {
       'bilge_overdrive',
       'dry_deck_bonus',
       'ship_ai_demo',
-      'calendar_blockade',
+      'full_stack_overhaul',
       'calendar_hijack',
     ],
   },
@@ -788,6 +788,26 @@ export const SLACK_CHANNEL_QUOTES: string[] = [
 ];
 
 export const PERK_CATALOG: PerkDef[] = [
+  {
+    id: 'combo_architect',
+    name: 'Matrix-Org Lanyard',
+    relicIcon: '🔗',
+    tagline: 'Cross-Functional combos pay double',
+    description:
+      'Your Cross-Functional combo bonuses are doubled: +$150K for a second kind of action in a turn, +$300K for a third.',
+    costCashK: 120,
+    unlockedByDefault: true,
+  },
+  {
+    id: 'storm_chaser',
+    name: 'Waterproof Offer Letter',
+    relicIcon: '🌊',
+    tagline: 'Your Hazard Pay counts one flood stage higher',
+    description:
+      'You earn Hazard Pay as if the ship were one flood stage deeper: +15% on every payout from the very first round, and more as it floods.',
+    costCashK: 130,
+    unlockedByDefault: true,
+  },
   {
     id: 'servant_leadership',
     name: 'Split Mechanical Keyboard',
@@ -1010,7 +1030,7 @@ export const CAMPAIGN_SHIPS: ShipConfig[] = [
     opponentCount: 3,
     startBaseOfferK: 250,
     specialRule: 'classic',
-    specialRuleLabel: '⚓ Dual Victory: Out-earn all Escapees OR Stay & Reinforce 4/4 Rooms to Save the Ship!',
+    specialRuleLabel: '⚓ Bank a chopper seat (Top Earner gets +25%), or stay and Reinforce 7 of 9 rooms to Save the Ship!',
     chopperSchedule: [
       { chopperNumber: 1, arrivalSprint: 5, title: 'Startup EM @ DryLand AI', bonusK: 0 },
       { chopperNumber: 2, arrivalSprint: 8, title: 'Principal EM @ CloudRaft', bonusK: 420 },
@@ -1024,13 +1044,13 @@ export const CAMPAIGN_SHIPS: ShipConfig[] = [
     index: 1,
     id: 'series_a_cruiser',
     name: 'M.V. Series A Pivot',
-    subtitle: 'Quarter 2 of 5 • Promotion Quota: $1,500K TC',
+    subtitle: 'Quarter 2 of 5 • Promotion Quota: $9,500K TC',
     decks: 3,
     opponentCount: 3,
     startBaseOfferK: 250,
     specialRule: 'deck1_bulkhead',
     specialRuleLabel: '🔧 Pressurized Lower Deck: Green Fix plays on Deck 1 pay +$75K extra!',
-    quotaCompK: 1500,
+    quotaCompK: 9500,
     chopperSchedule: [
       { chopperNumber: 1, arrivalSprint: 5, title: 'Lateral EM @ SteadyBoat', bonusK: 0 },
       { chopperNumber: 2, arrivalSprint: 8, title: 'Director of Eng @ CloudRaft', bonusK: 480 },
@@ -1038,7 +1058,7 @@ export const CAMPAIGN_SHIPS: ShipConfig[] = [
     ],
     cliffs: [],
     description:
-      'Board Quota Review at end of Quarter 2 ($1,500K Cumulative TC)! Choppers land Turns 5, 8 & 11.',
+      'Board Quota Review at end of Quarter 2 ($9,500K Cumulative TC): two early choppers will not get you there. Choppers land Rounds 5, 8 & 11.',
   },
   {
     index: 2,
@@ -1063,13 +1083,13 @@ export const CAMPAIGN_SHIPS: ShipConfig[] = [
     index: 3,
     id: 'unicorn_liner',
     name: 'M.S. Pre-IPO Roadshow',
-    subtitle: 'Quarter 4 of 5 • Executive Quota: $4,200K TC',
+    subtitle: 'Quarter 4 of 5 • Executive Quota: $21,000K TC',
     decks: 3,
     opponentCount: 3,
     startBaseOfferK: 270,
     specialRule: 'volatile_demos',
     specialRuleLabel: '💣 Roadshow Volatility: AI Shortcuts pay +$85K extra & splash +1🌊 adjacent on burst!',
-    quotaCompK: 4200,
+    quotaCompK: 21000,
     chopperSchedule: [
       { chopperNumber: 1, arrivalSprint: 5, title: 'Staff EM @ RaftCorp', bonusK: 0 },
       { chopperNumber: 2, arrivalSprint: 8, title: 'VP Platform @ HyperBoat', bonusK: 600 },
@@ -1077,7 +1097,7 @@ export const CAMPAIGN_SHIPS: ShipConfig[] = [
     ],
     cliffs: [],
     description:
-      'Executive Promotion Gate ($4,200K Cumulative TC)! High-stakes AI Shortcuts & Turn 5 / 8 / 11 Choppers.',
+      'Executive Promotion Gate ($21,000K Cumulative TC)! High-stakes AI Shortcuts & Round 5 / 8 / 11 Choppers.',
   },
   {
     index: 4,
@@ -1089,7 +1109,7 @@ export const CAMPAIGN_SHIPS: ShipConfig[] = [
     startBaseOfferK: 290,
     specialRule: 'storm_surge',
     specialRuleLabel: '🌊 Category-5 Storm: After Turn 7, ocean swells add +1🌊 to a Lower Room each turn!',
-    quotaCompK: 7200,
+    quotaCompK: 28000,
     chopperSchedule: [
       { chopperNumber: 1, arrivalSprint: 5, title: 'Principal Lead @ RaftCorp', bonusK: 0 },
       { chopperNumber: 2, arrivalSprint: 8, title: 'SVP Platform @ HyperBoat', bonusK: 700 },

@@ -29,7 +29,9 @@ export type PerkId =
   | 'incident_airpods'
   | 'lounge_black_card'
   | 'burner_github'
-  | 'strict_linter_ci';
+  | 'strict_linter_ci'
+  | 'combo_architect'
+  | 'storm_chaser';
 
 export type GadgetId =
   | 'bilge_vacuum'
@@ -397,6 +399,10 @@ export interface ManagerState {
   skeletonKeyActive: boolean;
   /** Used the Galley Double Shot this turn. */
   doubleShotUsed: boolean;
+  /** Action categories used so far this turn (drives the Cross-Functional combo). */
+  turnCategories?: string[];
+  /** Elite rival (later ships): +1 MP per turn and a better earn rate. */
+  elite?: boolean;
   declinedChopperCount: number;
   status: 'active' | 'escaped' | 'sunk';
   escapedChopperIndex: number | null;

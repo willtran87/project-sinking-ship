@@ -60,9 +60,25 @@ A **round** is one turn for each manager, then a **Ship Phase**.
 - **Leak choices (on site):** Fix it Right, AI Patch, or Git Blame.
 - **Cards** print a range: `ON-SITE` (stand in the room), `REACH 1` (your room or one next door), `REMOTE` (anywhere). If you are out of range but have the MP, playing the card walks you there first.
 
+### Greed vs. the hull
+
+- **Hazard Pay:** every payout grows by 15% per flood stage (0 to 4), for everyone. The lower the ship sits, the more each action is worth, and the closer you are to losing all of it.
+- **Sprint Goal:** each round has one public bonus (fix a named leak, or use a named station). The first manager to do it takes the money.
+- **Cross-Functional combo:** the second *different* kind of action in a turn (fix, hype, network, sabotage, ops) pays `+$75K`; a third pays `+$150K`.
+- **Card keywords:** Fix cards pay **Dry Run** `+$50K` for leaving a wet room completely dry; Hype cards pay **Viral** `+$45K` per rival standing in the room; Network and Sabotage cards pay **Leverage** `+$60K` while you are not the `$TC` leader.
+- **Flood track and bank preview:** the HUD shows water aboard against the sink line, and what boarding the current chopper would bank versus staying.
+- **Build perks:** *Matrix-Org Lanyard* doubles combo bonuses; *Waterproof Offer Letter* counts your Hazard Pay one flood stage higher.
+- **Elite rival:** from the fourth ship on, one rival gets `+1 🥾` per turn and a better earn rate.
+
+### Seeded voyages and local stats
+
+- Add `?daily` to the URL for the day's shared seed, or `?seed=1234` to replay a specific voyage.
+- Each finished voyage is logged to this browser's `localStorage` only (nothing is sent anywhere). Run `ssTelemetry()` in the browser console for pick counts and win rates per card, station and leak choice.
+
 ## Winning
 
-- **Escape:** collect all 3 badges (Hype, Impact, Network; later choppers also need gold seals), reach the Helipad, and Stake a Seat before liftoff. Highest `$TC` on the pad wins the seat. Leaving early is safe but can be out-earned by a rival who escapes later.
+- **Escape:** collect all 3 badges (Hype, Impact, Network; later choppers also need gold seals), reach the Helipad, and Stake a Seat before liftoff. Highest `$TC` on the pad wins the seat. A seat is always a win. If nobody who escapes after you out-earns you, you also collect the **Top Earner** bonus (+25%).
+- **Career quotas:** cumulative `$TC` gates at the end of Quarters 2 and 4 are set so that safe early exits alone will not clear them. Sooner or later you have to stay aboard longer than is comfortable.
 - **Save the ship:** from Round 6, hold 7 of 9 rooms Reinforced (at least 4 of them your own work) with every room at 1 water or less.
 - The ship sinks when 5 rooms are submerged or the hull takes on too much water overall.
 

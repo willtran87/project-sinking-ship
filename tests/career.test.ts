@@ -93,7 +93,9 @@ describe('4-Way Tactical Hand, 3-Badge Portfolio & Helipad $TC Bidding', () => {
     expect(events.some((e) => e.type === 'ship_phase_start')).toBe(true);
     expect(events.some((e) => e.type === 'chopper_escape' && e.managerId === 'justin')).toBe(true);
     expect(sim.outcome).toBe('player_escaped');
-    expect(sim.player.compEarnedK).toBe(expectedComp);
+    // Nobody who escapes later can out-earn $9,950K, so the Top Earner bonus (+25%) applies.
+    expect(sim.topEarnerBonusK).toBe(Math.round(expectedComp * 0.25));
+    expect(sim.player.compEarnedK).toBe(expectedComp + sim.topEarnerBonusK);
     expect(sim.evaluateVoyageMedals().some((m) => m.id === 'hostile_outbidder')).toBe(true);
   });
 
@@ -335,7 +337,9 @@ describe('4-Way Tactical Hand, 3-Badge Portfolio & Helipad $TC Bidding', () => {
     simOutbid.managers[whaleId].baseOfferK = 2400;
 
     simOutbid.endPlayerTurn();
-    expect(simOutbid.outcome).toBe('player_outbid_post_exit');
+    // Banking is safe: escaping is still a win, but being out-earned forfeits the Top Earner bonus.
+    expect(simOutbid.outcome).toBe('player_escaped');
+    expect(simOutbid.topEarnerBonusK).toBe(0);
     expect(simOutbid.outbidByRivalId).not.toBeNull();
     expect(simOutbid.managers[simOutbid.outbidByRivalId!].compEarnedK).toBeGreaterThan(
       simOutbid.player.compEarnedK,

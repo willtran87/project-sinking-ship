@@ -450,6 +450,169 @@ describe('Contested objectives', () => {
   });
 });
 
+describe('Push-your-luck layer: Hazard Pay, Sprint Goals and the Cross-Functional combo', () => {
+  it('raises every payout as the ship floods', () => {
+    const sim = freshSim(300, 'justin');
+    expect(sim.floodStage).toBe(0);
+    expect(sim.hazardPayMult).toBe(1);
+    const before = sim.player.baseOfferK;
+    expect(sim.addBaseOffer('justin', 200)).toBe(200);
+    expect(sim.player.baseOfferK).toBe(before + 200);
+
+    // 12 units of water aboard = flood stage 2 = +30%.
+    sim.getRoom('infra')!.water = 4;
+    sim.getRoom('bilge')!.water = 4;
+    sim.getRoom('cargo')!.water = 4;
+    expect(sim.floodStage).toBe(2);
+    expect(sim.hazardPayMult).toBeCloseTo(1.3);
+    expect(sim.addBaseOffer('justin', 200)).toBe(260);
+    // Penalties and tiny amounts are not scaled.
+    expect(sim.addBaseOffer('justin', -100)).toBe(-100);
+  });
+
+  it('pays the Sprint Goal once, to the first manager who completes it', () => {
+    const sim = freshSim(301, 'justin');
+    sim.rivalAutoplayEnabled = false;
+    sim.roundBounty = { kind: 'station', roomId: 'promenade', title: 'test goal', rewardK: 180, claimedBy: null };
+    place(sim, 'justin', 'promenade');
+    const before = sim.player.baseOfferK;
+    const events = sim.useRoomStation('promenade');
+    expect(events.some((e) => e.type === 'action_fx' && e.popText.includes('SPRINT GOAL'))).toBe(true);
+    expect(sim.roundBounty!.claimedBy).toBe('justin');
+    expect(sim.player.baseOfferK).toBeGreaterThanOrEqual(before + 120 + 180);
+
+    // A fresh goal is rolled every round.
+    sim.endPlayerTurn();
+    expect(sim.roundBounty === null || sim.roundBounty.claimedBy === null).toBe(true);
+
+    // Fix goals are claimed by fixing that room (card or leak choice), not by other actions there.
+    const sim2 = freshSim(302, 'justin');
+    sim2.getRoom('server')!.water = 1;
+    sim2.roundBounty = { kind: 'fix', roomId: 'server', title: 'test goal', rewardK: 200, claimedBy: null };
+    place(sim2, 'justin', 'server');
+    sim2.useRoomStation('server'); // Remote Hotfix is a station, not a fix of this room's leak
+    expect(sim2.roundBounty!.claimedBy).toBeNull();
+    expect(sim2.executeDirectPrincipledFix('server').length).toBeGreaterThan(0);
+    expect(sim2.roundBounty!.claimedBy).toBe('justin');
+  });
+
+  it('rewards mixing action types in one turn, but not repeating one', () => {
+    const sim = freshSim(303, 'justin');
+    sim.roundBounty = null;
+    place(sim, 'justin', 'promenade');
+    sim.getRoom('promenade')!.water = 1;
+
+    // Hype (Stage Demo) then Fix (leak choice) in the same turn = Cross-Functional.
+    const first = sim.useRoomStation('promenade');
+    expect(first.some((e) => e.type === 'action_fx' && e.popText.includes('CROSS-FUNCTIONAL'))).toBe(false);
+    const second = sim.executeDirectPrincipledFix('promenade');
+    expect(second.some((e) => e.type === 'action_fx' && e.popText.includes('CROSS-FUNCTIONAL +$75K'))).toBe(true);
+
+    // Two fixes in a row: no combo.
+    const sim2 = freshSim(304, 'justin');
+    sim2.roundBounty = null;
+    place(sim2, 'justin', 'server');
+    sim2.getRoom('server')!.water = 2;
+    sim2.getRoom('galley')!.water = 1;
+    sim2.executeDirectPrincipledFix('server');
+    const again = sim2.executeDirectPrincipledFix('galley');
+    expect(again.length).toBeGreaterThan(0);
+    expect(again.some((e) => e.type === 'action_fx' && e.popText.includes('CROSS-FUNCTIONAL'))).toBe(false);
+
+    // The combo resets every turn.
+    sim.rivalAutoplayEnabled = false;
+    sim.endPlayerTurn();
+    expect(sim.player.turnCategories).toEqual([]);
+  });
+});
+
+describe('Card keywords, build perks and the Elite rival', () => {
+  it('pays DRY RUN, VIRAL and LEVERAGE when their conditions are met', () => {
+    const sim = freshSim(400, 'justin');
+    sim.roundBounty = null;
+    place(sim, 'justin', 'server');
+    const server = sim.getRoom('server')!;
+
+    // DRY RUN: a fix that takes a wet room to 0 water.
+    server.water = 1;
+    expect(sim.getCardSynergy('root_cause_patch', server, 1, 0)).toEqual({ bonusK: 50, label: 'DRY RUN' });
+    expect(sim.getCardSynergy('root_cause_patch', server, 3, 2)).toBeNull();
+    expect(sim.getCardRoomPreviews('root_cause_patch').server.rewardText).toContain('DRY RUN');
+    sim.playerHand[0] = { uid: 'k1', cardId: 'root_cause_patch', played: false };
+    const ev = sim.playHandCard('k1', 'server');
+    expect(ev.some((e) => e.type === 'action_fx' && e.popText.includes('DRY RUN'))).toBe(true);
+
+    // VIRAL: +$45K per rival in the room when you play a Hype card there.
+    place(sim, 'brian', 'server');
+    place(sim, 'michael', 'server');
+    expect(sim.getCardSynergy('ship_ai_demo', server, 0, 0)).toEqual({ bonusK: 90, label: 'VIRAL' });
+    place(sim, 'brian', 'bridge');
+    place(sim, 'michael', 'bridge');
+    expect(sim.getCardSynergy('ship_ai_demo', server, 0, 0)).toBeNull();
+
+    // LEVERAGE: Network / Sabotage cards pay extra only while you trail the leader.
+    sim.managers.brian.baseOfferK = 99999;
+    expect(sim.getCardSynergy('code_audit', server, 0, 0)).toEqual({ bonusK: 60, label: 'LEVERAGE' });
+    sim.player.baseOfferK = 999999;
+    expect(sim.getCardSynergy('code_audit', server, 0, 0)).toBeNull();
+    // Movement cards have no keyword.
+    expect(sim.getCardSynergy('sprint_dash', server, 0, 0)).toBeNull();
+  });
+
+  it('lets perks reshape the run: doubled combos and early Hazard Pay', () => {
+    const plain = new GameSimulation({ shipIndex: 0, playerId: 'justin', seed: 401 });
+    const storm = new GameSimulation({ shipIndex: 0, playerId: 'justin', seed: 401, playerPerks: ['storm_chaser'] });
+    for (const s of [plain, storm]) for (const r of s.rooms) r.water = 0;
+    expect(plain.getHazardPayMultFor('justin')).toBe(1);
+    expect(storm.getHazardPayMultFor('justin')).toBeCloseTo(1.15);
+    expect(storm.getHazardPayMultFor('brian')).toBe(1); // rivals do not share your perk
+    expect(storm.addBaseOffer('justin', 200)).toBe(230);
+
+    const combo = new GameSimulation({ shipIndex: 0, playerId: 'justin', seed: 402, playerPerks: ['combo_architect'] });
+    for (const r of combo.rooms) {
+      r.water = 0;
+      r.crisis = null;
+    }
+    combo.roundBounty = null;
+    place(combo, 'justin', 'promenade');
+    combo.getRoom('promenade')!.water = 1;
+    combo.useRoomStation('promenade');
+    const second = combo.executeDirectPrincipledFix('promenade');
+    expect(second.some((e) => e.type === 'action_fx' && e.popText.includes('CROSS-FUNCTIONAL +$150K'))).toBe(true);
+  });
+
+  it('fields exactly one Elite rival (+1 MP) from the fourth ship on', () => {
+    for (const shipIndex of [0, 1, 2]) {
+      const sim = new GameSimulation({ shipIndex, playerId: 'justin', seed: 500 + shipIndex });
+      expect(sim.activeManagerIds.filter((id) => sim.managers[id].elite).length).toBe(0);
+    }
+    for (const shipIndex of [3, 4]) {
+      const sim = new GameSimulation({ shipIndex, playerId: 'justin', seed: 500 + shipIndex });
+      const elites = sim.activeManagerIds.filter((id) => sim.managers[id].elite);
+      expect(elites.length).toBe(1);
+      expect(sim.managers[elites[0]].isPlayer).toBe(false);
+      expect(sim.managers[elites[0]].maxMp).toBe(MP_PER_TURN + 1);
+      sim.endPlayerTurn();
+      expect(sim.managers[elites[0]].maxMp).toBe(MP_PER_TURN + 1);
+    }
+  });
+
+  it('counts what the player used for local telemetry and explains a sinking', () => {
+    const sim = freshSim(403, 'justin');
+    place(sim, 'justin', 'promenade');
+    sim.useRoomStation('promenade');
+    expect(sim.usageStats['station:stage_demo']).toBe(1);
+
+    // Flood the ship: the post-mortem log says how close the chopper was.
+    sim.rivalAutoplayEnabled = false;
+    for (const r of sim.getWorkingRooms()) r.water = 4;
+    sim.endPlayerTurn();
+    expect(sim.outcome).toBe('ship_sunk');
+    expect(sim.postExitLog.join(' ')).toMatch(/unbanked/);
+    expect(sim.postExitLog.join(' ')).toMatch(/Chopper #1/);
+  });
+});
+
 describe('Rival AI stays inside its budget', () => {
   it('never spends more MP than it has, across many seeded rounds', () => {
     for (let seed = 1; seed <= 12; seed++) {
@@ -480,7 +643,9 @@ describe('Rival AI stays inside its budget', () => {
               actions++;
             }
           } else if (e.type === 'turn_end' && active) {
-            expect(spent).toBeLessThanOrEqual(MP_PER_TURN + bonus);
+            // maxMp is 4, or 5 for the Elite rival on later ships.
+            expect(spent).toBeLessThanOrEqual(sim.managers[active].maxMp + bonus);
+            expect(sim.managers[active].maxMp).toBeLessThanOrEqual(MP_PER_TURN + 1);
             expect(actions).toBeLessThanOrEqual(AP_PER_TURN + 1); // +1: free gadget
             expect(sim.managers[active].mp).toBeGreaterThanOrEqual(0);
             expect(sim.managers[active].ap).toBeGreaterThanOrEqual(0);

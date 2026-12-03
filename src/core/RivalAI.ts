@@ -234,7 +234,24 @@ export class RivalAIController {
       deadline = false,
     ) => {
       if (value <= 0) return;
-      out.push({ key: `${kind}:${roomId}`, roomId, kind, value, needsAp, label, icon, contestable, deadline });
+      // The round's Sprint Goal is extra money on the table for whoever gets there first.
+      const b = sim.roundBounty;
+      const hitsGoal =
+        b &&
+        !b.claimedBy &&
+        b.roomId === roomId &&
+        ((b.kind === 'station' && kind === 'station') || (b.kind === 'fix' && kind === 'fix_room'));
+      out.push({
+        key: `${kind}:${roomId}`,
+        roomId,
+        kind,
+        value: value + (hitsGoal ? 85 : 0),
+        needsAp,
+        label,
+        icon,
+        contestable: contestable || Boolean(hitsGoal),
+        deadline,
+      });
     };
 
     // ---- 1. Chopper timing: head for the Helipad based on MP distance vs the countdown ----
@@ -356,7 +373,14 @@ export class RivalAIController {
       }
 
       // B. Principled fix. (Both this and the AI shortcut telegraph as "Patch Room": players must deduce.)
-      if (room.crisis || room.forecastCrisis || room.water >= 1 || (loyalist && room.patchState !== 'reinforced')) {
+      // Only where there is real work: a leak, a forecast, standing water, or (for loyalists)
+      // a suspect patch to make good. No farming payouts off dry, healthy rooms.
+      if (
+        room.crisis ||
+        room.forecastCrisis ||
+        room.water >= 2 ||
+        (loyalist && room.patchState === 'patched')
+      ) {
         const fixNeedImpact = !m.badges.impact
           ? persona === 'sprinter'
             ? 90

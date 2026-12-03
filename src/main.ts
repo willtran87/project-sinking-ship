@@ -50,9 +50,85 @@ function launchShip(shipIndex: number): void {
     shuffleRooms: career.state.loadout.shuffleRooms,
     grudgeHolders: career.state.grudgeHolders,
     bonusShutters: career.state.bonusShutters,
+    seed: voyageSeedFor(shipIndex),
   });
   playScene?.loadSimulation(sim);
 }
+
+/**
+ * Seeded voyages. `?daily` gives everyone the same ships for the day (seed = YYYYMMDD);
+ * `?seed=1234` replays a specific voyage. With neither, every voyage is random.
+ */
+function voyageSeedFor(shipIndex: number): number | undefined {
+  const params = new URLSearchParams(window.location.search);
+  const explicit = Number(params.get('seed'));
+  if (params.has('seed') && Number.isFinite(explicit) && explicit > 0) return explicit + shipIndex * 7919;
+  if (params.has('daily')) {
+    const d = new Date();
+    const stamp = d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+    return stamp + shipIndex * 7919;
+  }
+  return undefined;
+}
+
+/**
+ * Local-only play telemetry: what was used and how each voyage ended, kept in this
+ * browser's localStorage (never sent anywhere). Call `ssTelemetry()` in the console
+ * for pick counts and win rates per card / station / leak choice.
+ */
+const TELEMETRY_KEY = 'ss_synergy_telemetry_v1';
+interface TelemetryRun {
+  at: string;
+  playerId: ManagerId;
+  ship: number;
+  outcome: string;
+  win: boolean;
+  round: number;
+  compK: number;
+  used: Record<string, number>;
+}
+
+function recordTelemetry(sim: GameSimulation): void {
+  try {
+    const runs: TelemetryRun[] = JSON.parse(localStorage.getItem(TELEMETRY_KEY) ?? '[]');
+    runs.push({
+      at: new Date().toISOString(),
+      playerId: sim.playerId,
+      ship: sim.shipConfig.index,
+      outcome: sim.outcome,
+      win: sim.outcome === 'player_escaped' || sim.outcome === 'player_saved_ship',
+      round: sim.round,
+      compK: sim.player.compEarnedK,
+      used: { ...sim.usageStats },
+    });
+    localStorage.setItem(TELEMETRY_KEY, JSON.stringify(runs.slice(-300)));
+  } catch {
+    // Storage unavailable or full: telemetry is optional.
+  }
+}
+
+(window as unknown as { ssTelemetry: () => unknown }).ssTelemetry = () => {
+  const runs: TelemetryRun[] = JSON.parse(localStorage.getItem(TELEMETRY_KEY) ?? '[]');
+  const rows: Record<string, { uses: number; runs: number; wins: number }> = {};
+  for (const run of runs) {
+    for (const [key, n] of Object.entries(run.used)) {
+      const row = (rows[key] ??= { uses: 0, runs: 0, wins: 0 });
+      row.uses += n;
+      row.runs += 1;
+      if (run.win) row.wins += 1;
+    }
+  }
+  const table = Object.entries(rows)
+    .map(([key, r]) => ({
+      key,
+      uses: r.uses,
+      pickRate: runs.length ? Number((r.runs / runs.length).toFixed(2)) : 0,
+      winRateWhenUsed: r.runs ? Number((r.wins / r.runs).toFixed(2)) : 0,
+    }))
+    .sort((a, b) => b.uses - a.uses);
+  console.table(table);
+  return { voyages: runs.length, wins: runs.filter((r) => r.win).length, table };
+};
 
 const hud = new HudController(appEl, career, {
   onSelectCharacterPreview: (playerId: ManagerId) => {
@@ -259,6 +335,7 @@ game.events.once('ready', () => {
     hud.showHelipadShowdownBanner(winnerId, compK, title, losers);
   };
   playScene.onMatchFinished = (sim) => {
+    recordTelemetry(sim);
     if (sim.outcome === 'player_escaped' || sim.outcome === 'player_saved_ship') {
       const p = sim.player;
       const savedShip = sim.outcome === 'player_saved_ship';

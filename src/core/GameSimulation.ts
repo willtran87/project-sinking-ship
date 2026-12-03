@@ -353,6 +353,7 @@ export class GameSimulation {
     if (otherRooms[1]) otherRooms[1].forecastCrisis = 'sev1_leak';
     if (otherRooms[2]) otherRooms[2].forecastCrisis = 'sev1_leak';
     this.rollDeepForecasts();
+    this.rollRoundBounty();
 
     this.drawPile = this.rng.shuffle(this.playerDeckList);
     this.recomputeGlobalFloodAndTilt();
@@ -557,7 +558,9 @@ export class GameSimulation {
       if (!isPlayer) {
         personaId = hasGrudge ? 'hunter' : personaPool[cpuIdx % personaPool.length];
         agenda =
-          personaId === 'auditor' || id === 'travis'
+          // Only the Auditor persona starts out trying to save the ship. (Travis used to
+          // always be a loyalist, which made every voyage without him far more dangerous.)
+          personaId === 'auditor'
             ? 'turnaround_loyalist'
             : personaId === 'whale'
               ? 'parachute_whale'
@@ -568,6 +571,9 @@ export class GameSimulation {
           cpuPerkId = this.rng.pick(cpuGearPool);
         }
       }
+
+      // From the Pre-IPO ship onward, one rival is an Elite: +1 MP a turn and a better earn rate.
+      const elite = !isPlayer && this.shipConfig.index >= 3 && cpuIdx === 1;
 
       const gDef = GADGET_CATALOG[gadgetId];
       const badges: PortfolioBadges = {
@@ -600,7 +606,8 @@ export class GameSimulation {
       this.managers[id] = {
         id,
         name: prof.name,
-        archetype: prof.archetype,
+        archetype: elite ? `${prof.archetype} ★ Elite` : prof.archetype,
+        elite,
         color: prof.color,
         cssColor: prof.cssColor,
         portraitKey: prof.portraitKey,
@@ -608,8 +615,8 @@ export class GameSimulation {
         deck: homeRoom.deck,
         x: startX,
         roomId: homeRoom.id,
-        mp: MP_PER_TURN,
-        maxMp: MP_PER_TURN,
+        mp: MP_PER_TURN + (elite ? 1 : 0),
+        maxMp: MP_PER_TURN + (elite ? 1 : 0),
         ap: AP_PER_TURN,
         maxAp: AP_PER_TURN,
         badges,
@@ -1874,13 +1881,204 @@ export class GameSimulation {
   }
 
   public static RIVAL_INCOME_SCALE = 0.7;
+  /** The Elite rival (ships 4 and 5) earns closer to a player's rate and gets +1 MP. */
+  public static ELITE_INCOME_SCALE = 0.85;
+  /** Extra comp (as a share of your package) for escaping as the highest-paid escapee. */
+  public static TOP_EARNER_BONUS_RATE = 0.25;
+  public topEarnerBonusK = 0;
+
+  // ==================== PUSH-YOUR-LUCK LAYER: HAZARD PAY, SPRINT GOALS, COMBOS ====================
+
+  /** 0-4. Rises with total water aboard; the hull gives out shortly after stage 4. */
+  public get floodStage(): number {
+    return Math.max(0, Math.min(4, Math.floor(this.totalShipWater / 6)));
+  }
+
+  /** Every payout of $50K or more is multiplied by this (+15% per flood stage). */
+  public get hazardPayMult(): number {
+    return 1 + 0.15 * this.floodStage;
+  }
+
+  /** Hazard Pay as it applies to one manager (the Storm Chaser perk counts one stage higher). */
+  public getHazardPayMultFor(managerId: ManagerId): number {
+    const extra = managerId === this.playerId && this.playerPerks.has('storm_chaser') ? 1 : 0;
+    return 1 + 0.15 * (this.floodStage + extra);
+  }
+
+  /** What the player would bank by boarding the current chopper right now, and what staying is worth. */
+  public getBankPreview(): { chopperNumber: number; bankNowK: number; topEarnerK: number; nextChopperBonusK: number | null } {
+    const h = this.helicopter;
+    const bankNowK = this.calculateLiveCompBreakdown(this.playerId, h.chopperNumber).totalCompK;
+    const next = this.scheduledChoppers.find((c) => !c.departed && c.chopperNumber > h.chopperNumber);
+    return {
+      chopperNumber: h.chopperNumber,
+      bankNowK,
+      topEarnerK: Math.round(bankNowK * GameSimulation.TOP_EARNER_BONUS_RATE),
+      nextChopperBonusK: next ? next.bonusK : null,
+    };
+  }
+
+  /** Counts of what the player actually used this voyage (cards, stations, leak choices) for local telemetry. */
+  public usageStats: Record<string, number> = {};
+
+  private noteUsage(managerId: ManagerId, key: string): void {
+    if (managerId !== this.playerId) return;
+    this.usageStats[key] = (this.usageStats[key] ?? 0) + 1;
+  }
+
+  /**
+   * Card keywords. Each card category has one positional synergy:
+   *  - Fix   -> DRY RUN:  +$50K if the play leaves a wet room completely dry.
+   *  - Hype  -> VIRAL:    +$45K per rival standing in the room (an audience).
+   *  - Network / Sabotage -> LEVERAGE: +$60K while you are NOT the $TC leader.
+   */
+  public getCardSynergy(
+    cardId: DeckCardId,
+    room: RoomState,
+    waterBefore: number,
+    waterAfter: number,
+  ): { bonusK: number; label: string } | null {
+    const def = DECK_CARD_CATALOG[cardId];
+    if (def.selfTarget) return null;
+    if (def.category === 'fix') {
+      return room.deck < this.maxDeck && waterBefore > 0 && waterAfter === 0
+        ? { bonusK: 50, label: 'DRY RUN' }
+        : null;
+    }
+    if (def.category === 'hype') {
+      const audience = this.activeManagerIds.filter(
+        (id) => id !== this.playerId && this.managers[id].status === 'active' && this.managers[id].roomId === room.id,
+      ).length;
+      return audience > 0 ? { bonusK: 45 * audience, label: 'VIRAL' } : null;
+    }
+    return this.getTopLeaderId() !== this.playerId ? { bonusK: 60, label: 'LEVERAGE' } : null;
+  }
+
+  /** This round's public Sprint Goal: one bonus, first manager to do it takes it. */
+  public roundBounty: {
+    kind: 'fix' | 'station';
+    roomId: string;
+    title: string;
+    rewardK: number;
+    claimedBy: ManagerId | null;
+  } | null = null;
+
+  private rollRoundBounty(): void {
+    const leaking = this.getWorkingRooms().filter((r) => r.crisis && r.water < MAX_ROOM_WATER);
+    // Stations that rarely get a visit on their own merits make the best goals.
+    const stationRooms = ['bridge', 'bilge', 'server', 'platform', 'comms', 'promenade', 'infra']
+      .map((id) => this.getRoom(id)!)
+      .filter((r) => r && (r.deck >= this.maxDeck || r.water < MAX_ROOM_WATER));
+    const preferFix = leaking.length > 0 && this.rng.next() < 0.55;
+    if (preferFix) {
+      const room = [...leaking].sort((a, b) => b.water - a.water)[0];
+      this.roundBounty = {
+        kind: 'fix',
+        roomId: room.id,
+        title: `🎯 SPRINT GOAL: fix the ${room.shortName} leak`,
+        rewardK: 200,
+        claimedBy: null,
+      };
+    } else if (stationRooms.length > 0) {
+      const room = this.rng.pick(stationRooms);
+      this.roundBounty = {
+        kind: 'station',
+        roomId: room.id,
+        title: `🎯 SPRINT GOAL: ${room.systemName} in the ${room.shortName}`,
+        rewardK: 180,
+        claimedBy: null,
+      };
+    } else {
+      this.roundBounty = null;
+    }
+  }
+
+  /** Pays the Sprint Goal to the first manager who completes it. Returns the $K paid (0 if not claimed). */
+  private claimBountyIfMatched(managerId: ManagerId, kind: 'fix' | 'station', roomId: string): number {
+    const b = this.roundBounty;
+    if (!b || b.claimedBy || b.kind !== kind || b.roomId !== roomId) return 0;
+    b.claimedBy = managerId;
+    return this.addBaseOffer(managerId, b.rewardK);
+  }
+
+  /**
+   * Cross-Functional combo: each action of a category you have not used yet this turn
+   * pays a bonus (+$75K for the 2nd distinct category, +$150K for the 3rd).
+   */
+  private noteActionCategory(managerId: ManagerId, category: string): number {
+    const m = this.managers[managerId];
+    if (!m) return 0;
+    const used = m.turnCategories ?? [];
+    if (used.includes(category)) return 0;
+    m.turnCategories = [...used, category];
+    const distinct = m.turnCategories.length;
+    if (distinct < 2) return 0;
+    const architect = managerId === this.playerId && this.playerPerks.has('combo_architect') ? 2 : 1;
+    return this.addBaseOffer(managerId, (distinct >= 3 ? 150 : 75) * architect);
+  }
+
+  /** Shared tail for every scoring action: Sprint Goal and combo bonuses, with their pop-ups. */
+  private applyActionBonuses(
+    managerId: ManagerId,
+    category: string,
+    bounty: { kind: 'fix' | 'station'; roomId: string } | null,
+  ): SimAnimEvent[] {
+    const m = this.managers[managerId];
+    const events: SimAnimEvent[] = [];
+    const who = m.isPlayer ? '' : `${m.name}: `;
+    const bountyK = bounty ? this.claimBountyIfMatched(managerId, bounty.kind, bounty.roomId) : 0;
+    if (bountyK > 0) {
+      events.push({
+        type: 'action_fx',
+        actorId: managerId,
+        deck: m.deck,
+        x: m.x,
+        fxKind: 'vest',
+        popText: `${who}🎯 SPRINT GOAL +$${bountyK}K!`,
+        popColor: '#fde047',
+        rewardChip: m.isPlayer ? { kind: 'cash', label: `🎯 +$${bountyK}K` } : undefined,
+      });
+    }
+    const comboK = this.noteActionCategory(managerId, category);
+    if (comboK > 0) {
+      events.push({
+        type: 'action_fx',
+        actorId: managerId,
+        deck: m.deck,
+        x: m.x,
+        fxKind: 'vest',
+        popText: `${who}🔗 CROSS-FUNCTIONAL +$${comboK}K!`,
+        popColor: '#a78bfa',
+        rewardChip: m.isPlayer ? { kind: 'cash', label: `🔗 +$${comboK}K` } : undefined,
+      });
+    }
+    return events;
+  }
+
+  private static readonly STATION_CATEGORY: Record<StationKind, string> = {
+    recruiter_call: 'network',
+    captains_log: 'ops',
+    stake_seat: 'ops',
+    stage_demo: 'hype',
+    ai_demo: 'hype',
+    reassign: 'sabotage',
+    remote_hotfix: 'fix',
+    double_shot: 'ops',
+    harden: 'fix',
+    deep_fix: 'fix',
+    run_pump: 'ops',
+    cargo_crates: 'ops',
+  };
 
   public addBaseOffer(managerId: ManagerId, amountK: number): number {
     const m = this.managers[managerId];
     if (!m || m.status !== 'active') return 0;
     // Rivals no longer burn AP on walking, so their raw payouts are scaled back to keep
     // an early chopper exit competitive with rivals who stay aboard and keep earning.
-    const scaled = !m.isPlayer && amountK > 0 ? amountK * GameSimulation.RIVAL_INCOME_SCALE : amountK;
+    const rivalScale = m.elite ? GameSimulation.ELITE_INCOME_SCALE : GameSimulation.RIVAL_INCOME_SCALE;
+    let scaled = !m.isPlayer && amountK > 0 ? amountK * rivalScale : amountK;
+    // Hazard Pay: the deeper the ship sits, the more every payout is worth (to everyone).
+    if (amountK >= 50) scaled *= this.getHazardPayMultFor(managerId);
     const rounded = Math.round(scaled);
     m.baseOfferK = Math.max(80, m.baseOfferK + rounded);
     return rounded;
@@ -2542,6 +2740,12 @@ export class GameSimulation {
         pv.rewardText = `📅 Act FIRST next round & +$${cash}K`;
       }
 
+      // Show the card's keyword synergy when this play would trigger it.
+      if (pv.valid && pv.rewardText) {
+        const syn = this.getCardSynergy(cardId, room, pv.waterBefore, pv.waterAfter);
+        if (syn) pv.rewardText += ` ✦ ${syn.label} +$${syn.bonusK}K`;
+      }
+
       out[room.id] = finalize(pv);
     }
 
@@ -2964,6 +3168,30 @@ export class GameSimulation {
           },
     });
 
+    this.noteUsage(pid, `card:${slot.cardId}`);
+    const synergy = isMovementTrick ? null : this.getCardSynergy(slot.cardId, room, pv.waterBefore, room.water);
+    if (synergy) {
+      const paid = this.addBaseOffer(pid, synergy.bonusK);
+      events.push({
+        type: 'action_fx',
+        actorId: pid,
+        deck: p.deck,
+        x: p.x,
+        fxKind: 'vest',
+        popText: `✦ ${synergy.label} +$${paid}K!`,
+        popColor: '#5eead4',
+        rewardChip: { kind: 'cash', label: `✦ ${synergy.label} +$${paid}K` },
+      });
+    }
+    if (!isMovementTrick) {
+      events.push(
+        ...this.applyActionBonuses(
+          pid,
+          def.category,
+          def.category === 'fix' ? { kind: 'fix', roomId: room.id } : null,
+        ),
+      );
+    }
     return events;
   }
 
@@ -3296,6 +3524,7 @@ export class GameSimulation {
     else this.commitPlayerAction(managerId);
 
     m.ap -= 1;
+    this.noteUsage(managerId, `station:${kind}`);
     if (GameSimulation.STATION_META[kind].oncePerRound) this.stationClaims[room.id] = managerId;
 
     let popText = '';
@@ -3415,6 +3644,15 @@ export class GameSimulation {
       popColor,
       rewardChip: m.isPlayer && /\+\$/.test(popText) ? { kind: stamp ? 'stamp' : 'cash', label: popText } : undefined,
     });
+    // Pure MP conversions and staking a seat are not "work": no combo or Sprint Goal credit.
+    if (kind !== 'double_shot' && kind !== 'stake_seat') {
+      events.push(
+        ...this.applyActionBonuses(managerId, GameSimulation.STATION_CATEGORY[kind], {
+          kind: 'station',
+          roomId: room.id,
+        }),
+      );
+    }
     return events;
   }
 
@@ -3544,6 +3782,8 @@ export class GameSimulation {
       popColor: '#34d399',
       rewardChip: { kind: tier > 0 ? 'stamp' : 'cash', label: `🛡️ +$${gained}K` },
     });
+    this.noteUsage(pid, 'leak:fix_it_right');
+    events.push(...this.applyActionBonuses(pid, 'fix', { kind: 'fix', roomId: room.id }));
     return events;
   }
 
@@ -3578,6 +3818,8 @@ export class GameSimulation {
       popColor: '#fde047',
       rewardChip: { kind: tier > 0 ? 'stamp' : 'cash', label: `🤫 +$${gained}K` },
     });
+    this.noteUsage(pid, 'leak:ai_patch');
+    events.push(...this.applyActionBonuses(pid, 'hype', null));
     return events;
   }
 
@@ -3633,6 +3875,8 @@ export class GameSimulation {
       popColor: '#38bdf8',
       rewardChip: { kind: 'stamp', label: `🔍 +$${gained}K` },
     });
+    this.noteUsage(pid, 'leak:git_blame');
+    events.push(...this.applyActionBonuses(pid, 'network', null));
     return events;
   }
 
@@ -3867,6 +4111,14 @@ export class GameSimulation {
       popColor = '#e879f9';
     }
 
+    const category =
+      kind === 'fix_room'
+        ? 'fix'
+        : kind === 'ai_shortcut_room' || kind === 'demo_room'
+          ? 'hype'
+          : kind === 'audit_demo'
+            ? 'network'
+            : 'sabotage';
     return [
       ...moveEvents,
       {
@@ -3878,6 +4130,11 @@ export class GameSimulation {
         popText,
         popColor,
       },
+      ...this.applyActionBonuses(
+        rivalId,
+        category,
+        kind === 'fix_room' ? { kind: 'fix', roomId: room.id } : null,
+      ),
     ];
   }
 
@@ -3952,13 +4209,14 @@ export class GameSimulation {
   private beginTurn(id: ManagerId): void {
     const m = this.managers[id];
     if (!m) return;
-    m.maxMp = MP_PER_TURN;
+    m.maxMp = MP_PER_TURN + (m.elite ? 1 : 0);
     m.maxAp = AP_PER_TURN;
     m.mp = m.maxMp;
     m.ap = m.maxAp;
     m.firePoleActive = false;
     m.skeletonKeyActive = false;
     m.doubleShotUsed = false;
+    m.turnCategories = [];
     // A crate that landed at their feet is theirs.
     const here = this.getRoom(m.roomId);
     if (here?.lootCrate) this.collectRoomCrateIfPresent(id, here);
@@ -4416,14 +4674,27 @@ export class GameSimulation {
       .sort((a, b) => this.managers[b].compEarnedK - this.managers[a].compEarnedK);
 
     const topRivalEscapee = escapedRivals[0];
+    // Banking is safe: a seat on the chopper is always a win. What staying aboard longer
+    // buys (at the risk of going down with the ship) is the Top Earner bonus.
     if (topRivalEscapee && this.managers[topRivalEscapee].compEarnedK > p.compEarnedK) {
       this.outbidByRivalId = topRivalEscapee;
       this.postExitLog.push(
-        `💼 ${RIVAL_PROFILES[topRivalEscapee].name} escaped later with $${this.managers[topRivalEscapee].compEarnedK}K (beating your $${p.compEarnedK}K)!`,
+        `💼 ${RIVAL_PROFILES[topRivalEscapee].name} escaped later with $${this.managers[topRivalEscapee].compEarnedK}K (beating your $${p.compEarnedK}K): no Top Earner bonus.`,
       );
-      this.helicopter.phase = 'exhausted';
-      this.outcome = 'player_outbid_post_exit';
-      return;
+    } else {
+      this.topEarnerBonusK = Math.round(p.compEarnedK * GameSimulation.TOP_EARNER_BONUS_RATE);
+      p.compEarnedK += this.topEarnerBonusK;
+      if (p.compBreakdown) {
+        p.compBreakdown = {
+          ...p.compBreakdown,
+          totalCompK: p.compEarnedK,
+          effectiveBaseK: p.compEarnedK,
+          signingCashK: Math.round(p.compEarnedK * 0.28),
+        };
+      }
+      this.postExitLog.push(
+        `👑 TOP EARNER: nobody who got off the ship out-earned you. +$${this.topEarnerBonusK}K bonus!`,
+      );
     }
 
     this.helicopter.phase = 'exhausted';
@@ -4510,6 +4781,20 @@ export class GameSimulation {
       }
       this.sunkScapegoatId = this.playerId;
       this.outcome = this.player.status === 'escaped' ? 'player_escaped' : 'ship_sunk';
+      if (this.outcome === 'ship_sunk') {
+        // Near-miss summary: how close the player was to banking it.
+        const h = this.helicopter;
+        const unbanked = this.calculateLiveCompBreakdown(this.playerId).totalCompK;
+        const away = Math.max(0, h.arrivalSprint - this.sprint);
+        this.postExitLog = [
+          `🌊 Went down in Round ${this.sprint} with $${unbanked}K unbanked.`,
+          h.phase === 'exhausted'
+            ? '🚁 The last chopper had already gone.'
+            : h.phase === 'hovering'
+              ? `🚁 Chopper #${h.chopperNumber} was on the pad. One staked seat would have banked it.`
+              : `🚁 Chopper #${h.chopperNumber} was ${away} round${away === 1 ? '' : 's'} away.`,
+        ];
+      }
       return;
     }
 
@@ -4699,6 +4984,7 @@ export class GameSimulation {
     this.sprint += 1;
     this.stationClaims = {};
     this.captainsLogSeenBy = [];
+    this.roundBounty = null;
 
     if (this.activeEvent) {
       this.activeEvent.turnsLeft -= 1;
@@ -4773,6 +5059,7 @@ export class GameSimulation {
       }
     }
     this.rollDeepForecasts();
+    this.rollRoundBounty();
 
     this.refreshSprintBudgetsForAll();
     if (!skipPlayerHand && this.player.status === 'active') {
@@ -4791,7 +5078,7 @@ export class GameSimulation {
       m.embargoActive = false;
       if (m.status !== 'active') continue;
       // MP/AP themselves refresh at the start of each manager's own turn (beginTurn).
-      m.maxMp = MP_PER_TURN;
+      m.maxMp = MP_PER_TURN + (m.elite ? 1 : 0);
       m.maxAp = AP_PER_TURN;
       m.recruiterCalledThisSprint = false;
     }

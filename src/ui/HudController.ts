@@ -1949,6 +1949,40 @@ export class HudController {
       sim.activeEvent
         ? `<span class="event-pill" title="${attr(sim.activeEvent.detail)}">${cleanHudText(sim.activeEvent.title)}</span>`
         : '',
+      // Sprint Goal: one public bonus per round, first manager to do it takes it.
+      sim.roundBounty
+        ? sim.roundBounty.claimedBy
+          ? `<span class="event-pill" style="opacity:0.55" title="This round's Sprint Goal is gone">GOAL CLAIMED BY ${attr(RIVAL_PROFILES[sim.roundBounty.claimedBy].name.toUpperCase())}</span>`
+          : `<span class="event-pill" title="First manager to do it this round takes the bonus">${cleanHudText(sim.roundBounty.title)} +$${Math.round(sim.roundBounty.rewardK * sim.hazardPayMult)}K</span>`
+        : '',
+      // Flood track: how deep the ship sits, where it sinks, and what Hazard Pay that buys.
+      (() => {
+        const water = sim.totalShipWater;
+        const sinkAt = sim.sinkTotalWaterThreshold;
+        const stage = sim.floodStage;
+        const cells = [0, 1, 2, 3, 4]
+          .map((i) => {
+            const filled = water >= (i + 1) * 6 || (i === 4 && water >= sinkAt);
+            const partial = !filled && water > i * 6;
+            const color = i >= 4 ? '#ef4444' : i >= 3 ? '#fb923c' : '#38bdf8';
+            return `<span style="display:inline-block;width:11px;height:7px;margin-right:2px;border:1px solid ${color};background:${filled ? color : partial ? color + '66' : 'transparent'}"></span>`;
+          })
+          .join('');
+        const mult = sim.getHazardPayMultFor(sim.playerId);
+        const danger = stage >= 3;
+        return `<span class="event-pill" style="${danger ? 'border-color:#ef4444;color:#fecaca' : ''}" title="Water aboard: ${water} of ${sinkAt} before the hull gives out (or ${sim.submergedRoomCount} of ${sim.sinkSubmergedThreshold} rooms submerged). Every payout is multiplied by Hazard Pay while the ship sits this low.">FLOOD ${cells} ${water}/${sinkAt}${mult > 1 ? ` · HAZARD PAY x${mult.toFixed(2)}` : ''}</span>`;
+      })(),
+      // Leave now or stay: what the next chopper banks, and what holding out is worth.
+      (() => {
+        const p = sim.player;
+        if (p.status !== 'active' || sim.helicopter.phase === 'exhausted' || !sim.hasAllBadges(sim.playerId)) return '';
+        const bank = sim.getBankPreview();
+        const stay =
+          bank.nextChopperBonusK !== null
+            ? ` · STAY: NEXT CHOPPER +$${bank.nextChopperBonusK}K`
+            : ' · LAST CHOPPER';
+        return `<span class="event-pill" title="Boarding Chopper #${bank.chopperNumber} banks your package safely. If nobody who escapes later out-earns you, Top Earner adds +$${bank.topEarnerK}K. Staying aboard keeps earning (with Hazard Pay) but the ship may sink first.">BANK #${bank.chopperNumber}: $${bank.bankNowK}K (+$${bank.topEarnerK}K TOP EARNER)${stay}</span>`;
+      })(),
       relicsHtml ? `<div class="relic-strip">${relicsHtml}</div>` : '',
     ].filter(Boolean);
 

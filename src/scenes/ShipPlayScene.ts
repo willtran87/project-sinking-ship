@@ -3405,6 +3405,27 @@ export class ShipPlayScene extends Phaser.Scene implements SceneToHudHooks, HudT
         );
       }
 
+      // Sprint Goal marker: a pulsing gold tag on the room that holds this round's bonus.
+      const goal = this.sim.roundBounty;
+      if (goal && !goal.claimedBy && goal.roomId === room.id && !this.heldWater) {
+        const gx = Math.round(rx + room.width / 2);
+        const gy = Math.round(ry + 24);
+        const pulse = 0.72 + 0.28 * Math.sin(t * 5);
+        fg.fillStyle(0x422006, 0.92);
+        fg.fillRoundedRect(gx - 46, gy - 8, 92, 16, 4);
+        fg.lineStyle(1.6, 0xfde047, pulse);
+        fg.strokeRoundedRect(gx - 46, gy - 8, 92, 16, 4);
+        this.drawLabel(
+          `goal_lbl_${room.id}`,
+          gx,
+          gy,
+          `◎ GOAL +$${Math.round(goal.rewardK * this.sim.hazardPayMult)}K`,
+          '#fef08a',
+          '7.5px',
+          usedLabels,
+        );
+      }
+
       if (room.lootCrate) {
         const lootDef = LOOT_ITEM_CATALOG[room.lootCrate];
         // The crate takes the hazard slot when it is free, otherwise the spot just west of it.
