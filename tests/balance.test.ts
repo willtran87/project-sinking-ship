@@ -3,8 +3,8 @@ import { MANAGER_IDS } from '../src/core/rules';
 import { STRATEGIES, simulate } from './support/sim';
 
 /**
- * Monte Carlo guard rails. Each scripted player takes one seat against three computer rivals for
- * many five-voyage careers. A "fair share" win rate is 25%.
+ * Monte Carlo guard rails. Each scripted player takes one seat against the five computer rivals for
+ * many five-voyage careers. A "fair share" win rate is one in six, about 17%.
  * Print the full table with: npx vite-node tests/support/report.ts
  */
 const RUNS = 400;
@@ -22,7 +22,7 @@ describe('balance', () => {
 
   it('rewards a player who reads the room like the best rival does', () => {
     const rates = perSeat('likeTravis').map((r) => r.winRate);
-    expect(Math.min(...rates)).toBeGreaterThan(0.25);
+    expect(Math.min(...rates)).toBeGreaterThan(0.2);
   });
 
   it('keeps voyages short and the ship in real danger', () => {

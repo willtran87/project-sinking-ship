@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { Career, MANAGER_IDS, ROOMS, SeededRng, TUNING, Voyage, type Choice, type ManagerId } from '../src/core/rules';
+import {
+  Career,
+  MANAGER_IDS,
+  ROOMS,
+  SeededRng,
+  TUNING,
+  Voyage,
+  type Choice,
+  type ManagerId,
+} from '../src/core/rules';
 import { decideRivals, isDoomed, slackOf } from '../src/core/rivals';
 
-const all = (c: Choice): Record<ManagerId, Choice> => ({ justin: c, brian: c, michael: c, travis: c });
+const all = (c: Choice): Partial<Record<ManagerId, Choice>> => Object.fromEntries(MANAGER_IDS.map((id) => [id, c]));
 
 /** Play fresh leaks with `choice` (staying through bursts) until `done` says stop or the voyage ends. */
 function playUntil(v: Voyage, choice: Choice, done: (v: Voyage) => boolean): void {
@@ -29,9 +38,9 @@ describe('a voyage', () => {
   it('pays only the patchers and returns the card to the deck when the patch vote wins', () => {
     const v = new Voyage(7, 1);
     const room = v.current!.roomId;
-    const rec = v.resolve({ justin: 'fix', brian: 'patch', michael: 'patch', travis: 'patch' });
+    const rec = v.resolve({ justin: 'fix', brian: 'patch', michael: 'patch', travis: 'patch', tim: 'fix', girish: 'patch' });
     expect(rec.result).toBe('patched');
-    expect(rec.paidK).toEqual({ justin: 0, brian: 100, michael: 100, travis: 100 });
+    expect(rec.paidK).toEqual({ justin: 0, brian: 100, michael: 100, travis: 100, tim: 0, girish: 100 });
     expect(v.drawPile).toContain(room);
     expect(v.patched.has(room)).toBe(true);
     expect(v.rooms[room]).toBe('patched');
@@ -40,16 +49,16 @@ describe('a voyage', () => {
   it('pays only the fixers and removes the card when the fix vote wins', () => {
     const v = new Voyage(7, 1);
     const room = v.current!.roomId;
-    const rec = v.resolve({ justin: 'fix', brian: 'fix', michael: 'fix', travis: 'patch' });
+    const rec = v.resolve({ justin: 'fix', brian: 'fix', michael: 'fix', travis: 'patch', tim: 'fix', girish: 'patch' });
     expect(rec.result).toBe('fixed');
-    expect(rec.paidK).toEqual({ justin: 50, brian: 50, michael: 50, travis: 0 });
+    expect(rec.paidK).toEqual({ justin: 50, brian: 50, michael: 50, travis: 0, tim: 50, girish: 0 });
     expect(v.drawPile).not.toContain(room);
     expect(v.rooms[room]).toBe('fixed');
   });
 
   it('gives a tied vote to the fix', () => {
     const v = new Voyage(7, 1);
-    const rec = v.resolve({ justin: 'fix', brian: 'fix', michael: 'patch', travis: 'patch' });
+    const rec = v.resolve({ justin: 'fix', brian: 'fix', michael: 'patch', travis: 'patch', tim: 'fix', girish: 'patch' });
     expect(rec.result).toBe('fixed');
     expect(v.managers.michael.payK).toBe(0);
   });
@@ -83,7 +92,7 @@ describe('a voyage', () => {
     playUntil(v, 'patch', () => false);
     expect(v.outcome).toBe('sunk');
     expect(v.bursts).toBe(TUNING.maxHull);
-    for (const id of MANAGER_IDS) {
+    for (const id of v.crew) {
       expect(v.managers[id].status).toBe('sunk');
       expect(v.managers[id].bankedK).toBe(0);
     }
@@ -94,7 +103,7 @@ describe('a voyage', () => {
     playUntil(v, 'fix', () => false);
     expect(v.outcome).toBe('port');
     expect(v.turn).toBe(ROOMS.length);
-    for (const id of MANAGER_IDS) {
+    for (const id of v.crew) {
       expect(v.managers[id].status).toBe('port');
       expect(v.managers[id].bankedK).toBe(ROOMS.length * 50);
     }
@@ -170,10 +179,24 @@ describe('a career', () => {
       career.record(v);
     }
     expect(career.history.length).toBe(TUNING.voyages);
-    for (const id of MANAGER_IDS) {
+    for (const id of career.crew) {
       expect(career.totals[id]).toBe(career.history.reduce((a, h) => a + h.bankedK[id], 0));
     }
     const rank = career.ranking();
-    expect(career.totals[rank[0]]).toBeGreaterThanOrEqual(career.totals[rank[3]]);
+    expect(rank.length).toBe(MANAGER_IDS.length);
+    expect(career.totals[rank[0]]).toBeGreaterThanOrEqual(career.totals[rank[rank.length - 1]]);
+  });
+});
+
+describe('a crew', () => {
+  it('is all six managers unless a smaller one is named', () => {
+    const v = new Voyage(3, 1);
+    expect(v.crew).toEqual(MANAGER_IDS);
+    expect(Object.keys(v.managers).length).toBe(6);
+    const small: ManagerId[] = ['brian', 'tim', 'girish'];
+    const career = new Career(7, small);
+    const w = career.nextVoyage();
+    expect(w.aboard).toEqual(small);
+    expect(Object.keys(career.totals).sort()).toEqual([...small].sort());
   });
 });

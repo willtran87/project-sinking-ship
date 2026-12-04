@@ -1,6 +1,6 @@
 # S.S. Synergy: Last One Down
 
-A ten-minute push-your-luck game. You are one of four engineering managers on an AI-hyped cruise ship that is taking on water. Vibe coding pays now and comes back worse. Real engineering pays less and lasts. Get rich, then resign before she sinks.
+A ten-minute push-your-luck game. You are one of six engineering managers on an AI-hyped cruise ship that is taking on water. Vibe coding pays now and comes back worse. Real engineering pays less and lasts. Get rich, then resign before she sinks.
 
 **Play it in your browser:** https://willtran87.github.io/project-sinking-ship/
 
@@ -24,9 +24,9 @@ A career is five voyages. The richest manager at the end wins.
 - **Later voyages pay more** (up to double on the fifth) and start with leaks the last team already vibe-coded.
 - **The deck is open information:** the top bar shows how many cards are left, how many are vibe-coded leaks, and the chance the next flip is a burst.
 
-### The four managers
+### The six managers
 
-You play one; the computer plays the other three. Each rival has a tell:
+All six sail on every voyage. You play one; the computer plays the other five. Each rival has a tell:
 
 | Manager | Tell |
 | --- | --- |
@@ -34,6 +34,8 @@ You play one; the computer plays the other three. Each rival has a tell:
 | **Brian**, the Hype Man | Votes Vibe Code almost every time, even when it dooms the ship. Stays too long. |
 | **Michael**, the Closer | Engineers only to save his own skin. Resigns at the first burst. |
 | **Travis**, the Steady Hand | Vibe codes while there is room, engineers when one more would doom the ship. Last to resign. |
+| **Tim**, the Captain | Engineers early to keep her afloat and never leaves her. If she sinks, he sinks with her. |
+| **Girish**, the Intellectual | Does the maths and never wavers. Engineers only when one more would doom her; resigns once the odds turn. |
 
 ### Controls
 
@@ -65,7 +67,7 @@ npx vite-node tests/support/report.ts
 ```
 src/
   core/rules.ts      the whole rule set: deck, votes, bursts, voyages, career (no rendering)
-  core/rivals.ts     the three computer managers and their temperaments
+  core/rivals.ts     the computer managers and their temperaments
   content/lines.ts   manager profiles, reactions, first-run coaching text
   ui/app.ts          voyage screen and summaries (plain DOM)
   ui/styles.css      in-game styling
@@ -87,16 +89,16 @@ docs/
 
 ### Balance at a glance
 
-From `tests/support/report.ts`, against three computer rivals (a fair share is 25%):
+From `tests/support/report.ts`, against the five computer rivals (a fair share is one in six, about 17%):
 
 | How you play | Career win rate |
 | --- | --- |
 | Always vibe code, never resign | 0% |
-| Always vibe code, resign at the last moment | 0 to 3% |
-| Always engineer | 33 to 43% |
-| Vote the way Travis does | 39 to 62% |
+| Always vibe code, resign at the last moment | 0% |
+| Always engineer | 21 to 43% |
+| Vote the way Travis does | 26 to 38% |
 
-About two thirds of voyages make port with someone aboard, a voyage lasts about ten flips, and the average voyage sees two bursts. The computer managers are not evenly matched with each other: Travis wins most all-computer careers and Brian almost none.
+About five in six voyages make port with someone aboard, a voyage lasts about ten flips, and the average voyage sees two bursts. The computer managers are not evenly matched with each other: Travis wins the most all-computer careers, then Girish and Tim, and Brian almost none.
 
 ## The earlier tactical game
 

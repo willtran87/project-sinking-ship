@@ -156,7 +156,7 @@ export class TitleScreen {
       }
       return;
     }
-    const idx = ['1', '2', '3', '4'].indexOf(e.key);
+    const idx = MANAGER_IDS.map((_, i) => String(i + 1)).indexOf(e.key);
     if (idx >= 0) {
       stop();
       return this.select(MANAGER_IDS[idx]);
@@ -231,7 +231,7 @@ export class TitleScreen {
           <div class="ts-logo-sub"><span class="ts-sub-line"></span><span>LAST ONE DOWN</span><span class="ts-sub-line"></span></div>
         </div>
         <div class="ts-roster-box">
-          <div class="ts-roster-head"><span>CHOOSE MANAGER</span><span class="ts-roster-hint">The other three play against you</span></div>
+          <div class="ts-roster-head"><span>CHOOSE MANAGER</span><span class="ts-roster-hint">The other five play against you</span></div>
           <div class="ts-portrait-grid">${portraits}</div>
         </div>
         <div class="ts-menu-stack">
@@ -321,7 +321,7 @@ export class TitleScreen {
       el.addEventListener('click', () => this.select(el.dataset.portrait as ManagerId));
     });
 
-    // The four animated managers on deck can be hovered and clicked directly.
+    // The animated managers on deck can be hovered and clicked directly.
     {
       stageEl.addEventListener('mousemove', (e) => {
         if ((e.target as HTMLElement).closest('.ts-hero-panel')) return void (stageEl.style.cursor = '');

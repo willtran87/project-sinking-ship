@@ -1,4 +1,4 @@
-import { Career, MANAGER_IDS, SeededRng, type Choice, type ManagerId, type Voyage } from '../../src/core/rules';
+import { Career, SeededRng, type Choice, type ManagerId, type Voyage } from '../../src/core/rules';
 import { dangerOf, decideRival, decideRivals, isDoomed, slackOf } from '../../src/core/rivals';
 
 /** A scripted stand-in for the human player. */
@@ -50,8 +50,11 @@ export interface SimResult {
   avgBursts: number;
 }
 
-/** Play `runs` full careers with `strategy` in `seat` and computer rivals in the other three. */
-export function simulate(strategy: Strategy, seat: ManagerId, runs: number, seedBase = 1000): SimResult {
+/**
+ * Play `runs` full careers with `strategy` in `seat` and computer rivals in the other five seats
+ * (or in the rest of `crew`, if a smaller one is named).
+ */
+export function simulate(strategy: Strategy, seat: ManagerId, runs: number, seedBase = 1000, crew?: ManagerId[]): SimResult {
   let wins = 0;
   let total = 0;
   let rivalBest = 0;
@@ -61,7 +64,7 @@ export function simulate(strategy: Strategy, seat: ManagerId, runs: number, seed
   let turns = 0;
   let bursts = 0;
   for (let i = 0; i < runs; i++) {
-    const career = new Career(seedBase + i * 31);
+    const career = new Career(seedBase + i * 31, crew);
     const rng = new SeededRng(seedBase * 7 + i);
     for (let n = 0; n < 5; n++) {
       const v = career.nextVoyage();
@@ -77,7 +80,7 @@ export function simulate(strategy: Strategy, seat: ManagerId, runs: number, seed
       if (v.managers[seat].status === 'sunk') drowned += 1;
       if (v.outcome === 'port') port += 1;
     }
-    const best = Math.max(...MANAGER_IDS.filter((id) => id !== seat).map((id) => career.totals[id]));
+    const best = Math.max(...career.crew.filter((id) => id !== seat).map((id) => career.totals[id]));
     if (career.totals[seat] > best) wins += 1;
     total += career.totals[seat];
     rivalBest += best;

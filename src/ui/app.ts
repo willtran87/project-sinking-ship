@@ -40,7 +40,7 @@ const money = (k: number): string => {
   return a >= 1000 ? `${sign}$${(a / 1000).toFixed(a % 1000 === 0 ? 1 : 2)}M` : `${sign}$${a}K`;
 };
 /** Height in pixels of each manager's seated sprite, which sets their size in the chopper door. */
-const SEAT_HEIGHT: Record<ManagerId, number> = { justin: 435, brian: 435, michael: 414, travis: 417 };
+const SEAT_HEIGHT: Record<ManagerId, number> = { justin: 435, brian: 435, michael: 414, travis: 417, tim: 419, girish: 414 };
 
 /** A line for the caption in the water before each voyage. */
 const VOYAGE_LINE = ['A fresh hull. For now.', 'The pay goes up. So does the water.', 'Half way. Mind the tape.', 'Big money. Old leaks.', 'Last voyage. Richest off the ship wins.'];
@@ -90,6 +90,10 @@ export class App {
   private phase: Phase = 'title';
   private me: ManagerId = 'justin';
   private career!: Career;
+  /** The managers sailing this career, in seat order. */
+  private get crew(): ManagerId[] {
+    return this.career.crew;
+  }
   private v!: Voyage;
   private rng!: SeededRng;
   private rec: TurnRecord | null = null;
@@ -159,7 +163,7 @@ export class App {
       while (!v.over) v.play(decideRivals(v, this.rng));
       this.career.record(v);
     }
-    const others = MANAGER_IDS.filter((id) => id !== who).map((id) => this.career.totals[id]);
+    const others = this.crew.filter((id) => id !== who).map((id) => this.career.totals[id]);
     this.career.totals[who] = kind === 'victory' ? Math.max(...others) + 420 : Math.max(0, Math.min(...others) - 380);
     this.wonLast = kind === 'victory';
     this.phase = 'final';
@@ -240,7 +244,7 @@ export class App {
       sfx.chopper();
       this.leftAt = {
         turn: this.v.turn,
-        pays: Object.fromEntries(MANAGER_IDS.map((id) => [id, this.v.managers[id].payK])) as Record<ManagerId, number>,
+        pays: Object.fromEntries(this.crew.map((id) => [id, this.v.managers[id].payK])) as Record<ManagerId, number>,
       };
     } else if (paid) sfx.paid();
     else if (paid === 0) sfx.stiffed();
@@ -258,7 +262,7 @@ export class App {
     this.payout = true;
     this.fx = {};
     this.speech = {};
-    for (const id of MANAGER_IDS) {
+    for (const id of this.crew) {
       const c = rec.choices[id];
       if (!c) continue;
       const paid = rec.paidK[id];
@@ -313,7 +317,7 @@ export class App {
       this.fresh = true;
     }
     else if (v.outcome === 'port') sfx.port();
-    for (const id of MANAGER_IDS) {
+    for (const id of this.crew) {
       if (id === this.me) continue;
       const st = v.managers[id].status;
       if (st === 'sunk') this.say(id, 'sunk');
@@ -533,7 +537,7 @@ export class App {
     const from = room.getBoundingClientRect();
     const sx = from.left + from.width / 2;
     const sy = from.top + from.height / 2;
-    for (const id of MANAGER_IDS) {
+    for (const id of this.crew) {
       if (!rec.paidK[id]) continue;
       const target = this.root.querySelector<HTMLElement>(`.mgr[data-id="${id}"] .mpay b`);
       if (!target) continue;
@@ -564,7 +568,7 @@ export class App {
   }
 
   private payNow(): Partial<Record<ManagerId, number>> {
-    return Object.fromEntries(MANAGER_IDS.map((id) => [id, this.v.managers[id].payK]));
+    return Object.fromEntries(this.crew.map((id) => [id, this.v.managers[id].payK]));
   }
 
   /** Roll each changed pay figure from its old value to its new one. */
@@ -648,24 +652,24 @@ export class App {
       </div>`;
     }).join('');
 
-    const gone = MANAGER_IDS.filter((id) => v.managers[id].status === 'left')
+    const gone = this.crew.filter((id) => v.managers[id].status === 'left')
       .map((id) => `<img class="seat ${this.rec?.leavers.includes(id) ? 'new' : ''}" src="${PROFILES[id].portrait}" style="--c:${PROFILES[id].color}" alt="${PROFILES[id].name}" />`)
       .join('');
 
     // The managers still aboard stand on the top deck; anyone who has resigned is in the chopper.
-    const hands = MANAGER_IDS.map((id, i) => {
+    const hands = this.crew.map((id, i) => {
       if (v.managers[id].status !== 'aboard') return '';
       const voted = this.rec?.choices[id];
       // Right call: victory pose. Outvoted, or caught by a burst: defeat pose.
       const lost = (voted && this.rec?.paidK[id] === 0) || this.rec?.kind === 'burst' || v.current?.kind === 'burst';
       const mood = voted && this.rec?.paidK[id] ? 'cheer' : lost ? 'slump' : '';
       const pose = mood === 'cheer' ? 'win' : mood === 'slump' ? 'sad' : '0';
-      return `<div class="deckhand ${id === this.me ? 'me' : ''} ${mood}" data-id="${id}" style="--c:${PROFILES[id].color};--h:${PROFILES[id].height};--i:${i};left:${6 + i * 15}%">
+      return `<div class="deckhand ${id === this.me ? 'me' : ''} ${mood}" data-id="${id}" style="--c:${PROFILES[id].color};--h:${PROFILES[id].height};--i:${i};left:${3 + i * 10.6}%">
         ${voted ? `<i class="vb v-${voted}" style="animation-delay:${i * 0.16}s">${VOTE_ICON[voted]}</i>` : ''}
         <img src="assets/sprites/${id}_${pose}.png" alt="" /><span>${id === this.me ? 'YOU' : PROFILES[id].name}</span></div>`;
     }).join('');
 
-    const crew = MANAGER_IDS.map((id) => this.managerHtml(id)).join('');
+    const crew = this.crew.map((id) => this.managerHtml(id)).join('');
 
     const jolt = this.fresh && (v.current?.kind === 'burst' || v.outcome === 'sunk');
     const shipCls = v.outcome === 'sunk' ? 'sinking' : jolt ? 'lurch' : '';
@@ -674,8 +678,8 @@ export class App {
     // Anyone who has just resigned walks along the deck to the pad before the chopper lifts off.
     const leaving = (this.rec?.leavers ?? [])
       .map((id) => {
-        const i = MANAGER_IDS.indexOf(id);
-        return `<div class="deckhand leaving ${id === this.me ? 'me' : ''}" style="--c:${PROFILES[id].color};--h:${PROFILES[id].height};left:${6 + i * 15}%">
+        const i = this.crew.indexOf(id);
+        return `<div class="deckhand leaving ${id === this.me ? 'me' : ''}" style="--c:${PROFILES[id].color};--h:${PROFILES[id].height};left:${3 + i * 10.6}%">
           <img src="assets/sprites/${id}_1.png" alt="" /><span>${id === this.me ? 'YOU' : PROFILES[id].name}</span></div>`;
       })
       .join('');
@@ -723,7 +727,7 @@ export class App {
     const statusBadge =
       m.status === 'left' ? 'RESIGNED' : m.status === 'sunk' ? 'SUNK' : m.status === 'port' ? 'PORT' : '';
     const badge = vote
-      ? `<div class="mvote v-${vote}" style="animation-delay:${MANAGER_IDS.indexOf(id) * 0.16}s">${VOTE_LABEL[vote]}</div>`
+      ? `<div class="mvote v-${vote}" style="animation-delay:${this.crew.indexOf(id) * 0.16}s">${VOTE_LABEL[vote]}</div>`
       : statusBadge
         ? `<div class="mvote v-${m.status}">${statusBadge}</div>`
         : this.phase === 'choose'
@@ -739,10 +743,10 @@ export class App {
     const say = this.speech[id] ? `<div class="msay">${esc(this.speech[id]!)}</div>` : '';
     const total = this.career.totals[id];
     return `<div class="mgr st-${m.status} ${mine ? 'me' : ''}" data-id="${id}" style="--c:${p.color}">
-      <span class="pic"><img src="${p.portrait}" alt="" style="${breathDelay(MANAGER_IDS.indexOf(id))}" /></span>
+      <span class="pic"><img src="${p.portrait}" alt="" style="${breathDelay(this.crew.indexOf(id))}" /></span>
       <div class="minfo">
         <div class="mname">${p.name} <em>${mine ? 'YOU' : TEMPERAMENTS[id].title}</em></div>
-        ${mine ? '' : `<div class="mtell">${esc(TEMPERAMENTS[id].tell)}</div>`}
+        ${mine ? '' : `<div class="mtell" title="${esc(TEMPERAMENTS[id].tell)}">${esc(TEMPERAMENTS[id].tell)}</div>`}
         <div class="mpay">
           <span class="stat"><small>${m.status === 'aboard' ? 'AT RISK' : 'THIS VOYAGE'}</small>${m.status === 'aboard' ? `<b data-from="${this.prevPay?.[id] ?? m.payK}" data-to="${m.payK}">${money(m.payK)}</b>` : `<b>${money(m.bankedK)}</b>`}</span>
           <span class="stat"><small>BANKED</small><i>${money(total)}</i></span>
@@ -814,7 +818,7 @@ export class App {
 
   private revealHtml(rec: TurnRecord): string {
     const room = ROOM_BY_ID[rec.roomId].name;
-    const voters = MANAGER_IDS.filter((id) => rec.choices[id]);
+    const voters = this.crew.filter((id) => rec.choices[id]);
     const patch = voters.filter((id) => rec.choices[id] === 'patch');
     const fix = voters.filter((id) => rec.choices[id] === 'fix');
     const pay = (ids: ManagerId[]) => money(rec.paidK[ids[0]] ?? 0);
@@ -860,7 +864,7 @@ export class App {
   private missedLine(): string {
     const v = this.v;
     if (!this.leftAt) return '';
-    const later = MANAGER_IDS.filter((id) => id !== this.me && (v.managers[id].leftOnTurn ?? 99) > this.leftAt!.turn);
+    const later = this.crew.filter((id) => id !== this.me && (v.managers[id].leftOnTurn ?? 99) > this.leftAt!.turn);
     if (!later.length) return 'Nobody stayed longer than you.';
     const drowned = later.filter((id) => v.managers[id].status === 'sunk');
     if (drowned.length) {
@@ -910,7 +914,7 @@ export class App {
       sub = v.outcome === 'sunk' ? 'The ship went down behind you.' : v.outcome === 'port' ? 'The ship made port without you.' : 'Everyone abandoned ship.';
     }
     const rank = this.career.ranking();
-    const medals = ['🥇', '🥈', '🥉', ''];
+    const medals = ['🥇', '🥈', '🥉'];
     const rows = rank
       .map((id, i) => {
         const s = v.managers[id];
@@ -949,14 +953,14 @@ export class App {
     const place = rank.indexOf(this.me) + 1;
     const total = this.career.totals[this.me];
     const won = this.wonLast;
-    const ord = ['1st', '2nd', '3rd', '4th'][place - 1];
+    const ord = ['1st', '2nd', '3rd', '4th', '5th', '6th'][place - 1];
     const leader = rank[0];
-    // Podium order on screen: second, first, third, fourth. The winner celebrates; the rest are beaten.
-    const stand = [1, 0, 2, 3]
+    // Podium order on screen: second, first, third, then the rest. The winner celebrates; the rest are beaten.
+    const stand = [1, 0, ...rank.map((_, r) => r).slice(2)]
       .map((r) => {
         const id = rank[r];
         const voyages = this.career.history.map((h) => (h.bankedK[id] ? money(h.bankedK[id]) : '✕')).join(' · ');
-        return `<div class="stand p${r + 1} ${id === this.me ? 'me' : ''}" style="--c:${PROFILES[id].color};--h:${PROFILES[id].height}">
+        return `<div class="stand p${r + 1} ${r === rank.length - 1 ? 'last' : ''} ${id === this.me ? 'me' : ''}" style="--c:${PROFILES[id].color};--h:${PROFILES[id].height}">
           <img class="champ" data-id="${id}" data-rank="${r}" src="assets/sprites/${id}_${r === 0 ? 'win' : 'sad'}.png" alt="" />
           <div class="block"><span class="place">${r + 1}</span>
             <b>${id === this.me ? 'You' : PROFILES[id].name}</b>
@@ -972,7 +976,7 @@ export class App {
     return `<div class="final ${won ? 'won' : 'lost'}">
       <div class="final-banner">
         <i class="rv a"></i><i class="rv b"></i><i class="rv c"></i><i class="rv d"></i>
-        <small>★ CAREER OVER · ${ord} OF 4 ★</small>
+        <small>★ CAREER OVER · ${ord} OF ${rank.length} ★</small>
         <h1>${won ? 'VICTORY' : 'DEFEAT'}</h1>
         <em>${line}</em>
       </div>

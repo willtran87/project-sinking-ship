@@ -217,6 +217,74 @@ const SPLASH_BANTER_LINES: Record<ManagerId, string[]> = {
     'Hold fast. This is the dull part.',
     'Mind the gauges, not the noise.',
   ],
+  tim: [
+    'This is your captain speaking.',
+    'Steady as she goes, team.',
+    'All hands to the backlog.',
+    'The roadmap says we float.',
+    'North star: the surface.',
+    'I own the outcome. And the ship.',
+    'We prioritise. Then we panic.',
+    'Every leak gets an owner.',
+    'I don’t abandon a roadmap.',
+    'Stand-up is on the bridge today.',
+    'Fourteen degrees. Still on plan.',
+    'Hold your stations.',
+    'A captain stays with her ship.',
+    'Fix it early. Sleep at night.',
+    'Scope is a hull. Don’t breach it.',
+    'We ship on time. We float on time.',
+    'Let’s align on a heading.',
+    'Chopper’s for the crew. Not me.',
+    'Who’s the owner of that leak?',
+    'Captain’s log: morale is damp.',
+    'I’ll take the last watch.',
+    'Milestone one: don’t sink.',
+    'Bring me options, not opinions.',
+    'She’s my ship. All of her.',
+    'Eyes on the hull count.',
+    'No one left behind. Except me.',
+    'That’s on the risk register.',
+    'Course set. Questions later.',
+    'I’ve steered worse launches.',
+    'Engineer first. Celebrate after.',
+    'The bridge is mine to the end.',
+    'Good crews fix. Great crews fix early.',
+  ],
+  girish: [
+    'Statistically, this is a mistake.',
+    'I ran the numbers. Twice.',
+    'Expected value says: not yet.',
+    'There’s a paper on exactly this.',
+    'Interesting. Wrong, but interesting.',
+    'The deck doesn’t lie. People do.',
+    'Has anyone counted the cards?',
+    'Greed is just bad arithmetic.',
+    'I vote with the numbers.',
+    'Let me model that quickly.',
+    'Fourteen degrees. Precisely.',
+    'There’s literature on sunk costs.',
+    'Intuition is a rounding error.',
+    'A fixed leak is a variable removed.',
+    'The base rate here is poor.',
+    'Three bursts. A small sample. Fatal.',
+    'I’ll leave at the optimum.',
+    'Correlation? No. Causation.',
+    'Define “fine”.',
+    'Show me your working.',
+    'The chopper is a dominant strategy.',
+    'One more vibe shifts the odds.',
+    'I don’t gamble. I calculate.',
+    'Probability is not an opinion.',
+    'Update your priors.',
+    'It’s all in chapter four.',
+    'Hope is not a variable.',
+    'The sea is indifferent to hype.',
+    'Rational. Not wise. Rational.',
+    'I’ve read about ships like this.',
+    'Quod erat demonstrandum.',
+    'Consider the null hypothesis: we sink.',
+  ],
 };
 
 type CharAnimFrameKey =
@@ -279,6 +347,8 @@ const PERIMETER_STATIONS = [
   { minX: 786, maxX: 848, y: 522, defaultFaceLeft: false },
   { minX: 900, maxX: 952, y: 458, defaultFaceLeft: false },
   { minX: 1164, maxX: 1226, y: 482, defaultFaceLeft: true },
+  { minX: 1098, maxX: 1134, y: 524, defaultFaceLeft: true },
+  { minX: 1244, maxX: 1272, y: 452, defaultFaceLeft: true },
 ];
 
 const EYE_COORDS: Record<
@@ -289,6 +359,9 @@ const EYE_COORDS: Record<
   brian: { lx: 42, lw: 6, rx: 55, rw: 6, ey: 33, lid: '#c88d65', lash: '#27272a' },
   michael: { lx: 56, lw: 7, rx: 71, rw: 7, ey: 36, lid: '#c27d4f', lash: '#18181b' },
   travis: { lx: 46, lw: 6, rx: 60, rw: 6, ey: 30, lid: '#df9f78', lash: '#291811' },
+  tim: { lx: 43, lw: 7, rx: 56, rw: 7, ey: 27, lid: '#eba77f', lash: '#3b2114' },
+  // Girish's eyes sit behind his glasses: the lids stay inside the lenses.
+  girish: { lx: 44, lw: 8, rx: 57, rw: 7, ey: 31, lid: '#b0703f', lash: '#2a1810' },
 };
 
 /**
@@ -383,6 +456,38 @@ const RETORTS: Record<ManagerId, string[]> = {
     'Hold that thought.',
     'After the pump.',
     'Calmly, now.',
+  ],
+  tim: [
+    'Noted, sailor.',
+    'Take it offline.',
+    'Is that on the roadmap?',
+    'Hold that course.',
+    'Bring me options.',
+    'Aye. Next item.',
+    'Not on my bridge.',
+    'Log it.',
+    'Park that.',
+    'Steady.',
+    'I’ll own that.',
+    'After the stand-up.',
+    'That’s an order. Sort of.',
+    'Aligned. Mostly.',
+  ],
+  girish: [
+    'Citation needed.',
+    'That doesn’t follow.',
+    'Define “fine”.',
+    'Technically, no.',
+    'Interesting hypothesis.',
+    'Show your working.',
+    'Unfalsifiable.',
+    'Have you counted?',
+    'Hm. Doubtful.',
+    'In theory.',
+    'The data disagree.',
+    'Non sequitur.',
+    'I’d want a source.',
+    'Statistically unlikely.',
   ],
 };
 
@@ -1124,7 +1229,7 @@ export class TitleSplashAnimator {
       }
     }
 
-    // 1. Step all 4 autonomous Pixel Managers on the Helipad Deck
+    // 1. Step all the autonomous Pixel Managers on the Helipad Deck
     for (const id of ALL_MANAGER_IDS) {
       const a = this.actors[id];
       const dx = a.targetX - a.x;
@@ -1267,7 +1372,7 @@ export class TitleSplashAnimator {
     } else if (!this.dimmedPanelMode && !this.launchDiveActive) {
       this.banterCooldown -= dt;
       if (this.banterCooldown <= 0) {
-        const order: ManagerId[] = [this.selectedId, 'brian', 'michael', 'travis', 'justin'];
+        const order: ManagerId[] = [this.selectedId, 'brian', 'tim', 'michael', 'girish', 'travis', 'justin'];
         const pick = order[this.banterTurnIdx % order.length];
         this.banterTurnIdx++;
         this.triggerCharacterBark(pick);

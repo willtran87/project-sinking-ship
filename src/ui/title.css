@@ -336,7 +336,8 @@
 }
 .ts-portrait-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  /* Six managers: two rows of three. */
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
 .ts-portrait-tile {
@@ -437,7 +438,8 @@
 .ts-pt-img-wrap {
   position: relative;
   width: 100%;
-  aspect-ratio: 1;
+  /* Wider than tall, so two rows of tiles fit the panel; the face stays in frame. */
+  aspect-ratio: 3 / 2;
   border-radius: 6px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -446,6 +448,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: 50% 22%;
   image-rendering: auto;
   display: block;
   transform-origin: 50% 100%;
@@ -454,6 +457,8 @@
 .ts-portrait-tile:nth-child(2) img { animation-delay: -0.8s; }
 .ts-portrait-tile:nth-child(3) img { animation-delay: -1.6s; }
 .ts-portrait-tile:nth-child(4) img { animation-delay: -2.4s; }
+.ts-portrait-tile:nth-child(5) img { animation-delay: -0.4s; }
+.ts-portrait-tile:nth-child(6) img { animation-delay: -2s; }
 .ts-portrait-tile:hover img,
 .ts-portrait-tile.deck-hover img,
 .ts-portrait-tile.active img {

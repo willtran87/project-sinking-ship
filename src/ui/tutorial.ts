@@ -157,7 +157,7 @@ export class Tutorial {
       <img src="assets/sprites/${id}_${pose}.png" alt="" /><span class="${opts.you ? 'you' : ''}">${opts.you ? 'YOU' : p.name}</span></div>`;
   }
 
-  /** The four managers in order, with the player first. */
+  /** All six managers, with the player first. */
   private crew(): ManagerId[] {
     const me = this.me();
     return [me, ...MANAGER_IDS.filter((id) => id !== me)];
@@ -165,7 +165,7 @@ export class Tutorial {
 
   private lessons(): Lesson[] {
     const me = this.me();
-    const [, r1, r2, r3] = this.crew();
+    const [, r1, r2, r3, r4, r5] = this.crew();
     const P = TUNING.patchPayK;
     const F = TUNING.fixPayK;
     const loss = TUNING.burstLossShare;
@@ -181,8 +181,8 @@ export class Tutorial {
         kicker: 'WELCOME ABOARD',
         title: 'Get rich. Get out. In that order.',
         body: [
-          `You are one of four engineering managers on the <b>S.S. Synergy</b>, a cruise ship held together by AI hype and hazard tape.`,
-          `The ship keeps springing leaks. Every leak is a chance to get paid, and every shortcut brings her closer to sinking. Your job is to end up <b>richer than the other three</b>.`,
+          `You are one of six engineering managers on the <b>S.S. Synergy</b>, a cruise ship held together by AI hype and hazard tape.`,
+          `The ship keeps springing leaks. Every leak is a chance to get paid, and every shortcut brings her closer to sinking. Your job is to end up <b>richer than the other five</b>.`,
         ],
         points: [
           `A career is <b>${TUNING.voyages} voyages</b>, about ten minutes in all.`,
@@ -201,7 +201,7 @@ export class Tutorial {
         title: 'A card flips. A room leaks.',
         body: [
           `Every turn, the top card of the deck is flipped. It names a room, and that room <b>springs a leak</b>.`,
-          `Nothing happens to the ship yet. A leak is a decision waiting to be made: all four managers now vote on what to do about it.`,
+          `Nothing happens to the ship yet. A leak is a decision waiting to be made: all six managers now vote on what to do about it.`,
         ],
         points: [
           `The <b>deck</b> at the top of the screen shows how many cards are left.`,
@@ -218,16 +218,16 @@ export class Tutorial {
         kicker: 'LESSON 2 · THE VOTE · TRY IT',
         title: 'Everyone votes in secret.',
         body: [
-          `All four managers choose at the same time, without seeing each other: ${VC} or ${EN}. The <b>majority decides</b> what happens to the leak.`,
+          `All six managers choose at the same time, without seeing each other: ${VC} or ${EN}. The <b>majority decides</b> what happens to the leak.`,
           `Here is the catch: <b>only the winning side gets paid</b>. Vote with the losers and you earn nothing this turn. A <b>tie goes to Engineer</b>.`,
         ],
         points: [
-          `Try both buttons. ${name(r1)} and ${name(r2)} will vote Vibe Code; ${name(r3)} will Engineer.`,
+          `Try both buttons. ${name(r1)}, ${name(r2)} and ${name(r3)} will vote Vibe Code; ${name(r4)} and ${name(r5)} will Engineer.`,
           `Winning matters more than being right: vote where the room is going.`,
         ],
         stage: () => {
           const v = this.vote;
-          const votes: Record<string, Vote> = { [me]: v ?? 'patch', [r1]: 'patch', [r2]: 'patch', [r3]: 'fix' };
+          const votes: Record<string, Vote> = { [me]: v ?? 'patch', [r1]: 'patch', [r2]: 'patch', [r3]: 'patch', [r4]: 'fix', [r5]: 'fix' };
           const ids = this.crew();
           const patchers = ids.filter((id) => votes[id] === 'patch');
           const fixers = ids.filter((id) => votes[id] === 'fix');
@@ -248,8 +248,8 @@ export class Tutorial {
               </div>
               <p class="tverdict ${fixWins ? 'fix' : 'patch'}">${
                 fixWins
-                  ? `<b>Tied 2–2, so Engineer wins.</b> You and ${PROFILES[r3].name} get +${money(F)}. The two who voted Vibe Code get nothing.`
-                  : `<b>Vibe Code wins 3–1.</b> You, ${PROFILES[r1].name} and ${PROFILES[r2].name} get +${money(P)}. ${PROFILES[r3].name} voted Engineer and gets nothing.`
+                  ? `<b>Tied 3–3, so Engineer wins.</b> You, ${PROFILES[r4].name} and ${PROFILES[r5].name} get +${money(F)}. The three who voted Vibe Code get nothing.`
+                  : `<b>Vibe Code wins 4–2.</b> You, ${PROFILES[r1].name}, ${PROFILES[r2].name} and ${PROFILES[r3].name} get +${money(P)}. ${PROFILES[r4].name} and ${PROFILES[r5].name} voted Engineer and get nothing.`
               }</p>`
             : `<p class="tverdict wait">Pick a vote to see how it plays out.</p>`;
           return `<div class="tscene s-vote" data-k="${this.replay}">
@@ -375,16 +375,16 @@ export class Tutorial {
       },
       {
         kicker: 'LESSON 8 · YOUR RIVALS',
-        title: 'Three managers, three habits.',
+        title: 'Five managers, five habits.',
         body: [
-          `The other three are not random. Each has a temperament, and each crew card in the game tells you what it is.`,
+          `The other five are not random. Each has a temperament, and each crew card in the game tells you what it is.`,
           `Since only the winning side is paid, the real skill is predicting them: knowing when the room will vibe code, when it will swing to engineering, and who will bolt for the chopper first.`,
         ],
         points: [`Their habits are printed on their cards all game.`, `On deck they cheer when they win a vote and slump when they lose.`],
         stage: () => `<div class="tscene s-rivals">
-          ${[r1, r2, r3]
+          ${[r1, r2, r3, r4, r5]
             .map(
-              (id, i) => `<div class="trival in" style="--c:${PROFILES[id].color};--d:${i * 0.16}s">
+              (id, i) => `<div class="trival in" style="--c:${PROFILES[id].color};--d:${i * 0.12}s">
               <img src="${PROFILES[id].portrait}" alt="" />
               <div><b>${PROFILES[id].name}</b><em>${TEMPERAMENTS[id].title}</em><p>${TEMPERAMENTS[id].tell}</p></div>
             </div>`,

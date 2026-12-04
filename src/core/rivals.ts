@@ -50,6 +50,22 @@ export const TEMPERAMENTS: Record<ManagerId, Temperament> = {
     habitFix: 0.05,
     wobble: 0.08,
   },
+  tim: {
+    title: 'The Captain',
+    tell: 'Engineers early to keep her afloat and never leaves her. If she sinks, he sinks with her.',
+    nerve: 4,
+    fixSlack: 1,
+    habitFix: 0.12,
+    wobble: 0.1,
+  },
+  girish: {
+    title: 'The Intellectual',
+    tell: 'Does the maths and never wavers. Engineers only when one more would doom her; resigns once the odds turn.',
+    nerve: 0.5,
+    fixSlack: 0,
+    habitFix: 0,
+    wobble: 0,
+  },
 };
 
 /**

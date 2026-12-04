@@ -1434,7 +1434,7 @@ tr.me td {
   margin-bottom: -4px;
 }
 
-.stand.p4 .champ {
+.stand.last .champ {
   transform: rotate(5deg);
 }
 
@@ -1690,7 +1690,7 @@ tr.me td {
 }
 
 /* Losers stand beaten but in full colour; only the tilt marks last place. */
-.stand.p4 .champ {
+.stand.last .champ {
   filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.6));
 }
 
@@ -1721,7 +1721,7 @@ tr.me td {
 
 .stand .champ { animation-duration: 2.4s; }
 .stand.p1 .champ { animation: hop 0.6s ease-out 1.2s 3, breathe 2.1s ease-in-out 3.1s infinite alternate; }
-.stand.p4 .champ { animation: slumpBreathe 2.9s ease-in-out infinite alternate; }
+.stand.last .champ { animation: slumpBreathe 2.9s ease-in-out infinite alternate; }
 
 /* Managers are not all the same height: --h comes from each manager's profile. */
 
@@ -3447,6 +3447,74 @@ tr.me td {
 @media (prefers-reduced-motion: reduce) {
   .game.arrive .top, .game.arrive .read, .game.arrive .ship, .game.arrive .mgr, .game.arrive .prompt,
   .modal, .final .final-banner, .final .final-bottom { animation: none; }
+}
+
+/* Six managers aboard: the crew panel is six compact rows. Name and habit on the left, pay stacked
+   on the right, so each card needs only the height of its portrait. */
+@media (min-width: 901px) {
+  .crew { grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 6px; }
+
+  .mgr {
+    gap: 10px;
+    padding: 5px 10px 5px 5px;
+    border-radius: 12px;
+  }
+
+  .mgr > .pic { border-radius: 9px; }
+
+  .minfo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-content: center;
+    column-gap: 10px;
+    row-gap: 2px;
+  }
+
+  .mname { grid-column: 1; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mname em { font-size: 10px; }
+
+  .mtell {
+    grid-column: 1;
+    font-size: 10.5px;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+  }
+
+  .mpay {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+    margin-top: 0;
+    text-align: right;
+  }
+
+  .mpay .stat { align-items: flex-end; }
+  .mpay b { font-size: 18px; }
+  .mpay i { font-size: 13px; }
+  .mvote { padding: 6px 7px; }
+}
+
+.game.arrive .mgr:nth-child(5) { animation-delay: 0.87s; }
+.game.arrive .mgr:nth-child(6) { animation-delay: 0.95s; }
+
+/* Six on the podium. */
+.podium { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.final-bottom .podium { width: min(1280px, 100%); gap: 10px; }
+.stand.p5 .block { min-height: 74px; }
+.stand.p6 .block { min-height: 66px; }
+.stand.p4 { animation-delay: 0.1s; }
+.stand.p5 { animation-delay: 0.05s; }
+@media (min-width: 901px) {
+  .champ { height: calc(150px * var(--h, 1)); }
+  .stand.p1 .champ { height: calc(172px * var(--h, 1)); }
 }
 
 /* The summary rows slide in from the side; that must never give the sheet a sideways scrollbar. */

@@ -638,3 +638,10 @@
 }
 
 .tut { overflow-x: hidden; }
+
+/* Five rivals on one stage. */
+.s-rivals { gap: 8px; padding: 14px 16px; }
+.trival { gap: 12px; padding: 6px 12px 6px 6px; border-radius: 12px; }
+.trival img { width: 60px; height: 60px; border-radius: 9px; }
+.trival b { font-size: 16px; }
+.trival p { margin-top: 2px; font-size: 12px; line-height: 1.3; }
