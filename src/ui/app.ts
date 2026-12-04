@@ -16,6 +16,7 @@ import { COACH, PROFILES, pickLine, type LineKind, pickChatter } from '../conten
 import { EndScene } from './endScene';
 import { music } from './music';
 import { SeaBackdrop } from './seaBackdrop';
+import { roomArt } from './assets';
 import { Tutorial } from './tutorial';
 import { isWiping, waveWipe } from './wipe';
 import { isMuted, sfx, toggleMute } from './sound';
@@ -641,7 +642,7 @@ export class App {
       else if (this.fresh && v.current?.roomId === r.id) fx = v.current.kind === 'burst' ? 'fx-burst' : 'fx-leak';
       else if (this.fresh && v.outcome === 'sunk' && v.log[v.log.length - 1]?.roomId === r.id) fx = 'fx-burst';
       const dealing = this.deal && v.current?.roomId === r.id && !v.over;
-      return `<div class="room s-${st} ${now ? 'now' : ''} ${dealing ? 'dealing' : fx}" data-fx="${fx}" data-kind="${v.current?.kind ?? ''}" style="--img:url(assets/rooms/${r.id}.jpg)">
+      return `<div class="room s-${st} ${now ? 'now' : ''} ${dealing ? 'dealing' : fx}" data-fx="${fx}" data-kind="${v.current?.kind ?? ''}" style="--img:url('${roomArt(r.id)}')">
         <div class="water"></div><div class="spray"></div><div class="tape"></div><div class="weld"></div><i class="actor"></i>
         <span class="rname">${r.name}</span>${tag ? `<span class="rtag">${tag}</span>` : ''}
       </div>`;

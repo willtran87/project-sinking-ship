@@ -5,6 +5,7 @@
 import { PROFILES } from '../content/lines';
 import { MANAGER_IDS, TUNING, type ManagerId } from '../core/rules';
 import { TEMPERAMENTS } from '../core/rivals';
+import { roomArt } from './assets';
 import { sfx } from './sound';
 import './tutorial.css';
 
@@ -25,7 +26,7 @@ const pct = (x: number): string => `${Math.round(x * 100)}%`;
 const mult = (x: number): string => `×${x.toFixed(2).replace(/\.?0+$/, '')}`;
 
 const room = (id: string, name: string, state: string, tag = '', extra = ''): string =>
-  `<div class="room s-${state} ${extra}" style="--img:url(assets/rooms/${id}.jpg)">
+  `<div class="room s-${state} ${extra}" style="--img:url('${roomArt(id)}')">
     <div class="water"></div><div class="spray"></div><div class="tape"></div><div class="weld"></div><i class="actor"></i>
     <span class="rname">${name}</span>${tag ? `<span class="rtag">${tag}</span>` : ''}
   </div>`;
