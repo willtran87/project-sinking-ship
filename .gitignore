@@ -7,11 +7,15 @@ dist/
 *.stackdump
 *.log
 
-# Pre-refactor safety copy (delete once the tactical-turns work is accepted)
-.backup-pre-tactical/
 
 # Editor / OS
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Raw research notes behind docs/game-mechanics-research.md
+research_notes/
+
+# Local safety copy of the pre-tactical game
+.backup-pre-tactical/

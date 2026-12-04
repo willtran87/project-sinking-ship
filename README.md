@@ -1,114 +1,102 @@
 # S.S. Synergy: Last One Down
 
-A turn-based tactical corporate satire where you play as **Justin, Brian, Michael, or Travis**, four engineering managers on an AI-hyped cruise ship that is taking on water. Out-position the other three across a 12-compartment ship, stack Total Compensation (`$TC`), and either win the bidding for a helicopter seat or stay behind and save the ship.
+A ten-minute push-your-luck game. You are one of four engineering managers on an AI-hyped cruise ship that is taking on water. AI patches pay now and come back worse. Real fixes pay less and last. Get rich, then get off before she sinks.
 
 **Play it in your browser:** https://willtran87.github.io/project-sinking-ship/
 
-## Playable Engineering Managers
+## How to play
 
-- **Justin (home: `AI Lounge`):** starts with `+$80K` on his offer; every Fix play pays `+$75K` extra.
-- **Brian (home: `Promenade`):** starts with the Hype badge; Hype and Network plays pay `+$60K` extra.
-- **Michael (home: `Platform`):** Sabotage plays pay `+$95K` extra, and fixing a rival's room pays `+$70K` extra.
-- **Travis (home: `Infra Engine`):** starts with the Impact badge; his fixes drain 1 extra water and pay `+$70K` extra.
+1. Each turn a leak appears in one of the nine rooms. Everyone secretly votes **Patch**, **Fix** or **Leave**.
+2. **The majority decides, and only the winning side is paid.** A tie goes to the fix.
+   - **Patch** pays `$100K`. The leak goes back in the deck.
+   - **Fix** pays `$50K`. The leak is gone for good.
+   - **Leave** banks everything you have earned this voyage and takes you off the ship.
+3. A patched leak that comes back **bursts**: the room floods, the hull loses a point, and everyone aboard loses 40% of their unbanked pay. Then everyone picks **Stay** or **Leave**.
+4. **Three bursts sink the ship.** Anyone still aboard loses all of their pay for that voyage.
+5. If the deck runs out, the ship makes port and everyone aboard banks their pay.
 
-## Quick Start
+A career is five voyages. The richest manager at the end wins.
+
+### Things worth knowing
+
+- **A patched leak can never be fixed later.** Once the deck holds as many patched leaks as the hull has points, the ship is certain to sink. The banner under the top bar always tells you how many more patches she can take.
+- **Hazard Pay:** every burst raises all pay by 30% for the rest of the voyage.
+- **Later voyages pay more** (up to double on the fifth) and start with leaks the last team already patched.
+- **The deck is open information:** the top bar shows how many cards are left, how many are patched leaks, and the chance the next flip is a burst.
+
+### The four managers
+
+You play one; the computer plays the other three. Each rival has a tell:
+
+| Manager | Tell |
+| --- | --- |
+| **Justin**, the Engineer | Votes to fix early, well before the ship is in danger. |
+| **Brian**, the Hype Man | Votes to patch almost every time, even when it dooms the ship, and stays too long. |
+| **Michael**, the Closer | Fixes only to save his own skin, and bails at the first burst. |
+| **Travis**, the Lifer | Patches while there is room, fixes when one more would doom the ship. Last to leave. |
+
+### Controls
+
+- **`1` / `P`** Patch (or Stay after a burst) · **`2` / `F`** Fix · **`3` / `L`** Leave
+- **`Space`** next card, skip the rest of a voyage you have left, continue · **`M`** sound on/off
+- Everything is also clickable.
+
+### Seeded voyages
+
+Add `?daily` to the URL for the day's shared seed, or `?seed=1234` to replay a specific career. Your career count, wins and best total are kept in this browser's `localStorage` only.
+
+## Development
 
 ```bash
 npm install
-npm run dev
+npm run dev      # http://localhost:5173
+npm test         # rules tests and Monte Carlo balance checks
+npm run build    # type-check and production build into dist/
 ```
 
-Run the unit tests and the headless Monte Carlo balance tests:
+Print the full balance table (each scripted strategy in each seat, 1,500 careers apiece):
 
 ```bash
-npm test
+npx vite-node tests/support/report.ts
 ```
 
-## The Ship: 12 Compartments (3 columns × 4 decks)
-
-| Deck | West | Center | East |
-| --- | --- | --- | --- |
-| 4 | Recruiter Lounge | Bridge | Helipad |
-| 3 | Promenade | AI Lounge | Comms Room |
-| 2 | Server Room | Galley | Platform |
-| 1 | Infra Engine | Bilge Pump | Cargo Hold |
-
-- **West ladder** runs through all 4 decks. Reliable, but far from the Helipad.
-- **Center ladder** joins Decks 1 to 3 only. The Bridge is reached through a door.
-- **East ladder** joins Deck 2 up to the Helipad and does not reach the Cargo Hold.
-- Deck 4 never floods. The 9 rooms below it take leaks and water; the sea also rises from Deck 1 upward every round.
-
-## Turns
-
-A **round** is one turn for each manager, then a **Ship Phase**.
-
-- **Initiative:** lowest `$TC` acts first, ties rotate through the seats each round, and Round 1 is seat order (you open). The Bridge's Captain's Log and the Calendar Hijack card put you first next round.
-- **One manager acts at a time.** Rivals announce their next move (`NEXT: …`) and then play it out on their own turn, so you can take their target before they get there.
-- **Ship Phase:** the chopper resolves, leaks tick, water spills down through ladder hatches, and the sea rises.
-
-### Your two budgets (refresh every turn)
-
-- **Move Points (4 🥾):** door `1`, ladder up `2`, ladder down `1`, `+1` / `+2` to wade into a room at 2 / 3 water. A submerged room (4 water) can be entered (`+3`) but not walked through. Unused MP is lost.
-- **Action Points (2 ⚡):** cards (always their printed cost), Station Actions, and the three leak choices.
-- **Hustle:** spend `1 ⚡` for `+2 🥾`, as often as you have AP.
-- Moves can be undone until you take an action or reveal hidden information (a crate, a forecast).
-
-### Things to do with an action
-
-- **Station Action (1 ⚡, built into each room).** Most can be used once per round by whoever gets there first:
-  Recruiter Call (Network badge), Captain's Log (see hidden leaks, act first next round), Stake Seat (bid for the chopper), Stage Demo (safe Hype), AI Demo (big Hype, plants a hidden defect), Git Blame / Reassign (push a leak into a rival's room), Remote Hotfix (drain a Deck 2 room), Double Shot (`+3 🥾`), Harden (Patched → Reinforced), Deep Fix (gold Impact), Run Pump (drain all of Deck 1). The Cargo Hold receives a loot crate every 2 rounds: walk in to take it.
-- **Leak choices (on site):** Fix it Right, AI Patch, or Git Blame.
-- **Cards** print a range: `ON-SITE` (stand in the room), `REACH 1` (your room or one next door), `REMOTE` (anywhere). If you are out of range but have the MP, playing the card walks you there first.
-
-### Greed vs. the hull
-
-- **Hazard Pay:** every payout grows by 15% per flood stage (0 to 4), for everyone. The lower the ship sits, the more each action is worth, and the closer you are to losing all of it.
-- **Sprint Goal:** each round has one public bonus (fix a named leak, or use a named station). The first manager to do it takes the money.
-- **Cross-Functional combo:** the second *different* kind of action in a turn (fix, hype, network, sabotage, ops) pays `+$75K`; a third pays `+$150K`.
-- **Card keywords:** Fix cards pay **Dry Run** `+$50K` for leaving a wet room completely dry; Hype cards pay **Viral** `+$45K` per rival standing in the room; Network and Sabotage cards pay **Leverage** `+$60K` while you are not the `$TC` leader.
-- **Flood track and bank preview:** the HUD shows water aboard against the sink line, and what boarding the current chopper would bank versus staying.
-- **Build perks:** *Matrix-Org Lanyard* doubles combo bonuses; *Waterproof Offer Letter* counts your Hazard Pay one flood stage higher.
-- **Elite rival:** from the fourth ship on, one rival gets `+1 🥾` per turn and a better earn rate.
-
-### Seeded voyages and local stats
-
-- Add `?daily` to the URL for the day's shared seed, or `?seed=1234` to replay a specific voyage.
-- Each finished voyage is logged to this browser's `localStorage` only (nothing is sent anywhere). Run `ssTelemetry()` in the browser console for pick counts and win rates per card, station and leak choice.
-
-## Winning
-
-- **Escape:** collect all 3 badges (Hype, Impact, Network; later choppers also need gold seals), reach the Helipad, and Stake a Seat before liftoff. Highest `$TC` on the pad wins the seat. A seat is always a win. If nobody who escapes after you out-earns you, you also collect the **Top Earner** bonus (+25%).
-- **Career quotas:** cumulative `$TC` gates at the end of Quarters 2 and 4 are set so that safe early exits alone will not clear them. Sooner or later you have to stay aboard longer than is comfortable.
-- **Save the ship:** from Round 6, hold 7 of 9 rooms Reinforced (at least 4 of them your own work) with every room at 1 water or less.
-- The ship sinks when 5 rooms are submerged or the hull takes on too much water overall.
-
-## Controls
-
-- **Click a room:** walk there, use its station, pick a leak choice, or play a card on it. Reachable rooms are tinted and show their boot cost.
-- **`[1]` `[2]` `[3]`** select a hand card · **`[H]`** Hustle · **`[Space]`** End Turn (press twice if you still have AP) · **`[Z]`** Undo move · **`[R]`** Reset moves
-- **`[Tab]`** cycle reachable rooms, **`[Enter]`** confirm the highlighted room · **`[Esc]`** cancel
-- On the hovered room: **`[W]`** walk · **`[S]`** Station Action · **`[F]`** Fix it Right · **`[A]`** AI Patch · **`[G]`** Git Blame
-- **`[Q]`** gadget · **`[E]`** loot · **`[P]`** pin a card · **`[V]`** cycle speed (1× / 2× / 4×)
-- While rivals are acting, **`[Space]`** or the **Skip** button jumps to your next turn.
-
-## Project Layout
+### Project layout
 
 ```
 src/
-  core/        Game rules, no rendering
-    ShipLayout.ts       12 rooms, door/ladder graph, MP/AP constants
-    GameSimulation.ts   state, pathfinding, cards, stations, turn engine, ship phase
-    RivalAI.ts          rival planning and step-by-step turn execution
-    CareerManager.ts    multi-ship career, loadouts, perks, quotas
-    types.ts            shared types and animation events
-  content/     satire.ts: characters, cards (with ranges), kits, perks, ships
-  scenes/      ShipPlayScene.ts: Phaser scene (ship rendering, overlays, playback, input)
-  visuals/     room interiors, water, ocean and title backdrops
-  ui/          DOM HUD, title screen, end screen, pixel icons
-    HudContracts.ts     the payloads and hooks shared by the scene and the HUD
-public/assets/ images served by the game
-tests/         tactical.test.ts (rules), career.test.ts (career and win paths),
-               balance.test.ts (Monte Carlo), support/voyageBot.ts (scripted player bots)
+  core/rules.ts      the whole rule set: deck, votes, bursts, voyages, career (no rendering)
+  core/rivals.ts     the three computer managers and their temperaments
+  content/lines.ts   manager profiles, reactions, first-run coaching text
+  ui/app.ts          title, voyage screen, summaries (plain DOM)
+  ui/styles.css      all styling
+  ui/sound.ts        synthesised sound effects
+public/assets/       portraits, room art, title and ending art
+tests/
+  rules.test.ts      rule-by-rule tests
+  balance.test.ts    Monte Carlo guard rails
+  support/sim.ts     scripted players used by the balance tests
+  support/report.ts  prints the balance table
+docs/
+  game-mechanics-research.md   the research behind this design
 ```
 
-Other scripts: `npm run build` (type-check and production build into `dist/`) and `npm run preview` (serve that build).
+### Balance at a glance
+
+From `tests/support/report.ts`, against three computer rivals (a fair share is 25%):
+
+| How you play | Career win rate |
+| --- | --- |
+| Always patch, never leave | 0% |
+| Always patch, leave at the last moment | 0 to 3% |
+| Always fix | 33 to 43% |
+| Vote the way Travis does | 39 to 62% |
+
+About two thirds of voyages make port with someone aboard, a voyage lasts about ten flips, and the average voyage sees two bursts. The computer managers are not evenly matched with each other: Travis wins most all-computer careers and Brian almost none.
+
+## The earlier tactical game
+
+The previous version (twelve rooms, move points, action points, cards and stations) is kept on the [`classic` branch](https://github.com/willtran87/project-sinking-ship/tree/classic).
+
+## Credits
+
+Room art generated with Google's Nano Banana image model.
