@@ -1,0 +1,640 @@
+/* The tutorial: a brass-edged glass card over the live sea, with a demo stage and the lesson beside it. */
+
+.tut {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: radial-gradient(ellipse at 50% 40%, rgba(4, 8, 20, 0.25), rgba(4, 8, 20, 0.72));
+  overflow: auto;
+}
+
+.tut.hidden { display: none; }
+
+.tut-card {
+  width: min(1180px, 100%);
+  min-height: min(690px, calc(100vh - 36px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  background: linear-gradient(180deg, rgba(16, 26, 54, 0.93), rgba(7, 12, 28, 0.96));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 0 4px rgba(7, 12, 28, 0.6);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  animation: tutIn 0.5s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+/* ---- head */
+.tut-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid rgba(250, 204, 21, 0.22);
+}
+
+.tut-brand {
+  font: 400 12px var(--pixel);
+  color: #fde68a;
+  letter-spacing: 1px;
+  text-shadow: 0 2px 0 #000;
+}
+
+.tut-progress {
+  flex: 1;
+  height: 8px;
+  border-radius: 6px;
+  background: #0a1022;
+  border: 1px solid #2b3860;
+  overflow: hidden;
+}
+
+.tut-progress i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #f5a524, #fde047);
+  box-shadow: 0 0 12px rgba(253, 224, 71, 0.6);
+  transition: width 0.4s cubic-bezier(0.3, 1.2, 0.4, 1);
+}
+
+.tut-count { font-size: 12px; font-weight: 800; color: var(--dim); min-width: 46px; text-align: right; }
+
+.tut-x {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  background: rgba(12, 19, 38, 0.8);
+  color: #cbd5e1;
+  font-size: 14px;
+  cursor: pointer;
+  transition: transform 0.12s, background 0.12s;
+}
+
+.tut-x:hover { transform: rotate(90deg); background: #7f1d1d; color: #fff; }
+
+/* ---- body */
+.tut-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 26px;
+  padding: 22px 24px;
+  align-items: stretch;
+}
+
+.tut-body.from-right .tut-stage { animation: stageR 0.45s cubic-bezier(0.2, 1, 0.4, 1); }
+.tut-body.from-left .tut-stage { animation: stageL 0.45s cubic-bezier(0.2, 1, 0.4, 1); }
+.tut-body.from-right .tut-copy > *,
+.tut-body.from-left .tut-copy > * { animation: copyIn 0.45s ease-out backwards; }
+.tut-copy > *:nth-child(2) { animation-delay: 0.05s !important; }
+.tut-copy > *:nth-child(3) { animation-delay: 0.1s !important; }
+.tut-copy > *:nth-child(4) { animation-delay: 0.15s !important; }
+.tut-copy > *:nth-child(5) { animation-delay: 0.2s !important; }
+
+.tut-stage {
+  position: relative;
+  min-height: 430px;
+  border-radius: 16px;
+  border: 2px solid #3a4a78;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(125, 211, 252, 0.16), transparent 60%),
+    linear-gradient(180deg, #101c3f, #0a1330 55%, #0b2350);
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.55);
+}
+
+.tut-copy { display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+
+.tut-kicker {
+  font: 400 10px var(--pixel);
+  letter-spacing: 1.5px;
+  color: #7dd3fc;
+}
+
+.tut-copy h2 {
+  margin: 0;
+  font: 400 clamp(17px, 2vw, 24px) / 1.35 var(--pixel);
+  color: #fef3c7;
+  text-shadow: 0 3px 0 #000;
+}
+
+.tut-copy p { margin: 0; font-size: 15px; line-height: 1.6; color: #dbe4f5; }
+.tut-copy p b { color: #fff; }
+
+.tut-copy ul {
+  margin: 4px 0 0;
+  padding: 12px 14px;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  border-radius: 12px;
+  background: rgba(7, 12, 28, 0.6);
+  border: 1px solid rgba(250, 204, 21, 0.2);
+}
+
+.tut-copy li {
+  position: relative;
+  padding-left: 24px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.tut-copy li::before {
+  content: '⚓';
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: #fde047;
+  font-size: 13px;
+}
+
+.tut-copy kbd,
+.tut-btn kbd {
+  font: 700 11px 'JetBrains Mono', monospace;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* ---- foot */
+.tut-foot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px 16px;
+  border-top: 1px solid rgba(250, 204, 21, 0.22);
+}
+
+.tut-dots { flex: 1; display: flex; justify-content: center; gap: 9px; }
+
+.tdot {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #475a8a;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.15s, width 0.2s;
+}
+
+.tdot:hover { transform: scale(1.3); }
+.tdot.done { background: #475a8a; }
+.tdot.on { width: 30px; border-radius: 8px; border-color: #fde047; background: #fde047; box-shadow: 0 0 12px rgba(253, 224, 71, 0.6); }
+
+.tut-btn {
+  min-width: 150px;
+  padding: 12px 20px;
+  border-radius: 12px;
+  border: 2px solid #fde047;
+  background: linear-gradient(180deg, rgba(253, 224, 71, 0.28), rgba(7, 12, 28, 0.9));
+  color: #fef9c3;
+  font: 400 12px var(--pixel);
+  cursor: pointer;
+  box-shadow: 0 5px 0 #6b5a12, 0 12px 22px rgba(0, 0, 0, 0.45);
+  transition: transform 0.08s, box-shadow 0.08s, filter 0.12s;
+}
+
+.tut-btn:hover { transform: translateY(-2px); filter: brightness(1.15); }
+.tut-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #6b5a12; }
+.tut-btn.ghost { border-color: #475a8a; background: rgba(12, 19, 38, 0.7); color: #cbd5e1; box-shadow: 0 5px 0 #1c2644; }
+.tut-btn.ghost:disabled { opacity: 0.3; cursor: default; transform: none; }
+.tut-btn.go { border-color: #34d399; background: linear-gradient(180deg, rgba(52, 211, 153, 0.35), rgba(7, 12, 28, 0.9)); color: #d1fae5; box-shadow: 0 5px 0 #0f5c41, 0 0 26px rgba(52, 211, 153, 0.4); animation: goPulse 1.4s ease-in-out infinite alternate; }
+
+/* ================================================================== the demo stages */
+
+.tscene { position: absolute; inset: 0; }
+
+.tcaption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #9fb0d8;
+  letter-spacing: 0.4px;
+}
+
+.tbar {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: 16px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
+
+.tbar.wrap { flex-wrap: wrap; }
+
+/* A room, as in the game, at a fixed size. */
+.troom {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: min(330px, 74%);
+  aspect-ratio: 2.3;
+  transform: translate(-50%, -50%);
+}
+
+.troom .room { position: absolute; inset: 0; }
+.troom.late { animation: lateIn 0.01s 0.95s backwards; }
+.troom.late .room { animation-delay: 0.95s; }
+.troom.shake { animation: lateIn 0.01s 0.95s backwards, tquake 0.5s 0.95s; }
+
+/* The figures. */
+.tcrew {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 96px;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+}
+
+.s-deck .tcrew { right: 38%; bottom: 118px; }
+
+.tfig { position: relative; display: flex; flex-direction: column; align-items: center; }
+
+.tfig img {
+  height: calc(118px * var(--h, 1));
+  transform-origin: 50% 100%;
+  animation: breathe 2.5s ease-in-out infinite alternate;
+  animation-delay: calc(var(--d, 0s) * -3);
+  filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 10px color-mix(in srgb, var(--c) 35%, transparent));
+}
+
+.tfig span {
+  position: absolute;
+  top: -18px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--c);
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #000;
+}
+
+.tfig span.you { background: var(--c); color: #0b1226; text-shadow: none; padding: 0 6px; border-radius: 4px; }
+.tfig.in { animation: figIn 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) backwards; animation-delay: var(--d, 0s); }
+.tfig.cheer { animation: hop 0.45s ease-out 3; animation-delay: var(--d, 0s); }
+.tfig.cheer img { height: calc(126px * var(--h, 1)); }
+.tfig.slump img { animation: sadBreathe 3.3s ease-in-out infinite alternate; }
+.tfig .vb { top: 0; right: -18px; animation-delay: var(--d, 0s); }
+.tfig .vb.v-wait { --k: #94a3b8; font: 800 14px 'JetBrains Mono', monospace; color: #cbd5e1; }
+
+.tplanks {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 72px;
+  height: 24px;
+  border: 3px solid #6b7aa6;
+  border-radius: 10px 22px 4px 4px;
+  background: repeating-linear-gradient(90deg, #7c4a1e 0 38px, #6b3f18 38px 40px);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.16), 0 10px 20px rgba(0, 0, 0, 0.4);
+}
+
+.s-deck .tplanks { bottom: 94px; }
+
+.thull {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: -14px;
+  height: 110px;
+  border: 3px solid #3a4a78;
+  border-top: 0;
+  border-radius: 0 0 70px 30px / 0 0 60px 30px;
+  background: linear-gradient(#16213f, #0b1226 60%, #7f1d1d 60%, #5b1414);
+  display: grid;
+  place-items: start center;
+  padding-top: 16px;
+}
+
+.thull span { font: 400 11px var(--pixel); letter-spacing: 3px; color: rgba(226, 232, 240, 0.55); }
+
+/* The chopper. */
+.theli { position: absolute; right: 7%; bottom: 118px; width: 34%; }
+.theli img { display: block; width: 100%; }
+.theli .rotor { left: -9%; top: -2%; width: 98%; height: 4px; }
+.theli .trotor { width: 26px; height: 26px; left: calc(95.5% - 13px); top: calc(43% - 13px); }
+.theli.hoverer { animation: hover 1.8s ease-in-out infinite alternate; }
+.theli.ready .rotor { animation-duration: 0.16s; }
+.theli.ready .trotor { animation-duration: 0.12s; }
+.s-leave .theli { right: 50%; transform: translateX(50%); bottom: auto; top: 118px; width: 46%; animation: none; }
+
+/* A card. */
+.tcard {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: min(330px, 74%);
+  aspect-ratio: 2.3;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 3px solid #fde68a;
+  background:
+    repeating-linear-gradient(45deg, rgba(253, 230, 138, 0.16) 0 8px, transparent 8px 16px),
+    linear-gradient(135deg, #1e2b57, #0b1226);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.7), inset 0 0 0 4px rgba(11, 18, 38, 0.9), inset 0 0 0 6px rgba(253, 230, 138, 0.5);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.tcard b { font: 400 22px var(--pixel); color: #fde68a; opacity: 0; }
+.tcard.k-burst { border-color: #fca5a5; }
+.tcard.fly { animation: cardFly 1.15s cubic-bezier(0.2, 0.8, 0.3, 1) forwards; }
+.tcard.back { animation: cardBack 1.5s cubic-bezier(0.5, 0, 0.3, 1) 1.5s both; }
+.tcard.back b { opacity: 1; }
+
+.deck.grow .dc.bad { animation: amberIn 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 2.9s backwards; }
+
+.tpay {
+  position: absolute;
+  left: 50%;
+  top: 24%;
+  transform: translateX(-50%);
+  font: 400 20px var(--pixel);
+  color: var(--patch);
+  text-shadow: 0 3px 0 #000, 0 0 18px rgba(245, 165, 36, 0.6);
+  animation: payUp 1.1s ease-out 0.5s backwards;
+}
+
+.tpay.fixc { color: var(--fix); text-shadow: 0 3px 0 #000, 0 0 18px rgba(52, 211, 153, 0.6); }
+
+/* The vote. */
+.s-vote .tcrew { bottom: auto; top: 46px; }
+.s-vote .tplanks { bottom: auto; top: 172px; height: 14px; }
+.s-vote .tally { position: absolute; left: 6%; right: 6%; top: 200px; margin: 0; }
+
+.tverdict {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 262px;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #dbe4f5;
+  background: rgba(7, 12, 28, 0.75);
+  border-left: 4px solid var(--k, #475a8a);
+  animation: rise 0.35s ease-out 0.5s backwards;
+}
+
+.tverdict.patch { --k: var(--patch); }
+.tverdict.fix { --k: var(--fix); }
+.tverdict.leave { --k: var(--leave); }
+.tverdict.wait { top: 214px; text-align: center; border-left: 0; color: #9fb0d8; animation: none; }
+.tverdict b { color: #fff; }
+
+.tbtns { position: absolute; left: 6%; right: 6%; bottom: 16px; display: flex; gap: 10px; }
+.tbtns.one { left: 26%; right: 26%; }
+.tbtns .choice { min-height: 62px; cursor: pointer; }
+.tbtns .choice.picked { box-shadow: 0 0 0 3px #fff, 0 0 26px color-mix(in srgb, var(--k) 70%, transparent); }
+.s-vote .tbtns .choice:not(.picked) { animation: nudgeBtn 1.6s ease-in-out infinite alternate; }
+
+/* The burst. */
+.pip.losing { animation: pipLose 0.7s ease-out 1.1s backwards; }
+.paybump s { opacity: 0.5; margin-right: 6px; }
+.paybump { animation: payUp 0.8s ease-out 1.5s backwards; color: #fde68a; }
+
+.tloss {
+  position: absolute;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+  text-align: center;
+  animation: rise 0.4s ease-out 1.6s backwards;
+}
+
+.tloss span { display: block; font-size: 10px; font-weight: 800; letter-spacing: 1px; color: var(--dim); }
+.tloss b { font-size: 26px; color: var(--bad); }
+.tloss s { color: #64748b; font-size: 18px; margin-right: 8px; }
+
+.treplay {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  background: rgba(7, 12, 28, 0.8);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.treplay:hover { background: rgba(250, 204, 21, 0.2); }
+
+/* Reading the ship. */
+.tlamps { position: absolute; left: 18px; right: 18px; top: 128px; display: grid; gap: 14px; }
+.tlamps .read.in { animation: rise 0.45s ease-out backwards; animation-delay: var(--d, 0s); }
+
+/* Resign. */
+.tbank {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+
+.tbank div { text-align: center; min-width: 120px; padding: 8px 14px; border-radius: 12px; background: rgba(7, 12, 28, 0.7); border: 2px solid #475a8a; }
+.tbank span { display: block; font-size: 10px; font-weight: 800; letter-spacing: 1px; color: var(--dim); }
+.tbank b { font-size: 26px; color: #fde047; }
+.tbank .safe { border-color: #34d399; }
+.tbank .safe b { color: #34d399; }
+.tbank i { font-style: normal; font-size: 26px; color: #7dd3fc; }
+.tbank.done .safe { animation: bankPop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1); box-shadow: 0 0 26px rgba(52, 211, 153, 0.5); }
+.tbank.done i { animation: arrow 0.8s ease-in-out infinite alternate; }
+
+.tfly {
+  position: absolute;
+  left: 50%;
+  top: 124px;
+  width: 300px;
+  aspect-ratio: 812 / 360;
+  margin-left: -150px;
+  animation: tutFly 4.5s ease-in-out infinite;
+}
+
+.tfly .flybob { position: relative; width: 100%; height: 100%; animation: flyBob 1.7s ease-in-out infinite alternate; }
+.tfly .fuselage { display: block; width: 100%; height: 100%; }
+.tfly .cabin { position: absolute; left: 28.6%; right: 0; top: -60%; height: 200%; overflow: hidden; }
+.tfly .rider { position: absolute; left: 4.4%; top: 65.4%; height: 35%; transform: translate(-33%, -62%); }
+.tfly .rotor { left: -9%; top: -1.5%; width: 98%; height: 5px; animation-duration: 0.14s; }
+.tfly .trotor { width: 44px; height: 44px; left: calc(95.5% - 22px); top: calc(43% - 22px); animation-duration: 0.11s; }
+.tfly .bill:nth-of-type(1) { --n: 0; }
+.tfly .bill:nth-of-type(2) { --n: 1; }
+.tfly .bill:nth-of-type(3) { --n: 2; }
+.tfly .bill:nth-of-type(4) { --n: 3; }
+.tfly .bill:nth-of-type(5) { --n: 4; }
+.tfly .bill:nth-of-type(6) { --n: 5; }
+.s-leave .tverdict { top: auto; bottom: 20px; }
+
+/* Rivals. */
+.s-rivals { display: grid; align-content: center; gap: 14px; padding: 20px; }
+
+.trival {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 14px 10px 10px;
+  border-radius: 14px;
+  border: 2px solid #2b3860;
+  border-left: 5px solid var(--c);
+  background: linear-gradient(180deg, rgba(16, 26, 54, 0.9), rgba(7, 12, 28, 0.92));
+}
+
+.trival.in { animation: slideIn 0.5s cubic-bezier(0.2, 1.1, 0.4, 1) backwards; animation-delay: var(--d, 0s); }
+.trival img { width: 92px; height: 92px; border-radius: 12px; border: 2px solid var(--c); object-fit: cover; box-shadow: 0 0 14px color-mix(in srgb, var(--c) 40%, transparent); }
+.trival b { font-size: 18px; color: var(--c); margin-right: 8px; }
+.trival em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--dim); letter-spacing: 0.4px; }
+.trival p { margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: #cbd5e1; }
+
+/* The career. */
+.s-career { display: grid; align-content: center; gap: 9px; padding: 22px 26px; }
+
+.tvoy {
+  display: grid;
+  grid-template-columns: 90px 110px 1fr;
+  align-items: center;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgba(7, 12, 28, 0.7);
+  border: 1px solid #2b3860;
+  font-size: 14px;
+}
+
+.tvoy.head { background: none; border: 0; padding-bottom: 0; font-size: 10px; font-weight: 800; letter-spacing: 1px; color: var(--dim); }
+.tvoy.in { animation: rise 0.4s ease-out backwards; animation-delay: var(--d, 0s); }
+.tvoy b { font: 400 18px var(--pixel); color: #fef3c7; }
+.tvoy .pm { font-size: 20px; font-weight: 800; color: #34d399; }
+.tvoy em { font-style: normal; color: #64748b; }
+.tvoy .dc { display: inline-block; width: 12px; height: 18px; margin-right: 5px; border-radius: 3px; }
+
+/* ---- keyframes */
+@keyframes tutIn { from { opacity: 0; transform: translateY(26px) scale(0.97); } }
+@keyframes stageR { from { opacity: 0; transform: translateX(40px); } }
+@keyframes stageL { from { opacity: 0; transform: translateX(-40px); } }
+@keyframes copyIn { from { opacity: 0; transform: translateY(12px); } }
+@keyframes goPulse { to { box-shadow: 0 5px 0 #0f5c41, 0 0 40px rgba(52, 211, 153, 0.75); } }
+@keyframes figIn { from { opacity: 0; transform: translateY(30px); } }
+@keyframes lateIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tquake { 20% { transform: translate(-52%, -48%); } 40% { transform: translate(-48%, -52%); } 60% { transform: translate(-51%, -49%); } }
+@keyframes cardFly {
+  0% { transform: translate(-50%, -330%) scale(0.12) rotate(-200deg); opacity: 0.6; }
+  62% { transform: translate(-50%, -50%) scale(1.05) rotate(0); opacity: 1; }
+  74% { transform: translate(-50%, -50%) scale(1) rotate(0); opacity: 1; }
+  100% { transform: translate(-50%, -50%) rotateY(90deg) scale(1.08); opacity: 0; }
+}
+@keyframes cardBack {
+  0% { transform: translate(-50%, -50%) scale(0.9) rotateY(90deg); opacity: 0; }
+  25% { transform: translate(-50%, -50%) scale(1) rotateY(0); opacity: 1; }
+  100% { transform: translate(-50%, -330%) scale(0.1) rotate(200deg); opacity: 0.3; }
+}
+@keyframes amberIn { from { transform: scale(0) skewX(-8deg); background: #fff; } }
+@keyframes payUp { from { opacity: 0; transform: translate(-50%, 24px) scale(0.6); } }
+@keyframes pipLose { 0%, 60% { background: #34d399; box-shadow: 0 0 14px 4px #f87171; transform: scale(1.5); } }
+@keyframes nudgeBtn { to { transform: translateY(-3px); } }
+@keyframes bankPop { from { transform: scale(0.7); } }
+@keyframes arrow { to { transform: translateX(8px); } }
+@keyframes tutFly {
+  0% { transform: translate(0, 0) rotate(-3deg); }
+  50% { transform: translate(-40px, -12px) rotate(-7deg); }
+  100% { transform: translate(0, 0) rotate(-3deg); }
+}
+
+.paybump { transform: none; }
+.tbar .paybump { animation-name: bumpIn; }
+@keyframes bumpIn { from { opacity: 0; transform: scale(0.6); } }
+
+/* ---- small screens: the lesson first, the demo under it */
+@media (max-width: 900px) {
+  .tut { padding: 8px; place-items: start center; }
+  .tut-card { min-height: 0; }
+  .tut-body { grid-template-columns: 1fr; gap: 14px; padding: 14px; }
+  .tut-stage { min-height: 400px; order: 2; }
+  .tut-copy p { font-size: 14px; }
+  .tfig img { height: calc(84px * var(--h, 1)); }
+  .tfig.cheer img { height: calc(90px * var(--h, 1)); }
+  .s-vote .tplanks { top: 138px; }
+  .s-vote .tally { top: 160px; }
+  .tverdict { top: 222px; font-size: 12px; }
+  .tverdict.wait { top: 176px; }
+  .tut-btn { min-width: 0; padding: 11px 14px; font-size: 10px; }
+  .tdot { width: 9px; height: 9px; }
+  .tdot.on { width: 20px; }
+  .tut-dots { gap: 5px; }
+  .trival img { width: 64px; height: 64px; }
+  .tvoy { grid-template-columns: 60px 80px 1fr; }
+  .tfly { width: 220px; margin-left: -110px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tut-card, .tut-stage, .tut-copy > *, .tfig, .tfig img, .tcard, .tut-btn.go { animation: none !important; }
+  .tcard { display: none; }
+}
+
+/* ---- refinements */
+.tut-brand { display: inline-flex; align-items: center; gap: 8px; }
+.tut-brand i { font: normal 16px system-ui, 'Segoe UI Emoji', sans-serif; }
+.tut-btn kbd { font-family: system-ui, sans-serif; }
+
+/* Welcome: a taller hull with lit portholes, and a moon over it. */
+.s-deck .tcrew { bottom: 198px; }
+.s-deck .tplanks { bottom: 174px; }
+.s-deck .theli { bottom: 198px; }
+.s-deck .thull { height: 190px; padding-top: 22px; background: linear-gradient(#16213f, #0b1226 66%, #7f1d1d 66%, #5b1414); }
+.tports { display: flex; gap: 22px; margin-top: 26px; }
+.tports i { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #94a3b8; background: radial-gradient(circle at 40% 35%, #fde68a, #f59e0b 70%); box-shadow: 0 0 16px rgba(253, 224, 138, 0.55); animation: lamp 6s ease-in-out infinite; }
+.tports i:nth-child(2n) { animation-delay: -2.4s; }
+.tports i:nth-child(3n) { animation-delay: -4.1s; }
+.thull { place-items: start center; grid-auto-rows: min-content; }
+.tmoon { position: absolute; right: 12%; top: 34px; width: 54px; height: 54px; border-radius: 50%; box-shadow: -14px 6px 0 0 #e2e8f0; filter: drop-shadow(0 0 18px rgba(226, 232, 240, 0.5)); transform: rotate(-20deg); }
+
+/* Reading the ship: three labelled examples, spread down the stage. */
+.tlamps { top: 132px; gap: 22px; }
+.tlamp { display: grid; gap: 6px; }
+.tlamp > b { font: 400 10px var(--pixel); letter-spacing: 1.5px; }
+.tlamp.in { animation: rise 0.45s ease-out backwards; animation-delay: var(--d, 0s); }
+
+@media (max-width: 900px) {
+  .tut-stage { min-height: 470px; }
+  .tbtns { left: 4%; right: 4%; gap: 8px; bottom: 12px; }
+  .tbtns .choice { min-height: 0; padding: 8px 8px 8px 40px; min-width: 0; }
+  .tbtns .choice b { font-size: 9px; }
+  .tbtns .choice span { font-size: 11px; }
+  .tbtns .choice .ico { font-size: 20px; left: 9px; }
+  .tbtns.one { left: 18%; right: 18%; }
+  .s-vote .tally { left: 4%; right: 4%; }
+  .tverdict { left: 4%; right: 4%; }
+  .tut-btn kbd { display: none; }
+  .tut-btn { white-space: nowrap; }
+  .s-deck .theli { width: 40%; right: 2%; }
+  .s-deck .tcrew { right: 40%; left: 2%; }
+  .tports { gap: 12px; }
+  .tbank { gap: 10px; }
+  .tbank div { min-width: 96px; padding: 6px 8px; }
+  .tbank b { font-size: 20px; }
+}
+
+.tut { overflow-x: hidden; }

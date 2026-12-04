@@ -1,0 +1,2279 @@
+import { PROFILES } from '../content/lines';
+import { MANAGER_IDS as ALL_MANAGER_IDS, type ManagerId } from '../core/rules';
+import { getSharedPixelWaterAssets } from '../visuals/PixelWaterTextures';
+import { TitleParallaxBackdrop, TitleParallaxTransform } from '../visuals/TitleParallaxBackdrop';
+import { HullPourEffect } from '../visuals/HullPourEffect';
+
+export interface SplashCharHitbox {
+  id: ManagerId;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  footX: number;
+  footY: number;
+  headX: number;
+  headY: number;
+}
+
+const SPLASH_BANTER_LINES: Record<ManagerId, string[]> = {
+  justin: [
+    'I never asked to manage this.',
+    'Can this meeting be a hotfix?',
+    'Just let me write code. Please.',
+    'I miss having a compiler.',
+    'Root cause: leadership.',
+    'My calendar is underwater too.',
+    'One more 1:1 and I’m swimming.',
+    'Tests pass. The hull does not.',
+    'Git blame says it wasn’t me.',
+    'I vote Engineer. Somebody has to.',
+    'Outvoted by a slide deck. Again.',
+    'That vibe code is coming back.',
+    'Two vibe-coded leaks. I can count.',
+    'Ties go to Engineer. Small mercies.',
+    'I’d fix it myself if they let me.',
+    'Who approved vibe coding here?',
+    'Fine. I’ll run the meeting.',
+    'This could have been a pull request.',
+    'I was happier as an IC.',
+    'Do I have to give feedback now?',
+    'Is “no” a leadership principle?',
+    'I’ll engineer it. Quietly. Alone.',
+    'Promoted for fixing things. Ironic.',
+    'Staff IC track has a helipad?',
+    'I had a debugger once. I was happy.',
+    'Managing: meetings about meetings.',
+    'Can I delegate being in charge?',
+    'Standup is a sit-down now. In water.',
+    'I just wanted to refactor things.',
+    'Please stop asking for my vision.',
+    'My vision is: dry.',
+    'I’d rather be on-call than on deck.',
+    'Is there a ticket for this ocean?',
+    'Do the right thing. Then hide.',
+    'Engineering first. Feelings never.',
+    'I wrote a design doc for the hull.',
+    'Nobody read my design doc.',
+    'Performance reviews? In this weather?',
+    'I’m only here for the type safety.',
+    'Let me guess. Another offsite.',
+    'Somebody else lead. I’ll code.',
+    'Leadership is a merge conflict.',
+    'I blame the roadmap. And the sea.',
+    'Estimates? It sinks when it sinks.',
+    'I vote Engineer. Reluctantly. Loudly.',
+    'Proper fix takes time. We have none.',
+    'I didn’t sign up to inspire anyone.',
+    'Could this deck be an email?',
+  ],
+  brian: [
+    '12-part AI thread LIVE!',
+    'Thrilled to announce...',
+    'Humbled. Blessed. Boarding.',
+    'This leak? It’s a growth story.',
+    'Agree? Repost for reach!',
+    'We’re not sinking, we’re pivoting!',
+    'Powered by AI. Mostly vibes.',
+    'Here’s what flooding taught me:',
+    'Open to work. And to lifeboats.',
+    'Hot take: water is just wet debt.',
+    'Shipping fast! Literally a ship!',
+    'Tag a founder who needs this.',
+    'Day 1 mindset. Deck 1 problems.',
+    'I vote Vibe Code. Always.',
+    'The AI wrote it. Basically engineered.',
+    'Burst? I call that a relaunch.',
+    'Vibes scale. Engineering doesn’t.',
+    'Selfie with the iceberg. Iconic.',
+    'We’re 10x wetter than competitors.',
+    'Sinking is just negative altitude.',
+    'The demo worked on my deck.',
+    'Leaks are user-generated water.',
+    'Smash that lifeboat button!',
+    'I asked the AI. It said we’re fine.',
+    'Big news dropping at midnight!',
+    'Monetise the iceberg. Think about it.',
+    'This deck has incredible energy.',
+    'We’re disrupting buoyancy.',
+    'Water-first strategy. Bold.',
+    'Leak velocity is up and to the right!',
+    'I call this “immersive onboarding”.',
+    'Grateful for this challenging tide.',
+    'Vibe code now, apologise in Q4.',
+    'AI will un-sink us. Any day now.',
+    'Failing fast! Sinking faster!',
+    'Manifesting a dry quarter.',
+    'Storytime: I once sank a startup.',
+    'Thought leadership is waterproof.',
+    'Ship it! We’re on one!',
+    'Engagement’s through the hull!',
+    'Who needs engineers? We have prompts.',
+    'I prompted the hull to hold.',
+    'It’s not a leak. It’s a feature flag.',
+    'We’re pre-rescue. Huge upside.',
+    'Let’s align on drowning later.',
+    'Optics are great from the helipad.',
+    'Rebrand: S.S. Submersible.',
+    'Like and subscribe before we sink!',
+  ],
+  michael: [
+    'That seat has my name on it.',
+    '10x leverage, baby!',
+    'Counter-offer just cleared!',
+    'Your leak is now your problem.',
+    'Nothing personal. It’s comp.',
+    'I don’t wade. I delegate.',
+    'My recruiter is on speed dial.',
+    'Hostile? I prefer “decisive”.',
+    'I’ll match any offer. Then beat it.',
+    'Synergy is for people who stay.',
+    'Bank it. Resign. Bye.',
+    'First burst and I resign.',
+    'I vote with whoever’s winning.',
+    'Unbanked pay is just a rumour.',
+    'The chopper waits for no hull.',
+    'You stay. I’ll send a postcard.',
+    'I engineer when it threatens me.',
+    'Always be closing. Hatches, too.',
+    'What’s my number if she floats?',
+    'I negotiated a dry exit clause.',
+    'Loyalty vests in four years. Pass.',
+    'Get it in writing. Then get out.',
+    'Everything’s negotiable. Even tides.',
+    'I close deals, not leaks.',
+    'I’m here for the upside.',
+    'Read the fine print. I wrote it.',
+    'My exit is pre-negotiated.',
+    'Retention bonus? Make it float.',
+    'I’ve got another offer. Always.',
+    'Sign here. Then swim.',
+    'Let’s talk numbers, not water.',
+    'Risk is for people without lawyers.',
+    'I leave rooms before they flood.',
+    'Top of the band or I walk.',
+    'Equity doesn’t float. Cash does.',
+    'I don’t fix. I restructure.',
+    'Everyone has a price. Mine went up.',
+    'The hull is someone’s liability.',
+    'Win-win. I win twice.',
+    'My golden parachute is a helicopter.',
+    'I’m long on me. Short on boats.',
+    'Close the deal. Close the door.',
+    'That’s below my pay grade. Literally.',
+    'Never fall in love with a ship.',
+    'I bill by the wave.',
+    'Vote now. Regret is extra.',
+    'Call my agent. He’s on dry land.',
+    'Fortune favours the first to leave.',
+  ],
+  travis: [
+    'Easy now. One leak at a time.',
+    'Steady. She’s held through worse.',
+    'Slow is smooth. Smooth is dry.',
+    'Somebody run the bilge. Calmly.',
+    'I’ve seen worse. In 2009.',
+    'It’s always DNS. Or the sea.',
+    'That’s not code, that’s vibes.',
+    'Uptime is a lifestyle, kid.',
+    'One more vibe and she’s done for.',
+    'Engineer it. We’ve got time. Barely.',
+    'Three bursts. That’s all she’s got.',
+    'The choppers can wait. Hull can’t.',
+    'Vibes come back. Engineering doesn’t.',
+    'I’ll vote Engineer when it matters.',
+    'Last one down. That’ll be me.',
+    'Breathe. Then check the gauges.',
+    'No heroics. Just do it properly.',
+    'Measure twice. Weld once.',
+    'Panic is not a runbook.',
+    'I’ll hold the pump. You hold the line.',
+    'She lists fourteen degrees. Noted.',
+    'Back in my day we had one pump.',
+    'Keep your head. Keep your pay.',
+    'Nobody move fast. Nobody break things.',
+    'One hand for the ship. Always.',
+    'She’s taking water. So we pump.',
+    'Calm seas never taught anyone.',
+    'Check it twice. Then trust it.',
+    'I’ve patched worse with less.',
+    'Log it, fix it, move on.',
+    'The pump doesn’t care about hype.',
+    'Good work is quiet work.',
+    'No rush. Rushing floods decks.',
+    'I’ll be here when the hype’s gone.',
+    'Keep the lights on. Literally.',
+    'A proper fix sleeps well.',
+    'Runbook first. Opinions after.',
+    'Steady hands, dry boots.',
+    'Don’t fight the sea. Outlast it.',
+    'Ships sink from shortcuts.',
+    'I keep the old pump running.',
+    'Listen to the hull. She’ll tell you.',
+    'Small leaks first. Big talk later.',
+    'Tighten it. Test it. Then tea.',
+    'We do it right or we do it twice.',
+    'Thirty years. Never lost a pump.',
+    'Hold fast. This is the dull part.',
+    'Mind the gauges, not the noise.',
+  ],
+};
+
+type CharAnimFrameKey =
+  | 'idle_0'
+  | 'idle_breathe'
+  | 'idle_blink'
+  | 'walk_pass'
+  | 'walk_1'
+  | 'action_0'
+  | 'action_pulse';
+
+interface CharSpriteFrameSet {
+  baseBodyHeight: number;
+  right: Record<CharAnimFrameKey, HTMLCanvasElement>;
+  left: Record<CharAnimFrameKey, HTMLCanvasElement>;
+  /** Extra standing poses (arms crossed, on the phone, and so on), facing right and left. */
+  poses: { right: HTMLCanvasElement[]; left: HTMLCanvasElement[] };
+}
+
+interface DeckActorState {
+  id: ManagerId;
+  x: number;
+  y: number;
+  targetX: number;
+  targetY: number;
+  facingLeft: boolean;
+  walking: boolean;
+  walkCycle: number;
+  breathTimer: number;
+  blinkTimer: number;
+  nextBlinkIn: number;
+  /** Which extra pose is being held (-1 for none), for how much longer, and when the next one is due. */
+  poseIdx: number;
+  poseTimer: number;
+  nextPoseIn: number;
+  actionTimer: number;
+  nextActionIn: number;
+  lookAtX: number | null;
+  lookAtTimer: number;
+  patrolWait: number;
+  stationIdx: number;
+  lastHitbox: SplashCharHitbox;
+}
+
+interface VaporWisp {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  alpha: number;
+  life: number;
+  maxLife: number;
+  tint: 'steam' | 'funnel';
+}
+
+const CENTER_SPOTLIGHT_POS = { x: 1042, y: 486 };
+
+const PERIMETER_STATIONS = [
+  { minX: 786, maxX: 848, y: 522, defaultFaceLeft: false },
+  { minX: 900, maxX: 952, y: 458, defaultFaceLeft: false },
+  { minX: 1164, maxX: 1226, y: 482, defaultFaceLeft: true },
+];
+
+const EYE_COORDS: Record<
+  ManagerId,
+  { lx: number; lw: number; rx: number; rw: number; ey: number; lid: string; lash: string }
+> = {
+  justin: { lx: 43, lw: 6, rx: 55, rw: 6, ey: 33, lid: '#e6b494', lash: '#3b2114' },
+  brian: { lx: 42, lw: 6, rx: 55, rw: 6, ey: 33, lid: '#c88d65', lash: '#27272a' },
+  michael: { lx: 56, lw: 7, rx: 71, rw: 7, ey: 36, lid: '#c27d4f', lash: '#18181b' },
+  travis: { lx: 46, lw: 6, rx: 60, rw: 6, ey: 30, lid: '#df9f78', lash: '#291811' },
+};
+
+/**
+ * Studio-Polished Layered Title Screen Stage:
+ * - Uncluttered composition: zero tumbling cash/square confetti blocking the ship or characters.
+ * - Soft atmospheric vapor wisps on funnels & brass steam vent.
+ * - Theatrical radial spotlight pool + refined dual-hairline luminous floor halo & cardinal diamond pips
+ *   for character selection (zero crusty sprite double-outlines, zero blocky stairstep bars).
+ */
+/** The title is designed on a fixed 16:9 frame that is scaled to fit the window, never re-arranged. */
+export const FRAME_W = 1600;
+export const FRAME_H = 900;
+/** Scene pixels per design pixel: how tightly the camera sits on the ship. */
+const CAMERA_ZOOM = 1.0;
+
+/** Where the design frame sits in a window of this size, and how much it is scaled. */
+export function titleFrame(cssW: number, cssH: number): { fixed: boolean; scale: number; x: number; y: number } {
+  const scale = Math.min(cssW / FRAME_W, cssH / FRAME_H);
+  return {
+    fixed: cssW >= 820 && cssW >= cssH,
+    scale,
+    x: (cssW - FRAME_W * scale) / 2,
+    y: (cssH - FRAME_H * scale) / 2,
+  };
+}
+
+/** How many extra pose sprites each manager has (files named `<id>_p0.png` and up). */
+const EXTRA_POSES = 6;
+
+/** Short comebacks, in each manager's own voice, for whoever just spoke. */
+const RETORTS: Record<ManagerId, string[]> = {
+  justin: [
+    'Can we not?',
+    'I’ll add it to the backlog.',
+    'That’s not how any of this works.',
+    'Sigh.',
+    'Is this a meeting now?',
+    'Put it in a ticket.',
+    'I’m choosing not to hear that.',
+    'Hard pass.',
+    'Not in scope.',
+    'Let’s not and say we did.',
+    'Take it up with leadership. Oh no.',
+    'I need a compiler, not this.',
+    'Okay. Deep breath.',
+    'File a bug.',
+  ],
+  brian: [
+    'Love that energy!',
+    'Great point. Reposting.',
+    'Let’s take that viral.',
+    'Big if true!',
+    'Hard agree. I think.',
+    'That’s a thread.',
+    'So inspiring. Anyway.',
+    'Say more. On camera.',
+    'That’s content!',
+    'Ooh, quotable.',
+    'Circling back with vibes.',
+    'Yes, and… vibe code.',
+    'Bookmarking that.',
+    'Trending already.',
+  ],
+  michael: [
+    'Bold.',
+    'What’s in it for me?',
+    'Says you.',
+    'Put it in writing.',
+    'That’s a you problem.',
+    'Noted. Not binding.',
+    'Talk to my recruiter.',
+    'Counter-offer?',
+    'Not at that price.',
+    'I’ll take it under advisement.',
+    'Cute.',
+    'Run it past legal.',
+    'I’ve heard better pitches.',
+    'Pass.',
+  ],
+  travis: [
+    'Easy.',
+    'Steady on.',
+    'We’ll see.',
+    'Noted.',
+    'One thing at a time.',
+    'Let it settle.',
+    'Mm. Check the gauges.',
+    'Mm.',
+    'Could be.',
+    'Patience.',
+    'Let’s check first.',
+    'Hold that thought.',
+    'After the pump.',
+    'Calmly, now.',
+  ],
+};
+
+/** Rows trimmed off the top of the helicopter sprite before it is drawn. */
+const HELI_CROP_TOP = 20;
+/** Centre and blade length of the tail rotor, in pixels of the cropped helicopter sprite. */
+const TAIL_ROTOR = { x: 422, y: 81 - HELI_CROP_TOP, radius: 26 };
+
+export class TitleSplashAnimator {
+  private wrapEl: HTMLElement | null = null;
+  private stageCanvas: HTMLCanvasElement;
+
+  private bgImg: HTMLImageElement;
+  private bgLoaded = false;
+
+  private heliCanvas: HTMLCanvasElement | null = null;
+  private charFrames: Partial<Record<ManagerId, CharSpriteFrameSet>> = {};
+  private actors: Record<ManagerId, DeckActorState>;
+
+  private rafId: number | null = null;
+  private running = false;
+  private startTime = performance.now();
+  private lastFrameTime = performance.now();
+
+  private selectedId: ManagerId = 'justin';
+  private hoveredId: ManagerId | null = null;
+  private inspectArtOnly = false;
+  private dimmedPanelMode = false;
+
+  private spotlightCurrX = CENTER_SPOTLIGHT_POS.x;
+  private spotlightCurrY = CENTER_SPOTLIGHT_POS.y;
+
+  private launchDiveActive = false;
+  private launchDiveProgress = 0;
+  private launchDiveDoneCb: (() => void) | null = null;
+
+  private wisps: VaporWisp[] = [];
+  private emitAccum = 0;
+
+  private activeBark: { id: ManagerId; text: string; timer: number; maxTimer: number; reply?: boolean } | null =
+    null;
+  private banterCooldown = 1.4;
+  private banterTurnIdx = 0;
+
+  private viewScale = 1;
+  private viewOffsetX = 0;
+  private viewOffsetY = 0;
+  private parallax = new TitleParallaxBackdrop();
+  private hullPour = new HullPourEffect();
+  private lastParallaxTr: TitleParallaxTransform = {
+    shipOffsetX: 0,
+    shipOffsetY: 0,
+    shipRollRad: 0,
+    pxBase: 0,
+    pyBase: 0,
+  };
+  private windowPointerListener: (e: PointerEvent) => void;
+
+  constructor(
+    private onClickCharacter?: (id: ManagerId) => void,
+    private onHoverCharacter?: (id: ManagerId | null) => void,
+  ) {
+    this.stageCanvas = document.createElement('canvas');
+    this.stageCanvas.className = 'ts-stage-canvas';
+
+    this.windowPointerListener = (e: PointerEvent) => {
+      const w = Math.max(1, window.innerWidth);
+      const h = Math.max(1, window.innerHeight);
+      this.parallax.setNormalizedPointer((e.clientX / w - 0.5) * 2, (e.clientY / h - 0.5) * 2);
+    };
+
+    this.bgImg = new Image();
+    this.bgImg.src = 'assets/world/title_ship_layer.png';
+    this.bgImg.onload = () => {
+      this.bgLoaded = true;
+      this.sternWindows = this.findSternWindows(this.bgImg);
+      this.hullPour.build(this.bgImg);
+    };
+
+    this.actors = this.createInitialActors('justin');
+    this.loadTransparentSpriteAssets();
+  }
+
+  private createInitialActors(selected: ManagerId): Record<ManagerId, DeckActorState> {
+    const out = {} as Record<ManagerId, DeckActorState>;
+    let stIdx = 0;
+    ALL_MANAGER_IDS.forEach((id, idx) => {
+      const isSel = id === selected;
+      const st = PERIMETER_STATIONS[stIdx % PERIMETER_STATIONS.length];
+      if (!isSel) stIdx++;
+      const startX = isSel ? CENTER_SPOTLIGHT_POS.x : (st.minX + st.maxX) * 0.5;
+      const startY = isSel ? CENTER_SPOTLIGHT_POS.y : st.y;
+      out[id] = {
+        id,
+        x: startX,
+        y: startY,
+        targetX: startX,
+        targetY: startY,
+        facingLeft: isSel ? false : st.defaultFaceLeft,
+        walking: false,
+        walkCycle: idx * 0.9,
+        breathTimer: idx * 1.1,
+        blinkTimer: 0,
+        nextBlinkIn: 1.6 + idx * 0.85,
+        poseIdx: -1,
+        poseTimer: 0,
+        nextPoseIn: 2.5 + idx * 1.7,
+        actionTimer: isSel ? 1.8 : 0,
+        nextActionIn: 1.6 + idx * 1.4,
+        lookAtX: null,
+        lookAtTimer: 0,
+        patrolWait: 2.0 + idx * 1.1,
+        stationIdx: Math.max(0, stIdx - 1),
+        lastHitbox: {
+          id,
+          x: startX - 48,
+          y: startY - 170,
+          w: 96,
+          h: 174,
+          footX: startX,
+          footY: startY,
+          headX: startX,
+          headY: startY - 166,
+        },
+      };
+    });
+    return out;
+  }
+
+  private assignDeckTargets(selected: ManagerId): void {
+    let stIdx = 0;
+    for (const id of ALL_MANAGER_IDS) {
+      const actor = this.actors[id];
+      if (id === selected) {
+        actor.targetX = CENTER_SPOTLIGHT_POS.x;
+        actor.targetY = CENTER_SPOTLIGHT_POS.y;
+        actor.actionTimer = 2.0;
+      } else {
+        const st = PERIMETER_STATIONS[stIdx % PERIMETER_STATIONS.length];
+        actor.stationIdx = stIdx % PERIMETER_STATIONS.length;
+        stIdx++;
+        if (actor.x < st.minX - 10 || actor.x > st.maxX + 10 || Math.abs(actor.y - st.y) > 12) {
+          actor.targetX = Math.round((st.minX + st.maxX) * 0.5);
+          actor.targetY = st.y;
+        }
+      }
+    }
+  }
+
+  private notifyRivalsToLookAt(focusId: ManagerId): void {
+    const focusActor = this.actors[focusId];
+    if (!focusActor) return;
+    for (const id of ALL_MANAGER_IDS) {
+      if (id === focusId) continue;
+      this.actors[id].lookAtX = focusActor.x;
+      this.actors[id].lookAtTimer = 1.4;
+    }
+  }
+
+  private loadTransparentSpriteAssets(): void {
+    const heliImg = new Image();
+    heliImg.src = 'assets/sprites/helicopter.png';
+    heliImg.onload = () => {
+      this.heliCanvas = this.cleanTransparentSprite(heliImg, { cropTopPx: HELI_CROP_TOP });
+      this.eraseStaticTailRotor(this.heliCanvas);
+    };
+
+    for (const id of ALL_MANAGER_IDS) {
+      Promise.all([
+        this.loadImg(`assets/sprites/${id}_0.png`),
+        this.loadImg(`assets/sprites/${id}_1.png`),
+        this.loadImg(`assets/sprites/${id}_2.png`),
+      ])
+        .then(([img0, img1, img2]) => {
+          const set = this.buildCharacterFrameSet(id, img0, img1, img2);
+          this.charFrames[id] = set;
+          // Extra poses load separately; any that are missing are simply never used.
+          for (let n = 0; n < EXTRA_POSES; n++) {
+            this.loadImg(`assets/sprites/${id}_p${n}.png`)
+              .then((img) => {
+                const right = this.padTopCanvas(this.cleanTransparentSprite(img), 6);
+                set.poses.right.push(right);
+                set.poses.left.push(this.flipCanvasHorizontal(right));
+              })
+              .catch(() => undefined);
+          }
+        })
+        .catch(() => {
+          // Graceful no-op if asset still loading
+        });
+    }
+  }
+
+  private loadImg(src: string): Promise<HTMLImageElement> {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+  }
+
+  private cleanTransparentSprite(
+    img: HTMLImageElement,
+    opts?: { cropTopPx?: number },
+  ): HTMLCanvasElement {
+    const cropTop = opts?.cropTopPx ?? 0;
+    const w = img.naturalWidth || img.width;
+    const h = Math.max(1, (img.naturalHeight || img.height) - cropTop);
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(img, 0, cropTop, w, h, 0, 0, w, h);
+
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const d = imgData.data;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (d[i + 3] < 115) {
+          d[i + 3] = 0;
+          continue;
+        }
+        const luma = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        if (luma > 26) {
+          d[i] = Math.min(255, Math.round(255 * Math.pow(d[i] / 255, 0.93)));
+          d[i + 1] = Math.min(255, Math.round(255 * Math.pow(d[i + 1] / 255, 0.93)));
+          d[i + 2] = Math.min(255, Math.round(255 * Math.pow(d[i + 2] / 255, 0.93)));
+        }
+        d[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+    return c;
+  }
+
+  /**
+   * The helicopter sprite has its tail rotor blades painted in, frozen. Paint them out (filling each
+   * blade pixel from whatever sits beside it: tail fin or empty sky) so a spinning rotor can be drawn.
+   */
+  private eraseStaticTailRotor(c: HTMLCanvasElement): void {
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    const r = TAIL_ROTOR.radius + 3;
+    const x0 = Math.max(0, TAIL_ROTOR.x - r);
+    const y0 = Math.max(0, TAIL_ROTOR.y - r);
+    const w = Math.min(c.width, TAIL_ROTOR.x + r + 1) - x0;
+    const h = Math.min(c.height, TAIL_ROTOR.y + r + 1) - y0;
+    const img = ctx.getImageData(x0, y0, w, h);
+    const d = img.data;
+    const blade = new Uint8Array(w * h);
+    let left = 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dx = x + x0 - TAIL_ROTOR.x;
+        const dy = y + y0 - TAIL_ROTOR.y;
+        if (dx * dx + dy * dy > r * r) continue;
+        const i = (y * w + x) * 4;
+        const lo = Math.min(d[i], d[i + 1], d[i + 2]);
+        const hi = Math.max(d[i], d[i + 1], d[i + 2]);
+        // Blades are light, near-neutral grey; the fin behind them is dark navy.
+        if (d[i + 3] > 0 && lo > 125 && hi - lo < 48) {
+          blade[y * w + x] = 1;
+          left++;
+        }
+      }
+    }
+    const near = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (let pass = 0; pass < 60 && left > 0; pass++) {
+      const fills: Array<[number, number]> = [];
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (!blade[y * w + x]) continue;
+          let solid = -1;
+          let solidCount = 0;
+          let emptyCount = 0;
+          for (const [ox, oy] of near) {
+            const nx = x + ox;
+            const ny = y + oy;
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) {
+              emptyCount++;
+              continue;
+            }
+            if (blade[ny * w + nx]) continue;
+            if (d[(ny * w + nx) * 4 + 3] > 0) {
+              solid = ny * w + nx;
+              solidCount++;
+            } else emptyCount++;
+          }
+          if (solidCount + emptyCount === 0) continue;
+          fills.push([y * w + x, solidCount >= emptyCount ? solid : -1]);
+        }
+      }
+      if (fills.length === 0) break;
+      // Resolve colours from the state before this pass, then clear the blade marks.
+      const colours = fills.map(([, from]) => (from < 0 ? null : [d[from * 4], d[from * 4 + 1], d[from * 4 + 2]]));
+      fills.forEach(([at], k) => {
+        const col = colours[k];
+        d[at * 4] = col ? col[0] : 0;
+        d[at * 4 + 1] = col ? col[1] : 0;
+        d[at * 4 + 2] = col ? col[2] : 0;
+        d[at * 4 + 3] = col ? 255 : 0;
+        blade[at] = 0;
+        left--;
+      });
+    }
+    ctx.putImageData(img, x0, y0);
+  }
+
+  private buildCharacterFrameSet(
+    id: ManagerId,
+    img0: HTMLImageElement,
+    img1: HTMLImageElement,
+    img2: HTMLImageElement,
+  ): CharSpriteFrameSet {
+    const idle0 = this.padTopCanvas(this.cleanTransparentSprite(img0), 6);
+    const walk1 = this.padTopCanvas(this.cleanTransparentSprite(img1), 6);
+    const act0 = this.padTopCanvas(this.cleanTransparentSprite(img2), 6);
+
+    const idleBreathe = this.buildPixelWarpFrame(idle0, (x, y, w, h) => {
+      if (y > h - 54) return [0, 0];
+      const dy = y < h - 92 ? -2 : -1;
+      const dx = y > 54 && y < 146 ? (x < w * 0.5 ? -1 : 1) : 0;
+      return [dx, dy];
+    });
+
+    const idleBlink = this.buildEyeBlinkFrame(idle0, id, 6);
+    const walkPass = this.buildPassingStrideFrame(idle0, walk1);
+
+    const actionPulse = this.buildPixelWarpFrame(act0, (x, y, w, h) => {
+      if (y > h - 58) return [0, 0];
+      const upperSide = x > w * 0.52 || x < w * 0.25;
+      const dy = upperSide && y < h * 0.58 ? -4 : -2;
+      return [0, dy];
+    });
+
+    const right: Record<CharAnimFrameKey, HTMLCanvasElement> = {
+      idle_0: idle0,
+      idle_breathe: idleBreathe,
+      idle_blink: idleBlink,
+      walk_pass: walkPass,
+      walk_1: walk1,
+      action_0: act0,
+      action_pulse: actionPulse,
+    };
+
+    const left = {} as Record<CharAnimFrameKey, HTMLCanvasElement>;
+    (Object.keys(right) as CharAnimFrameKey[]).forEach((k) => {
+      left[k] = this.flipCanvasHorizontal(right[k]);
+    });
+
+    return {
+      baseBodyHeight: idle0.height,
+      right,
+      left,
+      poses: { right: [], left: [] },
+    };
+  }
+
+  private padTopCanvas(src: HTMLCanvasElement, padTop: number): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = src.width;
+    c.height = src.height + padTop;
+    const ctx = c.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(src, 0, padTop);
+    return c;
+  }
+
+  private flipCanvasHorizontal(src: HTMLCanvasElement): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = src.width;
+    c.height = src.height;
+    const ctx = c.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(src.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(src, 0, 0);
+    return c;
+  }
+
+  private buildPixelWarpFrame(
+    base: HTMLCanvasElement,
+    dispFn: (x: number, y: number, w: number, h: number) => [number, number],
+  ): HTMLCanvasElement {
+    const w = base.width;
+    const h = base.height;
+    const sctx = base.getContext('2d', { willReadFrequently: true })!;
+    const sData = sctx.getImageData(0, 0, w, h).data;
+
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    const dctx = out.getContext('2d', { willReadFrequently: true })!;
+    const dImg = dctx.createImageData(w, h);
+    const dst = dImg.data;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const [dx, dy] = dispFn(x, y, w, h);
+        const sx = Math.round(x - dx);
+        const sy = Math.round(y - dy);
+        if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
+        const si = (sy * w + sx) * 4;
+        if (sData[si + 3] === 0) continue;
+        const di = (y * w + x) * 4;
+        dst[di] = sData[si];
+        dst[di + 1] = sData[si + 1];
+        dst[di + 2] = sData[si + 2];
+        dst[di + 3] = 255;
+      }
+    }
+    dctx.putImageData(dImg, 0, 0);
+    return out;
+  }
+
+  private buildPassingStrideFrame(
+    idle0: HTMLCanvasElement,
+    walk1: HTMLCanvasElement,
+  ): HTMLCanvasElement {
+    const w = Math.max(idle0.width, walk1.width);
+    const h = Math.max(idle0.height, walk1.height);
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    const ctx = out.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    const waistY = Math.round(h * 0.52);
+    ctx.drawImage(
+      walk1,
+      0,
+      0,
+      walk1.width,
+      waistY,
+      Math.round((w - walk1.width) * 0.5),
+      -1,
+      walk1.width,
+      waistY,
+    );
+    ctx.drawImage(
+      idle0,
+      0,
+      waistY,
+      idle0.width,
+      idle0.height - waistY,
+      Math.round((w - idle0.width) * 0.5),
+      waistY - 2,
+      idle0.width,
+      idle0.height - waistY,
+    );
+    return out;
+  }
+
+  private buildEyeBlinkFrame(
+    base: HTMLCanvasElement,
+    id: ManagerId,
+    topPad: number,
+  ): HTMLCanvasElement {
+    const out = document.createElement('canvas');
+    out.width = base.width;
+    out.height = base.height;
+    const ctx = out.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(base, 0, 0);
+
+    const ec = EYE_COORDS[id];
+    const y0 = ec.ey + topPad;
+    ctx.fillStyle = ec.lid;
+    ctx.fillRect(ec.lx, y0, ec.lw, 3);
+    ctx.fillRect(ec.rx, y0, ec.rw, 3);
+    ctx.fillStyle = ec.lash;
+    ctx.fillRect(ec.lx, y0 + 3, ec.lw, 1);
+    ctx.fillRect(ec.rx, y0 + 3, ec.rw, 1);
+    return out;
+  }
+
+  public mount(
+    container: HTMLElement,
+    opts: {
+      selectedId: ManagerId;
+      inspectArtOnly: boolean;
+      dimmedPanelMode: boolean;
+    },
+  ): void {
+    const prevSelected = this.selectedId;
+    this.wrapEl = container;
+    this.selectedId = opts.selectedId;
+    this.inspectArtOnly = opts.inspectArtOnly;
+    this.dimmedPanelMode = opts.dimmedPanelMode;
+    this.launchDiveActive = false;
+    this.launchDiveProgress = 0;
+    this.launchDiveDoneCb = null;
+
+    if (this.stageCanvas.parentElement !== container) {
+      container.prepend(this.stageCanvas);
+    }
+
+    this.stageCanvas.classList.toggle('dimmed', opts.dimmedPanelMode);
+    this.assignDeckTargets(opts.selectedId);
+
+    if (prevSelected !== opts.selectedId) {
+      this.notifyRivalsToLookAt(opts.selectedId);
+      this.triggerCharacterBark(opts.selectedId);
+    }
+
+    this.syncSize();
+    this.start();
+  }
+
+  public playLaunchDive(onComplete: () => void): void {
+    if (this.launchDiveActive) return;
+    this.launchDiveActive = true;
+    this.launchDiveProgress = 0;
+    this.launchDiveDoneCb = onComplete;
+  }
+
+  private answerBack(speaker: ManagerId): void {
+    const from = this.actors[speaker];
+    if (!from) return;
+    let nearest: ManagerId | null = null;
+    let best = Infinity;
+    for (const id of ALL_MANAGER_IDS) {
+      if (id === speaker) continue;
+      const d = Math.abs(this.actors[id].x - from.x);
+      if (d < best) {
+        best = d;
+        nearest = id;
+      }
+    }
+    if (!nearest) return;
+    this.notifyRivalsToLookAt(speaker);
+    const pool = RETORTS[nearest];
+    let line = pool[Math.floor(Math.random() * pool.length)];
+    if (line === this.lastRetort) line = pool[(pool.indexOf(line) + 1) % pool.length];
+    this.lastRetort = line;
+    this.activeBark = { id: nearest, text: line, timer: 0, maxTimer: 1.9, reply: true };
+    this.banterCooldown = 3.2;
+    this.actors[nearest].actionTimer = Math.max(this.actors[nearest].actionTimer, 1.2);
+  }
+  private lastRetort = '';
+
+  /** Put a manager into a random extra pose (never the one they just held) for `seconds`. */
+  private strikePose(actor: DeckActorState, seconds: number): void {
+    const count = this.charFrames[actor.id]?.poses.right.length ?? 0;
+    if (count === 0 || actor.walking) return;
+    let next = Math.floor(Math.random() * count);
+    if (count > 1 && next === this.lastPose[actor.id]) next = (next + 1) % count;
+    this.lastPose[actor.id] = next;
+    actor.poseIdx = next;
+    actor.poseTimer = seconds;
+  }
+  private lastPose: Partial<Record<ManagerId, number>> = {};
+
+  private barkBags: Partial<Record<ManagerId, string[]>> = {};
+  private lastBarkLine: Partial<Record<ManagerId, string>> = {};
+
+  public triggerCharacterBark(id: ManagerId): void {
+    // Draw from a shuffled bag per character so no line repeats until all have been said.
+    let bag = this.barkBags[id];
+    if (!bag || bag.length === 0) {
+      bag = [...SPLASH_BANTER_LINES[id]];
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+      // Don't open a fresh bag with the line that was just on screen.
+      if (bag.length > 1 && bag[bag.length - 1] === this.lastBarkLine[id]) {
+        [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
+      }
+      this.barkBags[id] = bag;
+    }
+    const line = bag.pop()!;
+    this.lastBarkLine[id] = line;
+    this.activeBark = {
+      id,
+      text: line,
+      timer: 0,
+      maxTimer: 2.8,
+    };
+    this.banterCooldown = 3.6;
+    if (this.actors[id]) {
+      this.actors[id].actionTimer = Math.max(this.actors[id].actionTimer, 1.8);
+      // Half the time, speak from one of the extra poses instead of the usual gesture.
+      if (Math.random() < 0.5) this.strikePose(this.actors[id], 2.8);
+      else this.actors[id].poseIdx = -1;
+    }
+  }
+
+  public handlePointerMove(clientX: number, clientY: number): ManagerId | null {
+    if (this.dimmedPanelMode || this.launchDiveActive) {
+      this.setHovered(null);
+      return null;
+    }
+    const pt = this.clientToImageCoords(clientX, clientY);
+    if (!pt) {
+      this.setHovered(null);
+      return null;
+    }
+    const sorted = Object.values(this.actors).sort((a, b) => b.y - a.y);
+    for (const actor of sorted) {
+      const hb = actor.lastHitbox;
+      if (pt.x >= hb.x && pt.x <= hb.x + hb.w && pt.y >= hb.y && pt.y <= hb.y + hb.h) {
+        this.setHovered(hb.id);
+        return hb.id;
+      }
+    }
+    this.setHovered(null);
+    return null;
+  }
+
+  public handlePointerClick(clientX: number, clientY: number): boolean {
+    if (this.dimmedPanelMode || this.launchDiveActive) return false;
+    const hit = this.handlePointerMove(clientX, clientY);
+    if (hit) {
+      this.notifyRivalsToLookAt(hit);
+      this.triggerCharacterBark(hit);
+      if (!this.inspectArtOnly) {
+        this.onClickCharacter?.(hit);
+      } else {
+        this.selectedId = hit;
+        this.assignDeckTargets(hit);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  private setHovered(id: ManagerId | null): void {
+    if (this.hoveredId === id) return;
+    this.hoveredId = id;
+    if (id) {
+      this.notifyRivalsToLookAt(id);
+      this.triggerCharacterBark(id);
+    }
+    this.onHoverCharacter?.(id);
+  }
+
+  public start(): void {
+    if (this.running) return;
+    this.running = true;
+    window.addEventListener('pointermove', this.windowPointerListener, { passive: true });
+    this.lastFrameTime = performance.now();
+    const tick = (now: number) => {
+      if (!this.running) return;
+      const dt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
+      this.lastFrameTime = now;
+      this.renderFrame((now - this.startTime) / 1000, dt);
+      this.rafId = window.requestAnimationFrame(tick);
+    };
+    this.rafId = window.requestAnimationFrame(tick);
+  }
+
+  public stop(): void {
+    this.running = false;
+    window.removeEventListener('pointermove', this.windowPointerListener);
+    if (this.rafId !== null) {
+      window.cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  private clientToImageCoords(clientX: number, clientY: number): { x: number; y: number } | null {
+    if (!this.wrapEl) return null;
+    const rect = this.wrapEl.getBoundingClientRect();
+    const lx = clientX - rect.left;
+    const ly = clientY - rect.top;
+    const ix =
+      (lx - this.viewOffsetX) / Math.max(0.001, this.viewScale) -
+      this.lastParallaxTr.shipOffsetX;
+    const iy =
+      (ly - this.viewOffsetY) / Math.max(0.001, this.viewScale) -
+      this.lastParallaxTr.shipOffsetY;
+    if (ix < 0 || ix > 1376 || iy < 0 || iy > 768) return null;
+    return { x: ix, y: iy };
+  }
+
+  private syncSize(): void {
+    if (!this.wrapEl) return;
+    const cssW = Math.max(320, this.wrapEl.clientWidth || window.innerWidth);
+    const cssH = Math.max(240, this.wrapEl.clientHeight || window.innerHeight);
+    // One canvas pixel per screen pixel. (This used to be forced up to 1.5x on ordinary screens and
+    // then squeezed back down by the browser without filtering, which blurred fine detail.)
+    const dpr = Math.min(2.25, Math.max(1, window.devicePixelRatio || 1));
+
+    const imgW = 1376;
+    const imgH = 768;
+    if (this.inspectArtOnly) {
+      this.viewScale = Math.min(cssW / imgW, cssH / imgH);
+      this.viewOffsetX = Math.round((cssW - imgW * this.viewScale) * 0.5);
+      this.viewOffsetY = Math.round((cssH - imgH * this.viewScale) * 0.5);
+    } else {
+      const frame = titleFrame(cssW, cssH);
+      if (frame.fixed) {
+        // One composition at every window size: the camera is tied to the 16:9 design frame.
+        this.viewScale = frame.scale * CAMERA_ZOOM;
+        this.viewOffsetX = Math.round(frame.x + FRAME_W * frame.scale - 1384 * this.viewScale);
+        this.viewOffsetY = Math.round(frame.y + FRAME_H * frame.scale - (imgH - 34) * this.viewScale);
+      } else {
+        // Phones and very narrow windows: fill the screen behind a full-width menu.
+        this.viewScale = Math.max(cssW / imgW, cssH / imgH) * 1.045;
+        this.viewOffsetX = Math.round((cssW - imgW * this.viewScale) * 0.62);
+        this.viewOffsetY = Math.round((cssH - imgH * this.viewScale) * 0.5);
+      }
+    }
+    this.parallax.setExtents(
+      -this.viewOffsetX / this.viewScale - 40,
+      -this.viewOffsetY / this.viewScale - 40,
+      (cssW - this.viewOffsetX) / this.viewScale + 40,
+    );
+
+    const fbW = Math.round(cssW * dpr);
+    const fbH = Math.round(cssH * dpr);
+    if (this.stageCanvas.width !== fbW || this.stageCanvas.height !== fbH) {
+      this.stageCanvas.width = fbW;
+      this.stageCanvas.height = fbH;
+    }
+    this.stageCanvas.style.width = `${cssW}px`;
+    this.stageCanvas.style.height = `${cssH}px`;
+  }
+
+  private stepActorsAndVapor(dt: number): void {
+    const focusId = this.hoveredId ?? this.selectedId;
+    const focusActor = this.actors[focusId];
+    const desiredSpotX = focusActor ? focusActor.x : CENTER_SPOTLIGHT_POS.x;
+    const desiredSpotY = focusActor ? focusActor.y : CENTER_SPOTLIGHT_POS.y;
+    const spotEase = Math.min(1, dt * 8.0);
+    this.spotlightCurrX += (desiredSpotX - this.spotlightCurrX) * spotEase;
+    this.spotlightCurrY += (desiredSpotY - this.spotlightCurrY) * spotEase;
+
+    if (this.launchDiveActive) {
+      this.launchDiveProgress = Math.min(1, this.launchDiveProgress + dt / 0.58);
+      if (this.launchDiveProgress >= 1 && this.launchDiveDoneCb) {
+        const cb = this.launchDiveDoneCb;
+        this.launchDiveDoneCb = null;
+        cb();
+        return;
+      }
+    }
+
+    // 1. Step all 4 autonomous Pixel Managers on the Helipad Deck
+    for (const id of ALL_MANAGER_IDS) {
+      const a = this.actors[id];
+      const dx = a.targetX - a.x;
+      const dy = a.targetY - a.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (a.lookAtTimer > 0) {
+        a.lookAtTimer = Math.max(0, a.lookAtTimer - dt);
+        if (a.lookAtTimer <= 0) a.lookAtX = null;
+      }
+
+      if (dist > 2.5) {
+        a.walking = true;
+        const speed = id === this.selectedId ? 132 : 76;
+        const step = Math.min(dist, speed * dt);
+        a.x += (dx / dist) * step;
+        a.y += (dy / dist) * step;
+        if (Math.abs(dx) > 1.5) {
+          a.facingLeft = dx < 0;
+        }
+        a.walkCycle += dt * (id === this.selectedId ? 9.5 : 7.4);
+      } else {
+        a.x = a.targetX;
+        a.y = a.targetY;
+        a.walking = false;
+
+        if (a.lookAtX !== null && id !== focusId) {
+          a.facingLeft = a.x > a.lookAtX;
+        } else if (id === this.selectedId) {
+          a.facingLeft = false;
+        } else {
+          a.patrolWait -= dt;
+          if (a.patrolWait <= 0) {
+            const st = PERIMETER_STATIONS[a.stationIdx % PERIMETER_STATIONS.length];
+            const span = st.maxX - st.minX;
+            a.targetX = Math.round(st.minX + Math.random() * span);
+            a.targetY = st.y + Math.round((Math.random() - 0.5) * 8);
+            a.patrolWait = 2.8 + Math.random() * 2.8;
+          } else if (a.actionTimer <= 0) {
+            a.facingLeft = a.x > 1090;
+          }
+        }
+      }
+
+      a.breathTimer += dt * 2.6;
+
+      // Now and then, while standing still, strike one of the extra poses and hold it a few seconds.
+      const poseCount = this.charFrames[a.id]?.poses.right.length ?? 0;
+      if (a.walking || poseCount === 0) {
+        a.poseIdx = -1;
+      } else if (a.poseIdx >= 0) {
+        a.poseTimer -= dt;
+        if (a.poseTimer <= 0) {
+          a.poseIdx = -1;
+          a.nextPoseIn = 2.5 + Math.random() * 5;
+        }
+      } else {
+        a.nextPoseIn -= dt;
+        if (a.nextPoseIn <= 0) this.strikePose(a, 2.4 + Math.random() * 2.2);
+      }
+
+      if (a.blinkTimer > 0) {
+        a.blinkTimer = Math.max(0, a.blinkTimer - dt);
+      } else {
+        a.nextBlinkIn -= dt;
+        if (a.nextBlinkIn <= 0) {
+          a.blinkTimer = 0.14;
+          a.nextBlinkIn = 2.2 + Math.random() * 2.6;
+        }
+      }
+
+      if (a.actionTimer > 0) {
+        a.actionTimer = Math.max(0, a.actionTimer - dt);
+      } else if (!a.walking) {
+        a.nextActionIn -= dt;
+        if (a.nextActionIn <= 0) {
+          a.actionTimer = id === this.selectedId ? 2.1 : 1.55;
+          a.nextActionIn =
+            id === this.selectedId ? 2.2 + Math.random() * 1.8 : 3.2 + Math.random() * 2.8;
+        }
+      }
+    }
+
+    // 2. Subtle, Soft Atmospheric Vapor Wisps ONLY at Brass Steam Pipe & Funnelims (Zero Deck Clutter!)
+    this.emitAccum += dt;
+    if (this.emitAccum >= 0.12) {
+      this.emitAccum = 0;
+
+      // Far-right brass steam vent `(1328, 312)` soft vapor wisp
+      this.wisps.push({
+        x: 1330,
+        y: 312 + (Math.random() - 0.5) * 4,
+        vx: 26 + Math.random() * 18,
+        vy: -18 - Math.random() * 14,
+        radius: 9 + Math.random() * 5,
+        alpha: 0.28,
+        life: 0,
+        maxLife: 0.95,
+        tint: 'steam',
+      });
+
+      // Subtle atmospheric funnel haze drifting downwind into the night sky (never blocking ship!)
+      if (Math.random() < 0.65) {
+        const fPick = Math.random() < 0.5 ? { x: 254, y: 364 } : { x: 344, y: 294 };
+        this.wisps.push({
+          x: fPick.x + (Math.random() - 0.5) * 10,
+          y: fPick.y - 6,
+          vx: -22 - Math.random() * 14,
+          vy: -24 - Math.random() * 12,
+          radius: 12 + Math.random() * 6,
+          alpha: 0.2,
+          life: 0,
+          maxLife: 1.35,
+          tint: 'funnel',
+        });
+      }
+    }
+
+    for (let i = this.wisps.length - 1; i >= 0; i--) {
+      const w = this.wisps[i];
+      w.life += dt;
+      if (w.life >= w.maxLife) {
+        this.wisps.splice(i, 1);
+        continue;
+      }
+      w.radius += 11 * dt;
+      w.x += w.vx * dt;
+      w.y += w.vy * dt;
+    }
+
+    // 3. Rotating Deck Banter
+    if (this.activeBark) {
+      this.activeBark.timer += dt;
+      if (this.activeBark.timer >= this.activeBark.maxTimer) {
+        const said = this.activeBark;
+        this.activeBark = null;
+        // Now and then whoever is standing nearest turns and answers back.
+        if (!said.reply && !this.launchDiveActive && Math.random() < 0.42) this.answerBack(said.id);
+      }
+    } else if (!this.dimmedPanelMode && !this.launchDiveActive) {
+      this.banterCooldown -= dt;
+      if (this.banterCooldown <= 0) {
+        const order: ManagerId[] = [this.selectedId, 'brian', 'michael', 'travis', 'justin'];
+        const pick = order[this.banterTurnIdx % order.length];
+        this.banterTurnIdx++;
+        this.triggerCharacterBark(pick);
+      }
+    }
+  }
+
+  private renderFrame(t: number, dt: number): void {
+    if (!this.wrapEl || !this.bgLoaded) return;
+    this.syncSize();
+    this.stepActorsAndVapor(dt);
+    const tr = this.parallax.stepAndComputeTransform(t, dt);
+    this.lastParallaxTr = tr;
+
+    const ctx = this.stageCanvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr =
+      this.stageCanvas.width / Math.max(1, this.stageCanvas.clientWidth || window.innerWidth);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#040814';
+    ctx.fillRect(0, 0, this.stageCanvas.width, this.stageCanvas.height);
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.translate(this.viewOffsetX, this.viewOffsetY);
+    ctx.scale(this.viewScale, this.viewScale);
+
+    if (this.launchDiveActive && this.launchDiveProgress > 0) {
+      const u = this.launchDiveProgress;
+      const ease = u * u * (3 - 2 * u);
+      const zoom = 1 + ease * 0.44;
+      const focusX = 760;
+      const focusY = 585;
+      ctx.translate(focusX, focusY);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-focusX, -focusY);
+    }
+
+    ctx.imageSmoothingEnabled = false;
+
+    // 1. Multi-Plane Parallax Sky, Moon, Aurora, Clouds, Glaciers & Behind-Ship Ocean
+    this.parallax.drawBackgroundAndBehindShipOcean(ctx, t, tr);
+
+    // 2. Standalone Sinking Ship Layer (`title_ship_layer.png`)
+    const storm = this.lightningAt(t);
+    if (storm.local >= 0 && storm.k !== this.lastStrike) {
+      this.lastStrike = storm.k;
+      this.onLightning?.();
+    }
+    this.drawLightningBolt(ctx, storm);
+    this.parallax.drawSinkingShipLayer(ctx, this.bgImg, tr);
+    this.drawWindowShimmer(ctx, t, tr);
+    this.hullPour.draw(ctx, t, tr);
+
+    // 3. Ship-Locked Deck Stage
+    ctx.save();
+    ctx.translate(tr.shipOffsetX, tr.shipOffsetY);
+
+    this.drawFunnelSmoke(ctx, t);
+    this.drawSoftVaporWisps(ctx);
+    this.drawShipSirensAndNeonGlow(ctx, t);
+    this.drawSignGlow(ctx, t);
+
+    const heliExtraX = Math.round(tr.pxBase * 0.16);
+    const heliExtraY = Math.round(tr.pyBase * 0.12);
+    const hoverSinX = Math.cos(t * 1.7) * 10;
+    const hoverVelX = -Math.sin(t * 1.7) * 17;
+    const heliX = 1096 + Math.round(hoverSinX * 0.5) * 2 + heliExtraX;
+    const heliY = 104 + Math.round(Math.sin(t * 2.7) * 4) * 2 + heliExtraY;
+    const heliBankRad = Math.max(-0.038, Math.min(0.038, hoverVelX * 0.002));
+
+    this.drawHelicopterSearchlightAndLadder(ctx, t, heliX, heliY);
+    this.drawRotorWash(ctx, t, heliX);
+    this.drawTransparentPixelManagers(ctx, t);
+    this.drawManagerLife(ctx, t);
+    this.drawTransparentPixelHelicopter(ctx, t, heliX, heliY, heliBankRad);
+    this.drawWindblownMoney(ctx, t, heliX, heliY);
+    this.drawSpeechBubble(ctx);
+
+    ctx.restore();
+
+    // 4. Hull-Contact Porthole Glow, Surge Cushions & Orbital Foreground Breakers
+    const below = this.viewBounds();
+    if (below.y + below.h > 800) {
+      ctx.fillStyle = '#081b3f';
+      ctx.fillRect(below.x, 800, below.w, below.y + below.h - 800);
+    }
+    this.parallax.drawHullContactAndForegroundWaves(ctx, t, tr);
+    this.drawRain(ctx, t, tr);
+    if (storm.flash > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(170, 205, 255, ${storm.flash * 0.2})`;
+      const v = this.viewBounds();
+      ctx.fillRect(v.x, v.y, v.w, v.h);
+      ctx.restore();
+    }
+
+    if (this.launchDiveActive && this.launchDiveProgress > 0.35) {
+      const fAlpha = ((this.launchDiveProgress - 0.35) / 0.65) * 0.45;
+      ctx.fillStyle = `rgba(4, 10, 24, ${fAlpha})`;
+      ctx.fillRect(-120, -100, 1620, 960);
+    }
+
+    ctx.restore();
+    this.drawVignette(ctx);
+  }
+
+  private drawSoftVaporWisps(ctx: CanvasRenderingContext2D): void {
+    for (const w of this.wisps) {
+      const u = w.life / w.maxLife;
+      const env = Math.sin(u * Math.PI);
+      const a = w.alpha * env;
+      if (a <= 0.01) continue;
+
+      const grad = ctx.createRadialGradient(w.x, w.y, 1, w.x, w.y, w.radius);
+      if (w.tint === 'steam') {
+        grad.addColorStop(0, `rgba(241, 245, 249, ${a})`);
+        grad.addColorStop(0.55, `rgba(203, 213, 225, ${a * 0.45})`);
+        grad.addColorStop(1, 'rgba(203, 213, 225, 0)');
+      } else {
+        grad.addColorStop(0, `rgba(148, 163, 184, ${a})`);
+        grad.addColorStop(0.55, `rgba(71, 85, 105, ${a * 0.45})`);
+        grad.addColorStop(1, 'rgba(30, 41, 59, 0)');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(w.x - w.radius, w.y - w.radius, w.radius * 2, w.radius * 2);
+    }
+  }
+
+  private drawShipSirensAndNeonGlow(ctx: CanvasRenderingContext2D, t: number): void {
+    // 1. Masthead Aviation Strobe `(433, 156)`
+    const mastPulse = Math.max(0, Math.sin(t * 4.6));
+    if (mastPulse > 0.25) {
+      const ma = (mastPulse - 0.25) / 0.75;
+      const mGrad = ctx.createRadialGradient(433, 156, 1, 433, 156, 18);
+      mGrad.addColorStop(0, `rgba(254, 202, 202, ${0.78 * ma})`);
+      mGrad.addColorStop(0.5, `rgba(239, 68, 68, ${0.32 * ma})`);
+      mGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = mGrad;
+      ctx.fillRect(415, 138, 36, 36);
+    }
+
+    // 2. Rotating Red Emergency Marine Sirens
+    const sirens = [
+      { x: 185, y: 512, phase: 0 },
+      { x: 465, y: 405, phase: 2.1 },
+      { x: 722, y: 268, phase: 4.2 },
+    ];
+    for (const sr of sirens) {
+      const pulse = Math.max(0, Math.sin(t * 6.4 + sr.phase));
+      if (pulse > 0.15) {
+        const grad = ctx.createRadialGradient(sr.x, sr.y, 2, sr.x, sr.y, 28);
+        grad.addColorStop(0, `rgba(255, 120, 120, ${0.62 * pulse})`);
+        grad.addColorStop(0.55, `rgba(239, 68, 68, ${0.24 * pulse})`);
+        grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(sr.x - 28, sr.y - 28, 56, 56);
+      }
+    }
+
+    // 3. The AI sign's glow is drawn by drawSignGlow.
+  }
+
+  private drawHelicopterSearchlightAndLadder(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    heliX: number,
+    heliY: number,
+  ): void {
+    const targetX = this.spotlightCurrX + this.searchlightSweep(t);
+    const targetY = this.spotlightCurrY;
+    const beamTopX = heliX - 58;
+    const beamTopY = heliY + 52;
+    this.beam = { ax: beamTopX, ay: beamTopY, bx: targetX - 76, by: targetY + 8, cx: targetX + 76, cy: targetY + 8 };
+    const diveBoost = this.launchDiveActive ? 1 + this.launchDiveProgress * 0.6 : 1;
+
+    // 1. Soft, Seamless Volumetric Searchlight Cone & Feathered Deck Pool (Zero Blocky Rectangles!)
+    ctx.save();
+    const beamGrad = ctx.createLinearGradient(beamTopX, beamTopY, targetX, targetY);
+    beamGrad.addColorStop(0, `rgba(254, 249, 195, ${Math.min(0.5, 0.28 * diveBoost)})`);
+    beamGrad.addColorStop(0.55, `rgba(253, 224, 71, ${Math.min(0.24, 0.12 * diveBoost)})`);
+    beamGrad.addColorStop(1, 'rgba(253, 224, 71, 0.02)');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(beamTopX - 14, beamTopY);
+    ctx.lineTo(beamTopX + 18, beamTopY);
+    ctx.lineTo(targetX + 76, targetY + 8);
+    ctx.lineTo(targetX - 76, targetY + 8);
+    ctx.closePath();
+    ctx.fill();
+
+    // Smooth radial floor illumination pool on the helipad timber
+    ctx.save();
+    ctx.translate(targetX, targetY);
+    ctx.scale(1, 0.28);
+    const poolGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, 84);
+    poolGrad.addColorStop(0, `rgba(254, 249, 195, ${0.26 * diveBoost})`);
+    poolGrad.addColorStop(0.55, `rgba(250, 204, 21, ${0.12 * diveBoost})`);
+    poolGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    ctx.fillStyle = poolGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 84, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.restore();
+
+    // 2. Swaying Rope Ladder Hanging From Helicopter Skids
+    const ladTopX = heliX - 42;
+    const ladTopY = heliY + 66;
+    const rungs = 13;
+    const rungSpacing = 18;
+    const width = 26;
+
+    let prevLx = ladTopX - width * 0.5;
+    let prevRx = ladTopX + width * 0.5;
+    let prevY = ladTopY;
+
+    for (let r = 1; r <= rungs; r++) {
+      const frac = r / rungs;
+      const sway = Math.round((Math.sin(t * 3.2 - frac * 2.1) * 9 * frac) / 2) * 2;
+      const curCx = ladTopX + sway;
+      const curY = ladTopY + r * rungSpacing;
+      const lx = curCx - width * 0.5;
+      const rx = curCx + width * 0.5;
+
+      ctx.strokeStyle = '#070b16';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(prevLx, prevY);
+      ctx.lineTo(lx, curY);
+      ctx.moveTo(prevRx, prevY);
+      ctx.lineTo(rx, curY);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(prevLx, prevY);
+      ctx.lineTo(lx, curY);
+      ctx.moveTo(prevRx, prevY);
+      ctx.lineTo(rx, curY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#070b16';
+      ctx.fillRect(Math.round(lx - 1), Math.round(curY - 2), width + 2, 5);
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(Math.round(lx + 1), Math.round(curY - 1), width - 2, 3);
+
+      prevLx = lx;
+      prevRx = rx;
+      prevY = curY;
+    }
+  }
+
+  /**
+   * Studio-Grade Luminous Floor Selection Halo & Subtle Hover Chevron:
+   * Soft perspective aura + delicate concentric gold/character hairline ring + 4 cardinal diamond pips.
+   */
+  private drawPolishedCharacterSelectionHalo(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    accentHex: string,
+    isHovered: boolean,
+    t: number,
+  ): void {
+    const breath = 0.5 + 0.5 * Math.sin(t * 3.6);
+    const rx = isHovered ? 46 : 43;
+    const ry = isHovered ? 13.5 : 12.5;
+
+    ctx.save();
+
+    // 1. Soft Feathered Colored Under-Bloom on the Deck
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, ry / rx);
+    const aura = ctx.createRadialGradient(0, 0, rx * 0.35, 0, 0, rx * 1.32);
+    aura.addColorStop(0, 'rgba(254, 249, 195, 0.18)');
+    aura.addColorStop(0.62, `${accentHex}44`);
+    aura.addColorStop(1, `${accentHex}00`);
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx * 1.32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Crisp Outer Dark Shadow Ring for High-Contrast Readability on Tan Wood
+    ctx.strokeStyle = 'rgba(7, 11, 22, 0.65)';
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 3. Luminous Signature Accent Ring
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = isHovered ? 2.2 : 1.8;
+    ctx.globalAlpha = isHovered ? 0.96 : 0.78 + 0.16 * breath;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 4. Delicate Inner Warm-Gold Filigree Ring
+    ctx.strokeStyle = 'rgba(254, 249, 195, 0.75)';
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx - 4.5, ry - 1.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 5. Four Gleaming Cardinal Diamond Pips Slowly Orbiting the Ring
+    ctx.globalAlpha = 0.95;
+    for (let i = 0; i < 4; i++) {
+      const ang = t * 0.65 + (i * Math.PI) / 2;
+      const px = cx + Math.cos(ang) * rx;
+      const py = cy + Math.sin(ang) * ry;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#070b16';
+      ctx.fillRect(-3, -3, 6, 6);
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(-2, -2, 4, 4);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  private drawHoverHeadChevron(
+    ctx: CanvasRenderingContext2D,
+    headX: number,
+    topY: number,
+    accentHex: string,
+    t: number,
+  ): void {
+    const bob = Math.sin(t * 5.0) * 2.5;
+    const cy = topY - 12 + bob;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(headX - 6, cy - 4);
+    ctx.lineTo(headX + 6, cy - 4);
+    ctx.lineTo(headX, cy + 4);
+    ctx.closePath();
+    ctx.fillStyle = accentHex;
+    ctx.strokeStyle = '#070b16';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  private drawTransparentPixelManagers(ctx: CanvasRenderingContext2D, t: number): void {
+    const sortedActors = Object.values(this.actors).sort((a, b) => a.y - b.y);
+    const focusId = this.hoveredId ?? this.selectedId;
+
+    for (const actor of sortedActors) {
+      const fset = this.charFrames[actor.id];
+      if (!fset) continue;
+
+      let frameKey: CharAnimFrameKey = 'idle_0';
+      let hopY = 0;
+
+      if (actor.walking) {
+        const stepIdx = Math.floor(actor.walkCycle) % 4;
+        frameKey = stepIdx === 0 ? 'idle_0' : stepIdx === 2 ? 'walk_1' : 'walk_pass';
+        hopY = stepIdx === 1 || stepIdx === 3 ? 3 : 0;
+      } else if (actor.actionTimer > 0) {
+        const pulse = Math.floor(t * 5.2) % 2 === 1;
+        frameKey = pulse ? 'action_pulse' : 'action_0';
+        hopY = pulse ? 2 : 0;
+      } else if (actor.blinkTimer > 0) {
+        frameKey = 'idle_blink';
+      } else {
+        frameKey = Math.sin(actor.breathTimer) > 0.25 ? 'idle_breathe' : 'idle_0';
+      }
+
+      const side = actor.facingLeft ? 'left' : 'right';
+      const pose = !actor.walking && actor.poseIdx >= 0 ? fset.poses[side][actor.poseIdx] : undefined;
+      const frameCanvas = pose ?? fset[side][frameKey];
+      if (pose) hopY = 0;
+
+      const depthScale = 0.64 + ((actor.y - 450) / 85) * 0.1;
+      const targetBodyPx = Math.round(172 * depthScale * PROFILES[actor.id].height);
+      const pixelScale = targetBodyPx / fset.baseBodyHeight;
+
+      const drawW = Math.round(frameCanvas.width * pixelScale);
+      const drawH = Math.round(frameCanvas.height * pixelScale);
+      const drawX = Math.round(actor.x - drawW * 0.5);
+      const drawY = Math.round(actor.y - drawH - hopY);
+
+      const isFocused = actor.id === focusId;
+      const prof = PROFILES[actor.id];
+
+      // 1. Polished Selection Floor Halo (drawn underneath contact shadow & boots!)
+      if (!this.dimmedPanelMode && isFocused) {
+        this.drawPolishedCharacterSelectionHalo(
+          ctx,
+          actor.x,
+          actor.y - 1,
+          prof.color,
+          this.hoveredId === actor.id,
+          t,
+        );
+      }
+
+      // 2. Soft Feathered Ground Contact Shadow Under Boots
+      ctx.save();
+      ctx.translate(actor.x, actor.y - 1);
+      ctx.scale(1, 0.28);
+      const shR = Math.max(24, drawW * 0.36);
+      const shGrad = ctx.createRadialGradient(0, 0, shR * 0.15, 0, 0, shR);
+      shGrad.addColorStop(0, 'rgba(7, 11, 22, 0.62)');
+      shGrad.addColorStop(0.7, 'rgba(7, 11, 22, 0.28)');
+      shGrad.addColorStop(1, 'rgba(7, 11, 22, 0)');
+      ctx.fillStyle = shGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, shR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 3. Crisp Transparent Pixel-Art Character Sprite (subtle night-deck dim on unselected rivals for natural focal pop!)
+      ctx.save();
+      // The sprites are drawn smaller than they were painted. Shrinking without filtering throws
+      // pixels away and leaves faces and edges ragged, so filter whenever the sprite is being
+      // reduced, and keep hard pixels only when it is being enlarged.
+      const backing = this.stageCanvas.width / Math.max(1, this.stageCanvas.clientWidth || window.innerWidth);
+      const shrinking = pixelScale * this.viewScale * backing < 1;
+      ctx.imageSmoothingEnabled = shrinking;
+      if (shrinking) ctx.imageSmoothingQuality = 'high';
+      // Wet deck: a faint, squashed mirror image under the feet.
+      ctx.save();
+      ctx.globalAlpha *= 0.15;
+      ctx.translate(0, drawY + drawH + hopY);
+      ctx.scale(1, -0.4);
+      ctx.drawImage(frameCanvas, drawX, -drawH, drawW, drawH);
+      ctx.restore();
+      ctx.drawImage(frameCanvas, drawX, drawY, drawW, drawH);
+      ctx.restore();
+
+      // 4. Delicate Floating Chevron Only When Actively Hovering a Deck Character
+      if (!this.dimmedPanelMode && this.hoveredId === actor.id && !this.activeBark) {
+        this.drawHoverHeadChevron(ctx, actor.x, drawY + 6, prof.color, t);
+      }
+
+      actor.lastHitbox = {
+        id: actor.id,
+        x: drawX,
+        y: drawY,
+        w: drawW,
+        h: drawH,
+        footX: Math.round(actor.x),
+        footY: Math.round(actor.y),
+        headX: Math.round(actor.x),
+        headY: drawY + 12,
+      };
+    }
+  }
+
+  private drawTransparentPixelHelicopter(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    heliX: number,
+    heliY: number,
+    bankRad: number,
+  ): void {
+    if (!this.heliCanvas) return;
+
+    const drawW = 366;
+    const drawH = Math.round((this.heliCanvas.height / this.heliCanvas.width) * drawW);
+    const leftX = Math.round(heliX - drawW * 0.5);
+    const topY = Math.round(heliY - drawH * 0.42);
+
+    ctx.save();
+    ctx.translate(heliX, heliY);
+    ctx.rotate(bankRad);
+    ctx.translate(-heliX, -heliY);
+    ctx.imageSmoothingEnabled = false;
+
+    ctx.drawImage(this.heliCanvas, leftX, topY, drawW, drawH);
+
+    // Main rotor, seen edge-on: a soft blur of the spinning disc with two pairs of blades sweeping
+    // through it. Each pair shortens and lengthens as it turns towards and away from the viewer.
+    const hubX = leftX + Math.round(drawW * 0.415);
+    const hubY = topY + 4;
+    const reach = 180;
+    ctx.fillStyle = 'rgba(203, 213, 225, 0.13)';
+    ctx.fillRect(hubX - reach, hubY - 3, reach * 2, 6);
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.22)';
+    ctx.fillRect(hubX - reach + 10, hubY - 1, reach * 2 - 20, 2);
+    const spin = t * 14;
+    for (let pair = 0; pair < 2; pair++) {
+      const facing = Math.cos(spin + pair * (Math.PI / 2));
+      const half = Math.round((reach * Math.abs(facing)) / 2) * 2;
+      if (half < 18) continue;
+      // Underside shadow, then the blade itself, brighter when it is side-on to the light.
+      ctx.fillStyle = `rgba(15, 23, 42, ${0.55 * Math.abs(facing)})`;
+      ctx.fillRect(hubX - half, hubY + 1, half * 2, 3);
+      ctx.fillStyle = `rgba(226, 232, 240, ${0.45 + 0.4 * Math.abs(facing)})`;
+      ctx.fillRect(hubX - half, hubY - 2, half * 2, 3);
+    }
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(hubX - 5, hubY - 4, 10, 8);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(hubX - 3, hubY - 4, 6, 2);
+
+    // Tail rotor, seen face-on: a faint disc with three slim blades turning in it.
+    const k = drawW / this.heliCanvas.width;
+    const tailX = leftX + TAIL_ROTOR.x * k;
+    const tailY = topY + TAIL_ROTOR.y * k;
+    const tailR = TAIL_ROTOR.radius * k;
+    ctx.fillStyle = 'rgba(203, 213, 225, 0.16)';
+    ctx.beginPath();
+    ctx.arc(tailX, tailY, tailR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(tailX, tailY, tailR - 0.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(tailX, tailY);
+    ctx.rotate(t * 17);
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.5)';
+    for (let b = 0; b < 3; b++) {
+      ctx.rotate((Math.PI * 2) / 3);
+      ctx.fillRect(2, -1.5, tailR - 3, 3);
+    }
+    ctx.restore();
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(Math.round(tailX) - 2, Math.round(tailY) - 2, 5, 5);
+
+    // Blinking Red / Green Aviation Strobes
+    if (Math.floor(t * 5) % 2 === 0) {
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(leftX + drawW - 22, topY + 16, 6, 6);
+    } else {
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(leftX + 54, topY + drawH - 34, 6, 6);
+    }
+
+    ctx.restore();
+  }
+
+  // ------------------------------------------------------------------ weather, light and ship details
+
+  /** Small signs of life: breath in the cold air, a lit phone, steam off a coffee. */
+  private drawManagerLife(ctx: CanvasRenderingContext2D, t: number): void {
+    if (this.launchDiveActive) return;
+    ALL_MANAGER_IDS.forEach((id, idx) => {
+      const actor = this.actors[id];
+      const hb = actor?.lastHitbox;
+      if (!hb || hb.w <= 0) return;
+      const dir = actor.facingLeft ? -1 : 1;
+      const unit = hb.h / 150;
+
+      // Breath: a puff every few seconds, drifting off downwind.
+      const cyc = (t * 0.3 + idx * 0.27) % 1;
+      if (cyc < 0.3) {
+        const u = cyc / 0.3;
+        for (let p = 0; p < 3; p++) {
+          const px = hb.headX + dir * (9 + u * 12 + p * 5) * unit - u * 10;
+          const py = hb.headY + (21 - u * 9 - p * 2) * unit;
+          ctx.fillStyle = `rgba(226, 240, 255, ${(1 - u) * (0.34 - p * 0.08)})`;
+          const sz = Math.round((3 + u * 5 + p) * unit);
+          ctx.fillRect(Math.round(px), Math.round(py), sz, Math.max(2, sz - 2));
+        }
+      }
+      if (actor.walking) return;
+      if (id === 'brian') {
+        // A phone screen lighting his face from below.
+        const pulse = 0.55 + 0.45 * Math.sin(t * 2.1) * Math.sin(t * 0.7);
+        const gx = hb.headX + dir * 9 * unit;
+        const gy = hb.headY + 34 * unit;
+        const glow = ctx.createRadialGradient(gx, gy, 1, gx, gy, 26 * unit);
+        glow.addColorStop(0, `rgba(186, 230, 253, ${0.3 * pulse})`);
+        glow.addColorStop(1, 'rgba(186, 230, 253, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(gx - 28 * unit, gy - 28 * unit, 56 * unit, 56 * unit);
+      }
+      if (id === 'justin') {
+        // Steam curling off his coffee.
+        for (let p = 0; p < 4; p++) {
+          const u = (t * 0.55 + p * 0.25) % 1;
+          const sx = hb.headX - dir * 13 * unit + Math.sin(u * 7 + p) * 3;
+          const sy = hb.headY + (50 - u * 22) * unit;
+          ctx.fillStyle = `rgba(241, 245, 249, ${(1 - u) * 0.38})`;
+          ctx.fillRect(Math.round(sx), Math.round(sy), 2, 3);
+        }
+      }
+    });
+  }
+
+  /** The corners of the frame darken a touch so the eye settles on the ship. */
+  private drawVignette(ctx: CanvasRenderingContext2D): void {
+    const W = this.stageCanvas.width;
+    const H = this.stageCanvas.height;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const shade = ctx.createRadialGradient(W * 0.56, H * 0.56, H * 0.42, W * 0.56, H * 0.56, Math.hypot(W, H) * 0.6);
+    shade.addColorStop(0, 'rgba(2, 4, 12, 0)');
+    shade.addColorStop(1, 'rgba(2, 4, 12, 0.5)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  /** Called once at the start of each lightning strike (used for thunder). */
+  public onLightning: (() => void) | null = null;
+  private lastStrike = -1;
+
+  /** Banknotes and offer letters blowing out of the chopper door and away on the wind. */
+  private drawWindblownMoney(ctx: CanvasRenderingContext2D, t: number, heliX: number, heliY: number): void {
+    for (let i = 0; i < 22; i++) {
+      const period = 5 + this.noise01(i + 300) * 4;
+      const life = (t / period + this.noise01(i + 310)) % 1;
+      const drift = 380 + this.noise01(i + 320) * 320;
+      const fall = 300 + this.noise01(i + 330) * 170;
+      const x = heliX + 30 - life * drift + Math.sin(life * 11 + i * 1.9) * 22;
+      const y = heliY + 34 + life * life * fall + Math.sin(life * 8 + i * 2.6) * 12;
+      // A note tumbling end over end shows its face, then its edge.
+      const turn = Math.cos(life * 26 + i * 1.3);
+      const w = Math.max(3, Math.round(Math.abs(turn) * 17));
+      const fade = life < 0.08 ? life / 0.08 : life > 0.8 ? (1 - life) / 0.2 : 1;
+      const bill = i % 3 !== 0;
+      ctx.globalAlpha = fade * 0.95;
+      ctx.fillStyle = bill ? (turn > 0 ? '#4ade80' : '#22a35a') : turn > 0 ? '#fef3c7' : '#d9c79a';
+      ctx.fillRect(Math.round(x - w / 2), Math.round(y), w, 9);
+      if (w > 8) {
+        ctx.fillStyle = bill ? '#14532d' : '#92400e';
+        ctx.fillRect(Math.round(x) - 2, Math.round(y) + 3, 4, 3);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  private beam = { ax: 0, ay: 0, bx: 0, by: 0, cx: 0, cy: 0 };
+  /** Lit windows on the stern half of the ship; each is a list of [x, y, width] pixel runs. */
+  private sternWindows: Array<Array<[number, number, number]>> = [];
+
+  private noise01(n: number): number {
+    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  /** The part of the scene the screen is showing, in scene pixels. */
+  private viewBounds(): { x: number; y: number; w: number; h: number } {
+    const cssW = this.stageCanvas.clientWidth || window.innerWidth;
+    const cssH = this.stageCanvas.clientHeight || window.innerHeight;
+    return {
+      x: -this.viewOffsetX / this.viewScale - 4,
+      y: -this.viewOffsetY / this.viewScale - 4,
+      w: cssW / this.viewScale + 8,
+      h: cssH / this.viewScale + 8,
+    };
+  }
+
+  /** The beam mostly holds on the chosen manager with a slight sway, and every so often sweeps the deck. */
+  private searchlightSweep(t: number): number {
+    if (this.launchDiveActive) return 0;
+    const sway = Math.sin(t * 0.9) * 9;
+    const p = (t % 19) / 19;
+    return p > 0.84 ? sway - Math.sin(((p - 0.84) / 0.16) * Math.PI) * 170 : sway;
+  }
+
+  /** One lightning strike roughly every 13 seconds: where it is in its life and how bright the flash is. */
+  private lightningAt(t: number): { k: number; local: number; flash: number } {
+    const k = Math.floor(t / 13);
+    const local = t - (k * 13 + 4 + this.noise01(k) * 7);
+    if (local < 0 || local > 0.6 || this.launchDiveActive) return { k, local: -1, flash: 0 };
+    const first = Math.exp(-local * 13);
+    const second = local > 0.13 ? Math.exp(-(local - 0.13) * 16) * 0.75 : 0;
+    return { k, local, flash: Math.max(first, second) };
+  }
+
+  private drawLightningBolt(ctx: CanvasRenderingContext2D, storm: { k: number; local: number; flash: number }): void {
+    if (storm.local < 0 || storm.local > 0.24) return;
+    const v = this.viewBounds();
+    // A different spot in the far sky each time, kept clear of the moon.
+    let x = v.x + v.w * (0.12 + this.noise01(storm.k * 3 + 1) * 0.8);
+    if (Math.abs(x - 686) < 90) x += 180;
+    let y = v.y + 10;
+    const endY = 372 + this.noise01(storm.k * 3 + 2) * 30;
+    const pts: Array<[number, number]> = [[x, y]];
+    const steps = 11;
+    for (let i = 1; i <= steps; i++) {
+      x += (this.noise01(storm.k * 17 + i) - 0.5) * 64;
+      y += (endY - v.y - 10) / steps;
+      pts.push([Math.round(x / 2) * 2, Math.round(y / 2) * 2]);
+    }
+    const fork = 4 + Math.floor(this.noise01(storm.k * 5) * 4);
+    const branch: Array<[number, number]> = [pts[fork]];
+    for (let i = 1; i <= 4; i++) {
+      const [bx, by] = branch[i - 1];
+      branch.push([bx + 22 + this.noise01(storm.k * 29 + i) * 26, by + 20 + this.noise01(storm.k * 31 + i) * 16]);
+    }
+    const a = Math.min(1, storm.flash * 1.4);
+    const stroke = (line: Array<[number, number]>, width: number, colour: string) => {
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      line.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+      ctx.stroke();
+    };
+    ctx.save();
+    ctx.lineJoin = 'miter';
+    stroke(pts, 9, `rgba(125, 190, 255, ${a * 0.22})`);
+    stroke(pts, 3, `rgba(224, 242, 254, ${a})`);
+    stroke(branch, 5, `rgba(125, 190, 255, ${a * 0.18})`);
+    stroke(branch, 2, `rgba(224, 242, 254, ${a * 0.8})`);
+    ctx.restore();
+  }
+
+  /** Slanting rain across the whole view, brighter where it falls through the searchlight. */
+  private drawRain(ctx: CanvasRenderingContext2D, t: number, tr: TitleParallaxTransform): void {
+    const v = this.viewBounds();
+    const slant = 0.3;
+    const b = this.beam;
+    const ox = tr.shipOffsetX;
+    const oy = tr.shipOffsetY;
+    const inBeam = (px: number, py: number): boolean => {
+      const x = px - ox;
+      const y = py - oy;
+      const d1 = (x - b.bx) * (b.ay - b.by) - (b.ax - b.bx) * (y - b.by);
+      const d2 = (x - b.cx) * (b.by - b.cy) - (b.bx - b.cx) * (y - b.cy);
+      const d3 = (x - b.ax) * (b.cy - b.ay) - (b.cx - b.ax) * (y - b.ay);
+      return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+    };
+    const span = v.w + v.h * slant;
+    const dim = new Path2D();
+    const lit = new Path2D();
+    for (let i = 0; i < 190; i++) {
+      const speed = 820 + this.noise01(i) * 520;
+      const len = 14 + this.noise01(i + 400) * 16;
+      const y = v.y + ((this.noise01(i + 200) * v.h + t * speed) % (v.h + 60)) - 30;
+      const x = v.x + ((this.noise01(i + 100) * span + t * 40) % span) - (y - v.y) * slant + v.h * slant * 0.5;
+      const path = inBeam(x, y) ? lit : dim;
+      path.moveTo(x, y);
+      path.lineTo(x - len * slant, y + len);
+    }
+    ctx.save();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(176, 208, 255, 0.24)';
+    ctx.stroke(dim);
+    ctx.strokeStyle = 'rgba(255, 248, 205, 0.72)';
+    ctx.stroke(lit);
+    // Raindrops spattering on the helipad.
+    for (let i = 0; i < 12; i++) {
+      const cell = Math.floor(t * 9) * 31 + i;
+      const px = 880 + this.noise01(cell) * 420 + ox;
+      const py = 440 + this.noise01(cell + 7) * 78 + oy;
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.5)';
+      ctx.fillRect(Math.round(px), Math.round(py), 3, 1);
+    }
+    ctx.restore();
+  }
+
+  /** Rings of spray pushed across the deck by the rotor downwash. */
+  private drawRotorWash(ctx: CanvasRenderingContext2D, t: number, heliX: number): void {
+    const cx = heliX - 44;
+    const cy = 494;
+    for (let k = 0; k < 3; k++) {
+      const phase = (t * 0.7 + k / 3) % 1;
+      const rx = 46 + phase * 120;
+      const ry = rx * 0.25;
+      const alpha = (1 - phase) * 0.34;
+      ctx.fillStyle = `rgba(226, 240, 255, ${alpha})`;
+      for (let d = 0; d < 22; d++) {
+        const ang = (d / 22) * Math.PI * 2 + phase * 1.4 + k;
+        const px = cx + Math.cos(ang) * rx;
+        const py = cy + Math.sin(ang) * ry;
+        if (px < 866 || px > 1316 || py < 432 || py > 530) continue;
+        ctx.fillRect(Math.round(px / 2) * 2, Math.round(py / 2) * 2, 6, 2);
+      }
+    }
+  }
+
+  /**
+   * The AI sign's glow, as in the original scene but tidied up: a soft halo shaped and tilted to
+   * the sign itself (not a round blob), a gentle slow pulse with the occasional brief buzz, and a
+   * little of its light on the bridge roof below. The painted sign is never altered.
+   */
+  private drawSignGlow(ctx: CanvasRenderingContext2D, t: number): void {
+    const buzz = Math.sin(t * 3.1) > 0.95 && Math.floor(t * 22) % 2 === 0 ? 0.55 : 1;
+    const pulse = (0.2 + 0.05 * Math.sin(t * 2.2)) * buzz;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Halo: an ellipse laid along the sign's own tilt.
+    ctx.save();
+    ctx.translate(584, 277);
+    ctx.rotate(-0.42);
+    ctx.scale(1, 0.72);
+    const halo = ctx.createRadialGradient(0, 0, 10, 0, 0, 96);
+    halo.addColorStop(0, `rgba(125, 235, 252, ${pulse})`);
+    halo.addColorStop(0.45, `rgba(129, 140, 248, ${pulse * 0.5})`);
+    halo.addColorStop(0.75, `rgba(192, 132, 252, ${pulse * 0.16})`);
+    halo.addColorStop(1, 'rgba(192, 132, 252, 0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(-100, -100, 200, 200);
+    ctx.restore();
+
+    // Its light on the roof of the bridge underneath.
+    ctx.save();
+    ctx.translate(612, 322);
+    ctx.rotate(-0.3);
+    ctx.scale(1, 0.24);
+    const spill = ctx.createRadialGradient(0, 0, 4, 0, 0, 74);
+    spill.addColorStop(0, `rgba(125, 235, 252, ${pulse * 0.55})`);
+    spill.addColorStop(1, 'rgba(125, 235, 252, 0)');
+    ctx.fillStyle = spill;
+    ctx.fillRect(-78, -78, 156, 156);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  /** Dark smoke streaming off the two funnels in the wind. */
+  private drawFunnelSmoke(ctx: CanvasRenderingContext2D, t: number): void {
+    const puffs = getSharedPixelWaterAssets().funnelPuffs;
+    if (!puffs.length) return;
+    const tops = [
+      { x: 262, y: 350 },
+      { x: 348, y: 292 },
+    ];
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    tops.forEach((top, f) => {
+      for (let j = 0; j < 7; j++) {
+        const life = (t * 0.13 + j / 7 + f * 0.07) % 1;
+        const img = puffs[(j + f) % puffs.length];
+        const scale = 0.55 + life * 1.5;
+        const w = img.width * scale;
+        const h = img.height * scale;
+        const px = top.x - life * 170 - Math.sin(life * 6 + j * 1.7) * 10;
+        const py = top.y - life * 118 - Math.sin(life * 4 + j) * 6;
+        ctx.globalAlpha = Math.sin(Math.min(1, life * 1.15) * Math.PI) * 0.42;
+        ctx.drawImage(img, Math.round(px - w / 2), Math.round(py - h / 2), Math.round(w), Math.round(h));
+      }
+    });
+    ctx.restore();
+  }
+
+  /** Find the lit windows on the stern half of the ship so each can shimmer on its own. */
+  private findSternWindows(img: HTMLImageElement): Array<Array<[number, number, number]>> {
+    const rx = 176;
+    const ry = 430;
+    const rw = 470;
+    const rh = 200;
+    const c = document.createElement('canvas');
+    c.width = rw;
+    c.height = rh;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(img, rx, ry, rw, rh, 0, 0, rw, rh);
+    const d = g.getImageData(0, 0, rw, rh).data;
+    const warm = (i: number) => d[i + 3] > 200 && d[i] > 205 && d[i + 1] > 140 && d[i + 2] < 175 && d[i] - d[i + 2] > 60;
+    const seen = new Uint8Array(rw * rh);
+    const found: Array<{ cy: number; runs: Array<[number, number, number]> }> = [];
+    for (let start = 0; start < rw * rh; start++) {
+      if (seen[start] || !warm(start * 4)) continue;
+      const stack = [start];
+      const cells: number[] = [];
+      seen[start] = 1;
+      while (stack.length) {
+        const at = stack.pop()!;
+        cells.push(at);
+        const x = at % rw;
+        for (const nb of [at - 1, at + 1, at - rw, at + rw]) {
+          if (nb < 0 || nb >= rw * rh || seen[nb]) continue;
+          if ((nb === at - 1 && x === 0) || (nb === at + 1 && x === rw - 1)) continue;
+          if (!warm(nb * 4)) continue;
+          seen[nb] = 1;
+          stack.push(nb);
+        }
+      }
+      if (cells.length < 18 || cells.length > 2600) continue;
+      // Grow the shape by two pixels so the soft glow around the pane is covered too; otherwise a
+      // switched-off window keeps a lit outline.
+      const grown = new Set<number>();
+      for (const cell of cells) {
+        const cx = cell % rw;
+        const cy = Math.floor(cell / rw);
+        for (let gy = -2; gy <= 2; gy++) {
+          for (let gx = -2; gx <= 2; gx++) {
+            const nx = cx + gx;
+            const ny = cy + gy;
+            if (nx >= 0 && ny >= 0 && nx < rw && ny < rh) grown.add(ny * rw + nx);
+          }
+        }
+      }
+      cells.length = 0;
+      cells.push(...grown);
+      cells.sort((p, q) => p - q);
+      const runs: Array<[number, number, number]> = [];
+      let sumY = 0;
+      for (const cell of cells) {
+        const x = (cell % rw) + rx;
+        const y = Math.floor(cell / rw) + ry;
+        sumY += y;
+        const last = runs[runs.length - 1];
+        if (last && last[1] === y && last[0] + last[2] === x) last[2] += 1;
+        else runs.push([x, y, 1]);
+      }
+      found.push({ cy: sumY / cells.length, runs });
+    }
+    found.sort((p, q) => q.cy - p.cy);
+    return found.map((f) => f.runs);
+  }
+
+  /**
+   * The lit windows shimmer: each one swells a little brighter and settles again at its own pace, as
+   * if people are moving about inside. Light is only ever added, never painted over, so the ship art
+   * underneath is untouched.
+   */
+  private drawWindowShimmer(ctx: CanvasRenderingContext2D, t: number, tr: TitleParallaxTransform): void {
+    const wins = this.sternWindows;
+    if (!wins.length) return;
+    ctx.save();
+    ctx.translate(tr.shipOffsetX, tr.shipOffsetY);
+    ctx.translate(720, 620);
+    ctx.rotate(tr.shipRollRad);
+    ctx.translate(-720, -620);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < wins.length; i++) {
+      const pace = 0.5 + this.noise01(i + 11) * 1.1;
+      const swell = Math.max(0, Math.sin(t * pace + i * 2.3));
+      const a = swell * swell * swell * 0.2;
+      if (a < 0.02) continue;
+      ctx.fillStyle = `rgba(255, 210, 120, ${a})`;
+      for (const [x, y, w] of wins[i]) ctx.fillRect(x, y, w, 1);
+    }
+    ctx.restore();
+  }
+
+  private drawSpeechBubble(ctx: CanvasRenderingContext2D): void {
+    if (!this.activeBark || this.dimmedPanelMode || this.launchDiveActive) return;
+    const actor = this.actors[this.activeBark.id];
+    if (!actor) return;
+
+    const hb = actor.lastHitbox;
+    const prof = PROFILES[hb.id];
+    const age = this.activeBark.timer;
+    const maxT = this.activeBark.maxTimer;
+    const popAlpha = age < 0.14 ? age / 0.14 : age > maxT - 0.3 ? (maxT - age) / 0.3 : 1;
+    const popOffsetY = age < 0.14 ? (1 - age / 0.14) * 6 : 0;
+
+    ctx.save();
+    // When the scene is drawn small, enlarge the bubble so the line stays readable.
+    const grow = Math.max(1, Math.min(1.5, 1 / this.viewScale));
+    ctx.translate(hb.headX, hb.headY - 8);
+    ctx.scale(grow, grow);
+    ctx.translate(-hb.headX, -(hb.headY - 8));
+    ctx.globalAlpha = Math.max(0, Math.min(1, popAlpha));
+    ctx.font = '700 11.5px "JetBrains Mono", monospace';
+    const nameStr = prof.name.toUpperCase();
+    const copyStr = this.activeBark.text;
+    const nameW = ctx.measureText(nameStr).width;
+    const copyW = ctx.measureText(copyStr).width;
+    const bw = Math.round(nameW + copyW + 34);
+    const bh = 26;
+
+    const cssW = this.stageCanvas.clientWidth || window.innerWidth;
+    const visRightImgX = Math.min(
+      1358,
+      (cssW - this.viewOffsetX) / Math.max(0.001, this.viewScale) - 14,
+    );
+    const bx = Math.max(620, Math.min(hb.headX + (visRightImgX - hb.headX) / grow - bw, hb.headX - bw * 0.5));
+    const by = Math.max(210, hb.headY - 34 + popOffsetY);
+
+    // Refined Dark-Glass Pill with Subtle Satin Accent Border
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 4;
+    ctx.fillStyle = 'rgba(8, 14, 28, 0.92)';
+    ctx.strokeStyle = prof.color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 6);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.stroke();
+
+    const tailX = Math.max(bx + 14, Math.min(bx + bw - 14, hb.headX));
+    ctx.fillStyle = 'rgba(8, 14, 28, 0.92)';
+    ctx.beginPath();
+    ctx.moveTo(tailX - 5, by + bh - 1);
+    ctx.lineTo(tailX + 5, by + bh - 1);
+    ctx.lineTo(tailX, by + bh + 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = prof.color;
+    ctx.beginPath();
+    ctx.moveTo(tailX - 5, by + bh - 0.5);
+    ctx.lineTo(tailX, by + bh + 6);
+    ctx.lineTo(tailX + 5, by + bh - 0.5);
+    ctx.stroke();
+
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = prof.color;
+    ctx.fillText(nameStr, bx + 10, by + bh * 0.5 + 0.5);
+
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.5)';
+    ctx.fillRect(Math.round(bx + 15 + nameW), by + 6, 1, bh - 12);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(copyStr, bx + 22 + nameW, by + bh * 0.5 + 0.5);
+    ctx.restore();
+  }
+}

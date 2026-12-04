@@ -1,17 +1,17 @@
 # S.S. Synergy: Last One Down
 
-A ten-minute push-your-luck game. You are one of four engineering managers on an AI-hyped cruise ship that is taking on water. AI patches pay now and come back worse. Real fixes pay less and last. Get rich, then get off before she sinks.
+A ten-minute push-your-luck game. You are one of four engineering managers on an AI-hyped cruise ship that is taking on water. Vibe coding pays now and comes back worse. Real engineering pays less and lasts. Get rich, then resign before she sinks.
 
 **Play it in your browser:** https://willtran87.github.io/project-sinking-ship/
 
 ## How to play
 
-1. Each turn a leak appears in one of the nine rooms. Everyone secretly votes **Patch**, **Fix** or **Leave**.
-2. **The majority decides, and only the winning side is paid.** A tie goes to the fix.
-   - **Patch** pays `$100K`. The leak goes back in the deck.
-   - **Fix** pays `$50K`. The leak is gone for good.
-   - **Leave** banks everything you have earned this voyage and takes you off the ship.
-3. A patched leak that comes back **bursts**: the room floods, the hull loses a point, and everyone aboard loses 40% of their unbanked pay. Then everyone picks **Stay** or **Leave**.
+1. Each turn a leak appears in one of the nine rooms. Everyone secretly votes **Vibe Code**, **Engineer** or **Resign**.
+2. **The majority decides, and only the winning side is paid.** Ties go to Engineer.
+   - **Vibe Code** pays `$100K`. The leak goes back in the deck.
+   - **Engineer** pays `$50K`. The leak is gone for good.
+   - **Resign** banks everything you have earned this voyage and takes you off the ship.
+3. A vibe-coded leak that comes back **bursts**: the room floods, the hull loses a point, and everyone aboard loses 40% of their unbanked pay. Then everyone picks **Stay** or **Resign**.
 4. **Three bursts sink the ship.** Anyone still aboard loses all of their pay for that voyage.
 5. If the deck runs out, the ship makes port and everyone aboard banks their pay.
 
@@ -19,10 +19,10 @@ A career is five voyages. The richest manager at the end wins.
 
 ### Things worth knowing
 
-- **A patched leak can never be fixed later.** Once the deck holds as many patched leaks as the hull has points, the ship is certain to sink. The banner under the top bar always tells you how many more patches she can take.
+- **A vibe-coded leak can never be engineered later.** Once the deck holds as many vibe-coded leaks as the hull has points, the ship is certain to sink. The banner under the top bar always tells you how many more she can take.
 - **Hazard Pay:** every burst raises all pay by 30% for the rest of the voyage.
-- **Later voyages pay more** (up to double on the fifth) and start with leaks the last team already patched.
-- **The deck is open information:** the top bar shows how many cards are left, how many are patched leaks, and the chance the next flip is a burst.
+- **Later voyages pay more** (up to double on the fifth) and start with leaks the last team already vibe-coded.
+- **The deck is open information:** the top bar shows how many cards are left, how many are vibe-coded leaks, and the chance the next flip is a burst.
 
 ### The four managers
 
@@ -30,15 +30,15 @@ You play one; the computer plays the other three. Each rival has a tell:
 
 | Manager | Tell |
 | --- | --- |
-| **Justin**, the Engineer | Votes to fix early, well before the ship is in danger. |
-| **Brian**, the Hype Man | Votes to patch almost every time, even when it dooms the ship, and stays too long. |
-| **Michael**, the Closer | Fixes only to save his own skin, and bails at the first burst. |
-| **Travis**, the Lifer | Patches while there is room, fixes when one more would doom the ship. Last to leave. |
+| **Justin**, the Reluctant | Votes Engineer early, well before the ship is in danger. |
+| **Brian**, the Hype Man | Votes Vibe Code almost every time, even when it dooms the ship. Stays too long. |
+| **Michael**, the Closer | Engineers only to save his own skin. Resigns at the first burst. |
+| **Travis**, the Steady Hand | Vibe codes while there is room, engineers when one more would doom the ship. Last to resign. |
 
 ### Controls
 
-- **`1` / `P`** Patch (or Stay after a burst) · **`2` / `F`** Fix · **`3` / `L`** Leave
-- **`Space`** next card, skip the rest of a voyage you have left, continue · **`M`** sound on/off
+- **`1` / `V`** Vibe Code (or Stay after a burst) · **`2` / `E`** Engineer · **`3` / `R`** Resign
+- **`Space`** next card, skip the rest of a voyage you have resigned from, continue · **`M`** sound on/off
 - Everything is also clickable.
 
 ### Seeded voyages
@@ -67,9 +67,14 @@ src/
   core/rules.ts      the whole rule set: deck, votes, bursts, voyages, career (no rendering)
   core/rivals.ts     the three computer managers and their temperaments
   content/lines.ts   manager profiles, reactions, first-run coaching text
-  ui/app.ts          title, voyage screen, summaries (plain DOM)
-  ui/styles.css      all styling
-  ui/sound.ts        synthesised sound effects
+  ui/app.ts          voyage screen and summaries (plain DOM)
+  ui/styles.css      in-game styling
+  ui/sound.ts        synthesised in-game sound effects
+  ui/title.ts        animated title screen: logo, roster, how-to, start button
+  ui/title.css       title screen styling
+  ui/TitleSplashAnimator.ts   the live title scene: ship, managers on deck, chopper, speech bubbles
+  ui/SoundFX.ts      title ambience and ship horn
+  visuals/           parallax sea and sky behind the title scene
 public/assets/       portraits, room art, title and ending art
 tests/
   rules.test.ts      rule-by-rule tests
@@ -86,9 +91,9 @@ From `tests/support/report.ts`, against three computer rivals (a fair share is 2
 
 | How you play | Career win rate |
 | --- | --- |
-| Always patch, never leave | 0% |
-| Always patch, leave at the last moment | 0 to 3% |
-| Always fix | 33 to 43% |
+| Always vibe code, never resign | 0% |
+| Always vibe code, resign at the last moment | 0 to 3% |
+| Always engineer | 33 to 43% |
 | Vote the way Travis does | 39 to 62% |
 
 About two thirds of voyages make port with someone aboard, a voyage lasts about ten flips, and the average voyage sees two bursts. The computer managers are not evenly matched with each other: Travis wins most all-computer careers and Brian almost none.

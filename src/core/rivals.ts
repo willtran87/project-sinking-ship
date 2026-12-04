@@ -19,8 +19,8 @@ export interface Temperament {
 
 export const TEMPERAMENTS: Record<ManagerId, Temperament> = {
   justin: {
-    title: 'The Engineer',
-    tell: 'Votes to fix early, well before the ship is in danger.',
+    title: 'The Reluctant',
+    tell: 'Votes Engineer early, well before the ship is in danger.',
     nerve: 0.9,
     fixSlack: 1,
     habitFix: 0.1,
@@ -28,7 +28,7 @@ export const TEMPERAMENTS: Record<ManagerId, Temperament> = {
   },
   brian: {
     title: 'The Hype Man',
-    tell: 'Votes to patch almost every time, even when it dooms the ship, and stays too long.',
+    tell: 'Votes Vibe Code almost every time, even when it dooms the ship. Stays too long.',
     nerve: 1.3,
     fixSlack: 0,
     habitFix: 0.04,
@@ -36,15 +36,15 @@ export const TEMPERAMENTS: Record<ManagerId, Temperament> = {
   },
   michael: {
     title: 'The Closer',
-    tell: 'Fixes only to save his own skin, and bails at the first burst.',
+    tell: 'Engineers only to save his own skin. Resigns at the first burst.',
     nerve: 0.6,
     fixSlack: 0,
     habitFix: 0.02,
     wobble: 0.2,
   },
   travis: {
-    title: 'The Lifer',
-    tell: 'Patches while there is room, fixes when one more would doom the ship. Last to leave.',
+    title: 'The Steady Hand',
+    tell: 'Vibe codes while there is room, engineers when one more would doom the ship. Last to resign.',
     nerve: 0.9,
     fixSlack: 0,
     habitFix: 0.05,

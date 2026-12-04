@@ -1,0 +1,448 @@
+/**
+ * The tutorial: ten short lessons, each with a small live demonstration built from the game's
+ * own rooms, cards, crew and instruments. Two of them are hands-on.
+ */
+import { PROFILES } from '../content/lines';
+import { MANAGER_IDS, TUNING, type ManagerId } from '../core/rules';
+import { TEMPERAMENTS } from '../core/rivals';
+import { sfx } from './sound';
+import './tutorial.css';
+
+type Vote = 'patch' | 'fix';
+
+interface Lesson {
+  kicker: string;
+  title: string;
+  /** Short paragraphs of plain explanation (HTML allowed). */
+  body: string[];
+  /** The things to remember, shown as a checklist. */
+  points: string[];
+  stage: () => string;
+}
+
+const money = (k: number): string => (k === 0 ? '$0' : `$${k}K`);
+const pct = (x: number): string => `${Math.round(x * 100)}%`;
+const mult = (x: number): string => `×${x.toFixed(2).replace(/\.?0+$/, '')}`;
+
+const room = (id: string, name: string, state: string, tag = '', extra = ''): string =>
+  `<div class="room s-${state} ${extra}" style="--img:url(assets/rooms/${id}.jpg)">
+    <div class="water"></div><div class="spray"></div><div class="tape"></div><div class="weld"></div><i class="actor"></i>
+    <span class="rname">${name}</span>${tag ? `<span class="rtag">${tag}</span>` : ''}
+  </div>`;
+
+const deck = (total: number, bad: number, extra = ''): string =>
+  `<div class="deck ${extra}">DECK ${'<span class="dc bad"></span>'.repeat(bad)}${'<span class="dc"></span>'.repeat(total - bad)}
+    <b>${bad} of ${total} will burst</b></div>`;
+
+const hull = (on: number, losing = false): string =>
+  `<div class="hull">HULL ${Array.from({ length: TUNING.maxHull }, (_, i) => `<span class="pip ${i < on ? 'on' : ''} ${losing && i === on ? 'losing' : ''}"></span>`).join('')}</div>`;
+
+const risk = (odds: number): string =>
+  `<div class="risk ${odds >= 0.5 ? 'hot' : odds >= 0.25 ? 'warm' : ''}"><span>BURST RISK</span><div class="riskbar"><i style="width:${Math.round(odds * 100)}%"></i></div><b>${pct(odds)}</b></div>`;
+
+const ICON: Record<string, string> = { patch: '🤖', fix: '🔧', leave: '🚁' };
+
+export class Tutorial {
+  private el: HTMLElement;
+  private step = 0;
+  private dir = 1;
+  /** Hands-on lesson 3: the vote the player tried. */
+  private vote: Vote | null = null;
+  /** Hands-on lesson 8: whether the player has pressed Resign. */
+  private flown = false;
+  private replay = 0;
+
+  constructor(
+    parent: HTMLElement,
+    private me: () => ManagerId,
+    private onExit: () => void,
+    private onPlay: () => void,
+  ) {
+    this.el = document.createElement('section');
+    this.el.className = 'tut hidden';
+    this.el.setAttribute('aria-label', 'Tutorial');
+    parent.appendChild(this.el);
+    this.el.addEventListener('click', (e) => this.onClick(e));
+    window.addEventListener('keydown', (e) => this.onKey(e), true);
+  }
+
+  get visible(): boolean {
+    return !this.el.classList.contains('hidden');
+  }
+
+  show(): void {
+    this.step = 0;
+    this.dir = 1;
+    this.vote = null;
+    this.flown = false;
+    this.el.classList.remove('hidden');
+    this.render();
+  }
+
+  hide(): void {
+    this.el.classList.add('hidden');
+    this.el.innerHTML = '';
+  }
+
+  // ------------------------------------------------------------------ input
+
+  private go(to: number): void {
+    const last = this.lessons().length - 1;
+    const next = Math.max(0, Math.min(last, to));
+    if (next === this.step) return;
+    this.dir = next > this.step ? 1 : -1;
+    this.step = next;
+    sfx.click();
+    this.render();
+  }
+
+  private onKey(e: KeyboardEvent): void {
+    if (!this.visible || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    const last = this.step === this.lessons().length - 1;
+    const stop = () => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    if (k === 'Escape') {
+      stop();
+      return this.onExit();
+    }
+    if (k === 'ArrowRight' || k === ' ' || k === 'Enter') {
+      if (document.activeElement?.tagName === 'BUTTON' && k !== 'ArrowRight') return;
+      stop();
+      return last ? this.onPlay() : this.go(this.step + 1);
+    }
+    if (k === 'ArrowLeft' || k === 'Backspace') {
+      stop();
+      return this.go(this.step - 1);
+    }
+    // Every other key stays here too, so the title underneath does not react.
+    e.stopPropagation();
+  }
+
+  private onClick(e: MouseEvent): void {
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-t]');
+    if (!t) return;
+    const act = t.dataset.t;
+    if (act === 'next') this.go(this.step + 1);
+    else if (act === 'back') this.go(this.step - 1);
+    else if (act === 'goto') this.go(Number(t.dataset.i));
+    else if (act === 'exit') this.onExit();
+    else if (act === 'play') this.onPlay();
+    else if (act === 'vote') {
+      this.vote = t.dataset.v as Vote;
+      sfx.paid();
+      this.render(true);
+    } else if (act === 'fly') {
+      this.flown = true;
+      sfx.chopper();
+      this.render(true);
+    } else if (act === 'replay') {
+      this.replay++;
+      this.vote = null;
+      this.flown = false;
+      sfx.click();
+      this.render(true);
+    }
+  }
+
+  // ------------------------------------------------------------------ view
+
+  private fig(id: ManagerId, pose: string, opts: { vote?: string; you?: boolean; cls?: string; delay?: number } = {}): string {
+    const p = PROFILES[id];
+    return `<div class="tfig ${opts.cls ?? ''}" style="--c:${p.color};--h:${p.height};--d:${opts.delay ?? 0}s">
+      ${opts.vote ? `<i class="vb v-${opts.vote}">${opts.vote === 'wait' ? '?' : ICON[opts.vote]}</i>` : ''}
+      <img src="assets/sprites/${id}_${pose}.png" alt="" /><span class="${opts.you ? 'you' : ''}">${opts.you ? 'YOU' : p.name}</span></div>`;
+  }
+
+  /** The four managers in order, with the player first. */
+  private crew(): ManagerId[] {
+    const me = this.me();
+    return [me, ...MANAGER_IDS.filter((id) => id !== me)];
+  }
+
+  private lessons(): Lesson[] {
+    const me = this.me();
+    const [, r1, r2, r3] = this.crew();
+    const P = TUNING.patchPayK;
+    const F = TUNING.fixPayK;
+    const loss = TUNING.burstLossShare;
+    const haz = TUNING.hazardPerBurst;
+    const hl = TUNING.maxHull;
+    const name = (id: ManagerId) => `<b style="color:${PROFILES[id].color}">${PROFILES[id].name}</b>`;
+    const VC = '<b class="c-patch">Vibe Code</b>';
+    const EN = '<b class="c-fix">Engineer</b>';
+    const RS = '<b class="c-leave">Resign</b>';
+
+    return [
+      {
+        kicker: 'WELCOME ABOARD',
+        title: 'Get rich. Get out. In that order.',
+        body: [
+          `You are one of four engineering managers on the <b>S.S. Synergy</b>, a cruise ship held together by AI hype and hazard tape.`,
+          `The ship keeps springing leaks. Every leak is a chance to get paid, and every shortcut brings her closer to sinking. Your job is to end up <b>richer than the other three</b>.`,
+        ],
+        points: [
+          `A career is <b>${TUNING.voyages} voyages</b>, about ten minutes in all.`,
+          `Each voyage is a deck of <b>9 leak cards</b>, one for each room.`,
+          `After the last voyage, the manager with the <b>most money banked</b> wins.`,
+        ],
+        stage: () => `<div class="tscene s-deck">
+          <div class="tcrew">${this.crew().map((id, i) => this.fig(id, i === 0 ? '2' : '0', { you: i === 0, delay: i * 0.12, cls: 'in' })).join('')}</div>
+          <div class="theli hoverer"><img src="assets/sprites/heli_empty.png" alt="" /><i class="rotor"></i><i class="trotor"></i></div>
+          <div class="tplanks"></div><div class="thull"><span>S.S. SYNERGY</span><div class="tports">${'<i></i>'.repeat(7)}</div></div>
+          <div class="tmoon"></div>
+        </div>`,
+      },
+      {
+        kicker: 'LESSON 1 · THE TURN',
+        title: 'A card flips. A room leaks.',
+        body: [
+          `Every turn, the top card of the deck is flipped. It names a room, and that room <b>springs a leak</b>.`,
+          `Nothing happens to the ship yet. A leak is a decision waiting to be made: all four managers now vote on what to do about it.`,
+        ],
+        points: [
+          `The <b>deck</b> at the top of the screen shows how many cards are left.`,
+          `When the deck runs out, the ship <b>makes port</b> and the voyage ends safely.`,
+        ],
+        stage: () => `<div class="tscene s-flip">
+          <div class="tbar">${deck(8, 0)}</div>
+          <div class="tcard fly"><b>LEAK</b></div>
+          <div class="troom late">${room('infra', 'Infra Engine', 'leaking', 'LEAK!')}</div>
+          <div class="tcaption">The card lands on its room</div>
+        </div>`,
+      },
+      {
+        kicker: 'LESSON 2 · THE VOTE · TRY IT',
+        title: 'Everyone votes in secret.',
+        body: [
+          `All four managers choose at the same time, without seeing each other: ${VC} or ${EN}. The <b>majority decides</b> what happens to the leak.`,
+          `Here is the catch: <b>only the winning side gets paid</b>. Vote with the losers and you earn nothing this turn. A <b>tie goes to Engineer</b>.`,
+        ],
+        points: [
+          `Try both buttons. ${name(r1)} and ${name(r2)} will vote Vibe Code; ${name(r3)} will Engineer.`,
+          `Winning matters more than being right: vote where the room is going.`,
+        ],
+        stage: () => {
+          const v = this.vote;
+          const votes: Record<string, Vote> = { [me]: v ?? 'patch', [r1]: 'patch', [r2]: 'patch', [r3]: 'fix' };
+          const ids = this.crew();
+          const patchers = ids.filter((id) => votes[id] === 'patch');
+          const fixers = ids.filter((id) => votes[id] === 'fix');
+          const fixWins = fixers.length >= patchers.length;
+          const won = (id: ManagerId) => (votes[id] === 'fix') === fixWins;
+          const faces = (list: ManagerId[]) => list.map((id) => `<img src="${PROFILES[id].portrait}" style="--c:${PROFILES[id].color}" alt="" />`).join('');
+          const figures = ids
+            .map((id, i) =>
+              v
+                ? this.fig(id, won(id) ? 'win' : 'sad', { vote: votes[id], you: i === 0, delay: i * 0.14, cls: won(id) ? 'cheer' : 'slump' })
+                : this.fig(id, '0', { vote: i === 0 ? undefined : 'wait', you: i === 0 }),
+            )
+            .join('');
+          const result = v
+            ? `<div class="tally">
+                <div class="side patch ${fixWins ? 'lose' : 'win'}"><b>${patchers.length}</b><span>🤖 VIBE CODE</span><div class="faces">${faces(patchers)}</div></div>
+                <div class="side fix ${fixWins ? 'win' : 'lose'}"><b>${fixers.length}</b><span>🔧 ENGINEER</span><div class="faces">${faces(fixers)}</div></div>
+              </div>
+              <p class="tverdict ${fixWins ? 'fix' : 'patch'}">${
+                fixWins
+                  ? `<b>Tied 2–2, so Engineer wins.</b> You and ${PROFILES[r3].name} get +${money(F)}. The two who voted Vibe Code get nothing.`
+                  : `<b>Vibe Code wins 3–1.</b> You, ${PROFILES[r1].name} and ${PROFILES[r2].name} get +${money(P)}. ${PROFILES[r3].name} voted Engineer and gets nothing.`
+              }</p>`
+            : `<p class="tverdict wait">Pick a vote to see how it plays out.</p>`;
+          return `<div class="tscene s-vote" data-k="${this.replay}">
+            <div class="tcrew">${figures}</div><div class="tplanks"></div>
+            ${result}
+            <div class="tbtns">
+              <button class="choice patch ${v === 'patch' ? 'picked' : ''}" data-t="vote" data-v="patch"><i class="ico">🤖</i><b>VIBE CODE</b><span>+${money(P)} if it wins</span></button>
+              <button class="choice fix ${v === 'fix' ? 'picked' : ''}" data-t="vote" data-v="fix"><i class="ico">🔧</i><b>ENGINEER</b><span>+${money(F)} if it wins</span></button>
+            </div>
+          </div>`;
+        },
+      },
+      {
+        kicker: 'LESSON 3 · VIBE CODE',
+        title: 'Fast money on borrowed time.',
+        body: [
+          `If ${VC} wins, the AI slaps a patch on the leak and everyone who voted for it is paid <b>${money(P)}</b>, twice what a real fix pays.`,
+          `But the leak is not gone. Its card is <b>shuffled back into the deck</b>, and it turns amber so you can see it waiting in there.`,
+        ],
+        points: [
+          `Vibe coding pays <b>double</b>.`,
+          `The card <b>comes back</b> later in the same voyage.`,
+          `A vibe-coded leak can <b>never be engineered</b> afterwards.`,
+        ],
+        stage: () => `<div class="tscene s-patch">
+          <div class="tbar">${deck(8, 1, 'grow')}</div>
+          <div class="tcard back"><b>↩</b></div>
+          <div class="troom">${room('platform', 'Platform', 'patched', 'VIBE CODED', 'fx-patched')}</div>
+          <div class="tpay plus">+${money(P)} each</div>
+          <div class="tcaption">Patched, paid, and back in the deck</div>
+        </div>`,
+      },
+      {
+        kicker: 'LESSON 4 · ENGINEER',
+        title: 'Half the pay. Gone for good.',
+        body: [
+          `If ${EN} wins, the leak is properly fixed. Everyone who voted for it is paid <b>${money(F)}</b>, and the card leaves the deck for the rest of the voyage.`,
+          `It is the less exciting vote, and it is the only one that makes the ship safer. One fewer card that can ever hurt you.`,
+        ],
+        points: [
+          `Engineering pays <b>half</b> as much.`,
+          `The room is <b>sealed</b> and the card never returns.`,
+          `Fewer cards left means the amber ones come up <b>sooner</b>.`,
+        ],
+        stage: () => `<div class="tscene s-fix">
+          <div class="tbar">${deck(7, 0)}</div>
+          <div class="troom">${room('comms', 'Comms Room', 'fixed', 'ENGINEERED', 'fx-fixed')}</div>
+          <div class="tpay plus fixc">+${money(F)} each</div>
+          <div class="tcaption">Sealed. This card is out of the voyage.</div>
+        </div>`,
+      },
+      {
+        kicker: 'LESSON 5 · THE BURST',
+        title: 'When vibe code comes back, it bursts.',
+        body: [
+          `When an amber card is flipped again, there is no vote. The patch <b>bursts</b> and the room floods.`,
+          `Every burst costs the ship one of her <b>${hl} hull points</b>, and everyone still aboard loses <b>${pct(loss)}</b> of the pay they have not banked yet.`,
+        ],
+        points: [
+          `Hull −1, and the room is lost.`,
+          `Everyone aboard loses <b>${pct(loss)}</b> of their unbanked pay.`,
+          `<b>Hazard Pay:</b> every burst raises all later pay by ${pct(haz)}. The worse it gets, the more staying is worth.`,
+        ],
+        stage: () => `<div class="tscene s-burst" data-k="${this.replay}">
+          <div class="tbar">${hull(hl - 1, true)}<div class="pill dim paybump"><s>PAY ×1</s> PAY ${mult(1 + haz)}</div></div>
+          <div class="tcard fly k-burst"><b>BURST!</b></div>
+          <div class="troom late shake">${room('infra', 'Infra Engine', 'flooded', 'FLOODED', 'fx-burst')}</div>
+          <div class="tloss"><span>YOUR UNBANKED PAY</span><b><s>${money(300)}</s> ${money(Math.round(300 * (1 - loss)))}</b></div>
+          <button class="treplay" data-t="replay">↻ Replay</button>
+        </div>`,
+      },
+      {
+        kicker: 'LESSON 6 · READING THE SHIP',
+        title: 'Know how much trouble you are in.',
+        body: [
+          `Three bursts sink the ship. So the number that matters is how many amber cards are in the deck compared with how much hull is left.`,
+          `The game does that sum for you. The <b>banner</b> under the top bar always says how much room there is, and it turns red when she is <b>doomed</b>: enough amber cards are waiting to sink her no matter what anyone does.`,
+        ],
+        points: [
+          `<b>Hull</b>: bursts she can still take.`,
+          `<b>Deck</b>: amber cards are bursts waiting to happen.`,
+          `<b>Burst risk</b>: the chance the very next card is one of them.`,
+        ],
+        stage: () => `<div class="tscene s-read">
+          <div class="tbar wrap">${hull(2)}${deck(6, 1)}${risk(1 / 6)}</div>
+          <div class="tlamps">
+            <div class="tlamp in" style="--d:0.2s"><b class="c-fix">CALM</b><div class="read">Room for 1 more vibe-coded leak. One past that dooms her.</div></div>
+            <div class="tlamp in" style="--d:0.9s"><b class="c-patch">TIGHT</b><div class="read tight">One more vibe-coded leak dooms the ship.</div></div>
+            <div class="tlamp in" style="--d:1.6s"><b class="neg">DOOMED</b><div class="read doom">DOOMED: 2 vibe-coded leaks in the deck, 2 hull left. She will sink. Get paid, then resign.</div></div>
+          </div>
+          <div class="tcaption">Calm, tight, doomed: the banner tells you which</div>
+        </div>`,
+      },
+      {
+        kicker: 'LESSON 7 · RESIGN · TRY IT',
+        title: 'Take the money and fly.',
+        body: [
+          `Pay you earn during a voyage is <b>at risk</b> until you bank it. At any vote you can ${RS}: you board the chopper and everything you have earned this voyage is <b>banked for good</b>.`,
+          `You are then out until the next voyage, while the others keep earning. If the ship sinks, <b>everyone still aboard loses that voyage's pay</b>. If the deck runs out first, she makes port and everyone aboard banks theirs.`,
+        ],
+        points: [
+          `Resign too early and you leave money on the table.`,
+          `Resign too late and you go down with it.`,
+          `Bursts only cost the people <b>still aboard</b>.`,
+        ],
+        stage: () => `<div class="tscene s-leave" data-k="${this.replay}">
+          <div class="tbank ${this.flown ? 'done' : ''}">
+            <div><span>AT RISK</span><b>${this.flown ? money(0) : money(230)}</b></div>
+            <i>→</i>
+            <div class="safe"><span>BANKED</span><b>${this.flown ? money(230) : money(0)}</b></div>
+          </div>
+          ${
+            this.flown
+              ? `<div class="tfly"><div class="flybob"><img class="fuselage" src="assets/sprites/heli_empty.png" alt="" />
+                  <div class="cabin"><img class="rider" src="assets/sprites/${me}_seat_a.png" alt="" /></div><i class="rotor"></i><i class="trotor"></i>
+                  ${'<i class="bill"></i>'.repeat(6)}</div></div>
+                 <p class="tverdict leave"><b>Banked ${money(230)}.</b> Whatever happens to the ship now, that money is yours.</p>
+                 <button class="treplay" data-t="replay">↻ Again</button>`
+              : `<div class="theli hoverer ready"><img src="assets/sprites/heli_empty.png" alt="" /><i class="rotor"></i><i class="trotor"></i></div>
+                 <div class="tbtns one"><button class="choice leave" data-t="fly"><i class="ico">🚁</i><b>RESIGN</b><span>Bank ${money(230)}</span></button></div>`
+          }
+        </div>`,
+      },
+      {
+        kicker: 'LESSON 8 · YOUR RIVALS',
+        title: 'Three managers, three habits.',
+        body: [
+          `The other three are not random. Each has a temperament, and each crew card in the game tells you what it is.`,
+          `Since only the winning side is paid, the real skill is predicting them: knowing when the room will vibe code, when it will swing to engineering, and who will bolt for the chopper first.`,
+        ],
+        points: [`Their habits are printed on their cards all game.`, `On deck they cheer when they win a vote and slump when they lose.`],
+        stage: () => `<div class="tscene s-rivals">
+          ${[r1, r2, r3]
+            .map(
+              (id, i) => `<div class="trival in" style="--c:${PROFILES[id].color};--d:${i * 0.16}s">
+              <img src="${PROFILES[id].portrait}" alt="" />
+              <div><b>${PROFILES[id].name}</b><em>${TEMPERAMENTS[id].title}</em><p>${TEMPERAMENTS[id].tell}</p></div>
+            </div>`,
+            )
+            .join('')}
+        </div>`,
+      },
+      {
+        kicker: 'LESSON 9 · THE CAREER',
+        title: 'Five voyages, each richer and leakier.',
+        body: [
+          `Each voyage pays more than the last, and each starts in worse shape: the previous crew's vibe-coded leaks are <b>already in the deck</b>, amber from the first card.`,
+          `Money you bank carries over. Money you lose with a sunk ship does not. After voyage ${TUNING.voyages}, the richest manager wins.`,
+        ],
+        points: [`Keys: <kbd>1</kbd> Vibe Code · <kbd>2</kbd> Engineer · <kbd>3</kbd> Resign · <kbd>Space</kbd> next card · <kbd>M</kbd> sound.`, `That is everything. Good luck out there.`],
+        stage: () => `<div class="tscene s-career">
+          <div class="tvoy head"><span>VOYAGE</span><span>PAY</span><span>LEAKS ALREADY VIBE-CODED</span></div>
+          ${Array.from({ length: TUNING.voyages }, (_, i) => {
+            const legacy = TUNING.legacyPatches[i] ?? 0;
+            return `<div class="tvoy in" style="--d:${i * 0.12}s"><b>${i + 1}</b><span class="pm">${mult(1 + TUNING.voyagePayStep * i)}</span>
+              <span>${legacy ? '<span class="dc bad"></span>'.repeat(legacy) : '<em>none</em>'}</span></div>`;
+          }).join('')}
+        </div>`,
+      },
+    ];
+  }
+
+  private render(keep = false): void {
+    const lessons = this.lessons();
+    const l = lessons[this.step];
+    const last = this.step === lessons.length - 1;
+    const dots = lessons
+      .map((x, i) => `<button class="tdot ${i === this.step ? 'on' : i < this.step ? 'done' : ''}" data-t="goto" data-i="${i}" title="${x.title}" aria-label="Lesson ${i + 1}"></button>`)
+      .join('');
+    this.el.innerHTML = `<div class="tut-card">
+      <header class="tut-head">
+        <span class="tut-brand"><i>📖</i>TUTORIAL</span>
+        <div class="tut-progress"><i style="width:${((this.step + 1) / lessons.length) * 100}%"></i></div>
+        <span class="tut-count">${this.step + 1} / ${lessons.length}</span>
+        <button class="tut-x" data-t="exit" title="Back to the title [Esc]">✕</button>
+      </header>
+      <div class="tut-body ${keep ? '' : this.dir > 0 ? 'from-right' : 'from-left'}">
+        <div class="tut-stage">${l.stage()}</div>
+        <div class="tut-copy">
+          <span class="tut-kicker">${l.kicker}</span>
+          <h2>${l.title}</h2>
+          ${l.body.map((p) => `<p>${p}</p>`).join('')}
+          <ul>${l.points.map((p) => `<li>${p}</li>`).join('')}</ul>
+        </div>
+      </div>
+      <footer class="tut-foot">
+        <button class="tut-btn ghost" data-t="back" ${this.step === 0 ? 'disabled' : ''}>← Back</button>
+        <div class="tut-dots">${dots}</div>
+        ${
+          last
+            ? `<button class="tut-btn go" data-t="play">🚁 START VOYAGE <kbd>Enter</kbd></button>`
+            : `<button class="tut-btn" data-t="next">Next <kbd>→</kbd></button>`
+        }
+      </footer>
+    </div>`;
+  }
+}

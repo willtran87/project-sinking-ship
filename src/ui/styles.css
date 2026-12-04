@@ -53,158 +53,6 @@ kbd {
 .pos { color: var(--fix); }
 .neg { color: var(--bad); }
 
-/* ------------------------------------------------------------ title */
-
-.title {
-  height: 100%;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  overflow: auto;
-  background: linear-gradient(rgba(5, 9, 20, 0.55), rgba(5, 9, 20, 0.86)), url('/assets/world/title_splash.png') center / cover;
-}
-
-.title-panel {
-  width: min(1080px, 100%);
-  text-align: center;
-}
-
-.title h1 {
-  font: 400 clamp(26px, 5vw, 50px) var(--pixel);
-  color: #fde047;
-  text-shadow: 4px 4px 0 #7c2d12;
-  letter-spacing: 2px;
-}
-
-.title h2 {
-  font: 400 clamp(12px, 2vw, 20px) var(--pixel);
-  color: var(--leave);
-  margin-top: 12px;
-}
-
-.tagline {
-  margin: 16px auto 0;
-  max-width: 660px;
-  font-size: 16px;
-}
-
-.rules {
-  margin: 12px auto;
-  max-width: 760px;
-  text-align: left;
-  padding: 14px 18px 14px 38px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-
-.rules li + li {
-  margin-top: 6px;
-}
-
-.pick {
-  font: 400 11px var(--pixel);
-  color: var(--dim);
-  margin: 12px 0 30px;
-}
-
-.chars {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-}
-
-.char {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 12px 10px 14px;
-  background: var(--panel);
-  border: 2px solid var(--line);
-  border-radius: 14px;
-  transition: transform 0.12s, border-color 0.12s;
-}
-
-.char:hover,
-.char:focus-visible {
-  transform: translateY(-4px);
-  border-color: var(--c);
-  outline: none;
-}
-
-.char img {
-  width: 104px;
-  height: 104px;
-  border-radius: 12px;
-  border: 3px solid var(--c);
-  image-rendering: pixelated;
-  object-fit: cover;
-}
-
-.char b {
-  font: 400 13px var(--pixel);
-  margin-top: 8px;
-  color: var(--c);
-}
-
-.char em {
-  font-style: normal;
-  color: var(--dim);
-  font-size: 12px;
-}
-
-.char .tell,
-.char .pitch {
-  font-size: 12px;
-  text-align: left;
-  width: 100%;
-  margin-top: 6px;
-}
-
-.char i {
-  font-style: normal;
-  color: var(--dim);
-  display: block;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.bark {
-  position: absolute;
-  top: -26px;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  max-width: 250px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  background: #fff;
-  color: #111827;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 4px 10px;
-  border-radius: 10px;
-  animation: pop 0.25s ease-out;
-  z-index: 2;
-}
-
-.title-foot {
-  margin-top: 16px;
-  color: var(--dim);
-  font-size: 12px;
-}
-
-.title-foot a,
-.link {
-  color: var(--leave);
-  background: none;
-  border: 0;
-  text-decoration: underline;
-}
-
 /* ------------------------------------------------------------ game */
 
 .game {
@@ -215,7 +63,6 @@ kbd {
   padding: 10px 14px 12px;
   max-width: 1320px;
   margin: 0 auto;
-  background: linear-gradient(rgba(5, 9, 20, 0.5), rgba(5, 9, 20, 0.8));
 }
 
 .top {
@@ -235,8 +82,6 @@ kbd {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: var(--panel);
-  border: 1px solid var(--line);
   border-radius: 999px;
   padding: 6px 12px;
   font-weight: 700;
@@ -279,8 +124,6 @@ kbd {
 }
 
 .icon {
-  background: var(--panel);
-  border: 1px solid var(--line);
   border-radius: 999px;
   padding: 4px 10px;
 }
@@ -291,8 +134,6 @@ kbd {
   font-size: 13px;
   color: var(--dim);
   padding: 5px 10px;
-  border-radius: 8px;
-  background: rgba(12, 19, 38, 0.7);
 }
 
 .read.tight {
@@ -302,7 +143,6 @@ kbd {
 
 .read.doom {
   color: #fff;
-  background: #7f1d1d;
   animation: throb 1s infinite alternate;
 }
 
@@ -318,11 +158,6 @@ kbd {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: #0b1226;
-  border: 3px solid #3a4a78;
-  border-radius: 16px 16px 60px 60px / 16px 16px 34px 34px;
-  padding: 8px;
-  gap: 6px;
 }
 
 .helipad {
@@ -358,32 +193,26 @@ kbd {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
-  gap: 6px;
 }
 
 .room {
   position: relative;
   overflow: hidden;
-  border-radius: 8px;
   border: 2px solid #2b3860;
   background-color: #16213f;
   background-size: cover;
   background-position: center;
   image-rendering: pixelated;
-  transition: border-color 0.2s, filter 0.3s;
 }
 
 .room::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(rgba(6, 10, 22, 0.15), rgba(6, 10, 22, 0.7));
 }
 
 .rname {
   position: absolute;
-  left: 8px;
-  bottom: 6px;
   font-weight: 800;
   font-size: 12px;
   text-shadow: 0 1px 3px #000;
@@ -493,15 +322,10 @@ kbd {
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  background: var(--panel);
-  border: 2px solid var(--line);
-  border-left: 6px solid var(--c);
-  border-radius: 12px;
   min-height: 0;
 }
 
 .mgr.me {
-  border-color: var(--c);
   background: rgba(20, 30, 60, 0.96);
 }
 
@@ -515,9 +339,7 @@ kbd {
   filter: grayscale(0.8);
 }
 
-.mgr > img {
-  width: 58px;
-  height: 58px;
+.mgr > .pic {
   border-radius: 10px;
   object-fit: cover;
   image-rendering: pixelated;
@@ -557,10 +379,6 @@ kbd {
 .mpay {
   font-size: 12px;
   margin-top: 2px;
-}
-
-.mpay b {
-  font-size: 15px;
 }
 
 .mvote {
@@ -622,9 +440,6 @@ kbd {
 }
 
 .ptext {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 12px;
   padding: 10px 14px;
 }
 
@@ -669,20 +484,12 @@ kbd {
   text-align: left;
   padding: 10px 14px;
   border-radius: 12px;
-  border: 2px solid var(--k, var(--line));
-  background: color-mix(in srgb, var(--k, #334) 14%, #0c1326);
   transition: transform 0.08s, background 0.12s;
 }
 
 .choice:hover,
 .choice:focus-visible {
-  transform: translateY(-2px);
-  background: color-mix(in srgb, var(--k, #334) 30%, #0c1326);
   outline: none;
-}
-
-.choice:active {
-  transform: translateY(1px);
 }
 
 .choice kbd {
@@ -722,7 +529,6 @@ kbd {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(3, 6, 14, 0.78);
   z-index: 10;
 }
 
@@ -733,16 +539,10 @@ kbd {
 }
 
 .sheet {
-  width: min(680px, 100%);
   max-height: 100%;
   overflow: auto;
-  background: #0c1326;
-  border: 2px solid var(--line);
-  border-top: 8px solid var(--leave);
   border-radius: 16px;
   padding: 20px 22px;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
-  animation: rise 0.3s ease-out;
 }
 
 .sheet.good { border-top-color: var(--fix); }
@@ -832,7 +632,6 @@ tr.me td {
 @keyframes pop {
   from { transform: translateX(var(--tx, 0)) scale(0.6); }
 }
-.bark { --tx: -50%; }
 
 @keyframes flip {
   from { transform: scale(1.5); }
@@ -878,6 +677,2774 @@ tr.me td {
   .crew { grid-template-rows: none; }
   .prompt { grid-template-columns: 1fr; }
   .choices { flex-direction: column; }
-  .chars { grid-template-columns: repeat(2, 1fr); row-gap: 34px; }
   .deck b { display: none; }
+}
+
+/* ------------------------------------------------------------ voyage effects */
+
+/* Rain and distant lightning behind the voyage screen. */
+#app.in-game::before,
+#app.in-game::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+#app.in-game::before {
+  background-image: repeating-linear-gradient(104deg, transparent 0 17px, rgba(176, 208, 255, 0.1) 17px 18px, transparent 18px 41px);
+  background-size: 180px 220px;
+  animation: rainfall 0.5s linear infinite;
+}
+
+#app.in-game::after {
+  background: radial-gradient(ellipse at 70% 0%, rgba(190, 220, 255, 0.5), rgba(150, 190, 255, 0.12) 55%, transparent 80%);
+  opacity: 0;
+  animation: lightning 17s linear infinite;
+}
+
+.game {
+  position: relative;
+  z-index: 1;
+}
+
+.game.shake {
+  animation: quake 0.55s ease-out;
+}
+
+/* The ship lists a little further with every burst. */
+.ship {
+  transform-origin: 62% 100%;
+}
+
+.ship.lurch {
+  animation: lurch 0.9s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.ship.sinking {
+  animation: goingDown 2.6s cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
+}
+
+/* The chopper dips to the pad when someone resigns. */
+.chopper.pickup {
+  animation: pickup 1.3s ease-in-out, hover 1.6s ease-in-out 1.3s infinite alternate;
+}
+
+/* Pay figures that are counting. */
+
+/* Water in a room: a moving foam line on top, bubbles when it is full. */
+.water::before {
+  content: '';
+  display: none;
+  position: absolute;
+  left: -16px;
+  right: -16px;
+  top: -5px;
+  height: 8px;
+  background: radial-gradient(circle at 8px 9px, rgba(224, 242, 254, 0.95) 6px, transparent 7px) 0 0 / 16px 8px repeat-x;
+  animation: slosh 0.9s linear infinite;
+}
+
+.room.s-leaking .water::before,
+.room.s-flooded .water::before {
+  display: block;
+}
+
+.room.s-flooded .water::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, rgba(224, 242, 254, 0.55) 2px, transparent 3px), radial-gradient(circle, rgba(224, 242, 254, 0.4) 1.5px, transparent 2.5px);
+  background-size: 46px 62px, 31px 47px;
+  background-position: 8px 0, 22px 20px;
+  animation: bubbles 2.4s linear infinite;
+}
+
+/* A leak: a jet of water spraying across the room from the breach. */
+.spray {
+  position: absolute;
+  top: 12%;
+  left: 6%;
+  width: 62%;
+  height: 70%;
+  opacity: 0;
+  background: repeating-linear-gradient(122deg, transparent 0 7px, rgba(186, 230, 253, 0.7) 7px 9px, transparent 9px 15px);
+  -webkit-mask: radial-gradient(ellipse 100% 90% at 0 0, #000 8%, transparent 72%);
+  mask: radial-gradient(ellipse 100% 90% at 0 0, #000 8%, transparent 72%);
+  animation: sprayJet 0.28s linear infinite;
+}
+
+.room.s-leaking .spray {
+  opacity: 1;
+}
+
+/* Vibe coded: the tape is slapped on. Engineered: a riveted plate is welded over the breach. */
+.room.fx-patched .tape {
+  animation: slap 0.35s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+
+.weld {
+  position: absolute;
+  top: 9%;
+  left: 5%;
+  width: 34%;
+  height: 34%;
+  opacity: 0;
+  border-radius: 3px;
+  border: 2px solid #cbd5e1;
+  background:
+    radial-gradient(circle at 12% 14%, #e2e8f0 2px, transparent 3px),
+    radial-gradient(circle at 88% 14%, #e2e8f0 2px, transparent 3px),
+    radial-gradient(circle at 12% 86%, #e2e8f0 2px, transparent 3px),
+    radial-gradient(circle at 88% 86%, #e2e8f0 2px, transparent 3px),
+    linear-gradient(135deg, #64748b, #334155);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.room.s-fixed .weld {
+  opacity: 0.92;
+}
+
+.room.fx-fixed .weld {
+  animation: weldOn 0.7s ease-out;
+}
+
+.room.fx-fixed .weld::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff7c2;
+  animation: sparks 0.7s ease-out forwards;
+}
+
+/* A burst: a white flash, then the water comes up fast. */
+.room.fx-burst .water {
+  animation: floodIn 0.9s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.room.fx-burst::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(224, 242, 254, 0.9);
+  animation: flashOut 0.5s ease-out forwards;
+}
+
+@keyframes rainfall {
+  to { background-position: -62px 220px; }
+}
+
+@keyframes lightning {
+  0%, 91% { opacity: 0; }
+  91.4% { opacity: 0.55; }
+  91.9% { opacity: 0.08; }
+  92.4% { opacity: 0.4; }
+  94% { opacity: 0; }
+}
+
+@keyframes quake {
+  10% { transform: translate(-7px, 4px); }
+  25% { transform: translate(6px, -5px); }
+  40% { transform: translate(-5px, 3px); }
+  60% { transform: translate(4px, -2px); }
+  80% { transform: translate(-2px, 1px); }
+}
+
+@keyframes goingDown {
+  to { transform: translateY(46%) rotate(-11deg); filter: brightness(0.5) saturate(0.7); }
+}
+
+@keyframes pickup {
+  40% { transform: translateY(9px) scale(1.12); }
+}
+
+@keyframes slosh {
+  to { transform: translateX(16px); }
+}
+
+@keyframes bubbles {
+  from { transform: translateY(18%); }
+  to { transform: translateY(-18%); }
+}
+
+@keyframes sprayJet {
+  to { background-position: 13px 21px; }
+}
+
+@keyframes slap {
+  from { transform: scale(1.5) rotate(-6deg); }
+}
+
+@keyframes weldOn {
+  from { transform: scale(1.6); filter: brightness(2.4); }
+}
+
+@keyframes sparks {
+  from { box-shadow: 0 0 0 0 #fde047, 0 0 0 0 #fde047, 0 0 0 0 #fbbf24, 0 0 0 0 #fbbf24, 0 0 0 0 #fff, 0 0 0 0 #fff; }
+  to { box-shadow: -34px -22px 0 0 transparent, 30px -28px 0 0 transparent, -26px 24px 0 0 transparent, 36px 18px 0 0 transparent, 4px -38px 0 0 transparent, -6px 36px 0 0 transparent; opacity: 0; }
+}
+
+@keyframes floodIn {
+  from { height: 0; }
+}
+
+@keyframes flashOut {
+  to { opacity: 0; }
+}
+
+/* ------------------------------------------------------------ voyage screen: living sea, steel hull, glass panels */
+
+.sea-backdrop {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  image-rendering: pixelated;
+}
+
+#app {
+  position: relative;
+  z-index: 1;
+}
+
+/* Let the sea show through: only a light wash over it. */
+.game {
+  background: linear-gradient(rgba(4, 8, 20, 0.5), rgba(4, 8, 20, 0.12) 34%, rgba(4, 8, 20, 0.2) 70%, rgba(4, 8, 20, 0.6));
+}
+
+/* Glass panels with a brass edge, as on the title. */
+.pill,
+.hull,
+.deck,
+.icon,
+.read,
+.mgr,
+.ptext,
+.choice {
+  background: linear-gradient(180deg, rgba(14, 24, 50, 0.84), rgba(7, 12, 28, 0.9));
+  border: 1px solid rgba(250, 204, 21, 0.3);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+.pill:first-child {
+  font: 400 10px var(--pixel);
+  color: #fde047;
+  border-color: rgba(250, 204, 21, 0.65);
+  padding: 9px 14px;
+}
+
+.read {
+  border-radius: 999px;
+  letter-spacing: 0.3px;
+}
+
+.read.tight {
+  border-color: var(--patch);
+  box-shadow: 0 0 18px rgba(245, 165, 36, 0.35);
+}
+
+.read.doom {
+  background: linear-gradient(180deg, #991b1b, #5f1212);
+  border-color: #fca5a5;
+}
+
+/* The ship: a riveted steel hull with a red waterline, bow to the right. */
+.ship {
+  position: relative;
+  gap: 0;
+  padding: 0 12px 16px;
+  background: linear-gradient(180deg, #2a3558 0%, #1a2342 22%, #0f1730 100%);
+  border: 3px solid #6b7aa6;
+  border-top: 0;
+  border-radius: 6px 6px 150px 34px / 6px 6px 78px 34px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6), inset 0 -12px 0 #7f1d1d, inset 0 -15px 0 #e2e8f0;
+  overflow: visible;
+}
+
+.ship::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 60px;
+  top: 104px;
+  height: 6px;
+  background: radial-gradient(circle, #94a3b8 1.6px, transparent 2.2px) 0 0 / 22px 6px repeat-x;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* Top deck: open to the sky, with the managers still aboard standing on it. */
+.topdeck {
+  position: relative;
+  height: 104px;
+  margin: -78px -12px 8px;
+  pointer-events: none;
+}
+
+.planks {
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  bottom: 0;
+  height: 26px;
+  border: 3px solid #6b7aa6;
+  border-bottom: 0;
+  border-radius: 10px 26px 0 0;
+  background: repeating-linear-gradient(90deg, #7c4a1e 0 38px, #6b3f18 38px 40px), #7c4a1e;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.16);
+}
+
+.hmark {
+  position: absolute;
+  right: 9%;
+  top: 2px;
+  width: 54px;
+  height: 18px;
+  border: 2px solid rgba(248, 250, 252, 0.85);
+  border-radius: 50%;
+  font: 400 9px var(--pixel);
+  color: rgba(248, 250, 252, 0.9);
+  display: grid;
+  place-items: center;
+}
+
+.deckhand {
+  position: absolute;
+  bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.deckhand:nth-of-type(2) { animation-delay: -0.7s; }
+.deckhand:nth-of-type(3) { animation-delay: -1.3s; }
+.deckhand:nth-of-type(4) { animation-delay: -1.9s; }
+
+.deckhand img {
+  image-rendering: auto;
+}
+
+.deckhand span {
+  position: absolute;
+  font-weight: 800;
+  color: var(--c);
+  text-shadow: 0 1px 3px #000, 0 0 6px #000;
+  white-space: nowrap;
+}
+
+.deckhand.me span {
+  background: var(--c);
+  color: #0b1226;
+  text-shadow: none;
+  padding: 0 5px;
+  border-radius: 4px;
+}
+
+.pad {
+  position: absolute;
+  right: 4%;
+  bottom: 34px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pad .chopper {
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.5));
+}
+
+.seats {
+  display: flex;
+  gap: 3px;
+  margin-top: -14px;
+  min-height: 26px;
+}
+
+.seats .seat {
+  width: 26px;
+  height: 26px;
+}
+
+.rooms {
+  gap: 7px;
+}
+
+.room {
+  border-radius: 6px;
+  border-color: #3b4a78;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 22px rgba(0, 0, 0, 0.55);
+}
+
+.rname {
+  background: rgba(6, 10, 22, 0.72);
+  padding: 2px 7px;
+  border-radius: 5px;
+  left: 6px;
+}
+
+/* The sea climbs the hull with every burst. */
+.sea-rise {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  bottom: -10px;
+  pointer-events: none;
+  border-radius: 0 0 150px 34px / 0 0 78px 34px;
+  background:
+    url('/assets/world/ocean_layer_fore.png') 0 0 / auto 58px repeat-x,
+    linear-gradient(rgba(24, 104, 166, 0), rgba(24, 104, 166, 0.5) 40px, rgba(11, 35, 80, 0.72));
+  animation: seaDrift 9s linear infinite;
+  opacity: 0.92;
+  z-index: 3;
+}
+
+/* Crew cards. */
+.mgr {
+  border-left: 5px solid var(--c);
+  border-radius: 14px;
+}
+
+.mgr.me {
+  border-color: var(--c);
+  box-shadow: 0 0 0 1px var(--c), 0 0 22px color-mix(in srgb, var(--c) 35%, transparent), 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.mgr > .pic {
+  width: 66px;
+  height: 66px;
+  border: 2px solid var(--c);
+}
+
+.mpay b {
+  color: #fde047;
+}
+
+.mpay b.up { color: var(--fix); }
+.mpay b.down { color: var(--bad); }
+
+/* The vote: three big, weighty buttons. */
+.ptext {
+  border-radius: 14px;
+  border-color: rgba(250, 204, 21, 0.45);
+}
+
+.choice {
+  border: 2px solid var(--k, rgba(250, 204, 21, 0.3));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--k, #334) 26%, rgba(10, 16, 36, 0.92)), rgba(7, 12, 28, 0.94));
+  box-shadow: 0 6px 0 color-mix(in srgb, var(--k, #334) 45%, #05080f), 0 14px 24px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  padding-left: 62px;
+}
+
+.choice:hover,
+.choice:focus-visible {
+  transform: translateY(-3px);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--k, #334) 44%, rgba(10, 16, 36, 0.92)), rgba(7, 12, 28, 0.94));
+  box-shadow: 0 9px 0 color-mix(in srgb, var(--k, #334) 45%, #05080f), 0 0 26px color-mix(in srgb, var(--k, #334) 55%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.choice:active {
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--k, #334) 45%, #05080f), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.choice .ico {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-style: normal;
+  font-size: 30px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6));
+}
+
+.choice.go,
+.choice.wide {
+  padding-left: 16px;
+}
+
+@keyframes bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(-2px); }
+}
+
+@keyframes hop {
+  50% { transform: translateY(-12px); }
+}
+
+@keyframes seaDrift {
+  to { background-position: -360px 0, 0 0; }
+}
+
+@media (max-width: 900px) {
+  .topdeck { margin-top: 0; }
+  .ship { border-top: 3px solid #6b7aa6; }
+}
+
+/* Room above the hull for the top deck, its crew and the chopper. */
+@media (min-width: 901px) {
+  .ship { margin-top: 82px; }
+}
+
+/* Room names sit at the top of each room so the rising sea never covers them. */
+.rname {
+  top: 6px;
+  bottom: auto;
+}
+
+/* ------------------------------------------------------------ end screens: voyage summary and career result */
+
+.modal {
+  background: rgba(3, 6, 14, 0.5);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  overflow: hidden;
+}
+
+.sheet {
+  position: relative;
+  z-index: 2;
+  width: min(720px, 100%);
+  background: linear-gradient(180deg, rgba(16, 26, 54, 0.94), rgba(7, 12, 28, 0.96));
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  border-top: 6px solid var(--leave);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: rise 0.45s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+.sheet h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bigicon {
+  font-size: 34px;
+  line-height: 1;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.6));
+  animation: bob 1.4s ease-in-out infinite alternate;
+}
+
+/* Ranking rows that slide in one after another. */
+.srows {
+  display: grid;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.srow {
+  display: grid;
+  grid-template-columns: 30px 46px minmax(0, 1.2fr) minmax(0, 1.3fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 4px solid var(--c);
+  background: rgba(255, 255, 255, 0.035);
+  animation: slideIn 0.4s ease-out backwards;
+  animation-delay: calc(var(--i) * 0.09s + 0.15s);
+}
+
+.srow.me {
+  background: color-mix(in srgb, var(--c) 14%, rgba(255, 255, 255, 0.03));
+  border-color: var(--c);
+}
+
+.srow.lost {
+  filter: saturate(0.55);
+}
+
+.srow .pic {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  border: 2px solid var(--c);
+  object-fit: cover;
+}
+
+.medal {
+  font-size: 20px;
+  text-align: center;
+  font-weight: 800;
+  color: var(--dim);
+}
+
+.who b {
+  color: var(--c);
+  font-size: 15px;
+}
+
+.who q {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+  font-style: italic;
+}
+
+.res i {
+  color: var(--dim);
+  font-style: normal;
+  font-size: 12px;
+}
+
+.tot {
+  text-align: right;
+}
+
+.tot b {
+  display: block;
+  font-size: 18px;
+  color: #fde047;
+}
+
+.tot b.up { color: var(--fix); }
+
+.tot i {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+/* Ambient scene behind the sheet. */
+.ambient {
+  position: absolute;
+  inset: -20% 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.scene-sunk .ambient,
+.final.lost .ambient {
+  background-image:
+    radial-gradient(circle, rgba(186, 230, 253, 0.5) 3px, transparent 4px),
+    radial-gradient(circle, rgba(186, 230, 253, 0.35) 2px, transparent 3px),
+    radial-gradient(circle, rgba(186, 230, 253, 0.28) 5px, transparent 6px);
+  background-size: 190px 240px, 120px 170px, 310px 380px;
+  background-position: 20px 0, 80px 60px, 150px 120px;
+  animation: floatUp 9s linear infinite;
+}
+
+.scene-sunk {
+  background: linear-gradient(rgba(8, 40, 90, 0.35), rgba(4, 16, 46, 0.78));
+}
+
+.scene-port .ambient,
+.final.won .ambient {
+  background-image:
+    radial-gradient(circle, rgba(253, 224, 71, 0.85) 2px, transparent 3px),
+    radial-gradient(circle, rgba(52, 211, 153, 0.7) 2px, transparent 3px),
+    radial-gradient(circle, rgba(125, 211, 252, 0.7) 3px, transparent 4px);
+  background-size: 170px 210px, 230px 150px, 290px 330px;
+  background-position: 10px 0, 90px 40px, 170px 110px;
+  animation: floatDown 7s linear infinite;
+}
+
+.flyby {
+  position: absolute;
+  top: 9%;
+  left: -220px;
+  height: 84px;
+  z-index: 1;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.5));
+  animation: flyAcross 7s linear infinite;
+}
+
+/* Career result: the ending art drifts slowly, weather over it, a podium in front. */
+.final {
+  position: fixed;
+  inset: 0;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+
+.final-art {
+  position: absolute;
+  inset: -4%;
+  background-size: cover;
+  background-position: center 30%;
+  animation: kenBurns 26s ease-in-out infinite alternate;
+}
+
+.final.lost .final-art {
+  filter: saturate(0.8) brightness(0.9);
+}
+
+.final-rain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background-image: repeating-linear-gradient(104deg, transparent 0 17px, rgba(176, 208, 255, 0.12) 17px 18px, transparent 18px 41px);
+  background-size: 180px 220px;
+  animation: rainfall 0.5s linear infinite;
+}
+
+.final.won .final-rain {
+  opacity: 0.35;
+}
+
+.final-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: grid;
+  gap: 28px;
+  align-items: end;
+}
+
+.final .sheet {
+  width: 100%;
+}
+
+.podium {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  align-items: end;
+}
+
+.stand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: rise 0.6s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+}
+
+.stand.p1 { animation-delay: 0.5s; }
+.stand.p2 { animation-delay: 0.3s; }
+.stand.p3 { animation-delay: 0.15s; }
+
+.champ {
+  filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.6));
+  margin-bottom: -4px;
+}
+
+.stand.p4 .champ {
+  transform: rotate(5deg);
+}
+
+.block {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px 10px;
+  border-radius: 10px 10px 4px 4px;
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  border-top: 5px solid var(--c);
+  background: linear-gradient(180deg, rgba(20, 32, 66, 0.95), rgba(7, 12, 28, 0.97));
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  text-align: center;
+}
+
+.stand.p1 .block { min-height: 150px; border-color: rgba(253, 224, 71, 0.8); box-shadow: 0 0 30px rgba(253, 224, 71, 0.28), 0 10px 24px rgba(0, 0, 0, 0.55); }
+.stand.p2 .block { min-height: 122px; }
+.stand.p3 .block { min-height: 100px; }
+.stand.p4 .block { min-height: 82px; }
+
+.place {
+  font: 400 20px var(--pixel);
+  color: var(--c);
+}
+
+.block b {
+  font-size: 14px;
+}
+
+.block strong {
+  font-size: 19px;
+  color: #fde047;
+}
+
+.block strong.up { color: #fde047; }
+
+.block small {
+  font-size: 10px;
+  color: var(--dim);
+  line-height: 1.35;
+}
+
+.stand.me .block {
+  outline: 2px solid var(--c);
+  outline-offset: 2px;
+}
+
+@keyframes slideIn {
+  from { transform: translateX(-26px); opacity: 0; }
+}
+
+@keyframes floatUp {
+  to { transform: translateY(-240px); }
+}
+
+@keyframes floatDown {
+  to { transform: translateY(210px); }
+}
+
+@keyframes flyAcross {
+  0% { transform: translate(0, 0) rotate(-4deg); }
+  100% { transform: translate(calc(100vw + 440px), -60px) rotate(-4deg); }
+}
+
+@keyframes kenBurns {
+  from { transform: scale(1) translate(0, 0); }
+  to { transform: scale(1.08) translate(-1.5%, -1.5%); }
+}
+
+@media (max-width: 900px) {
+  .final { overflow: auto; }
+  .final-wrap { position: relative; grid-template-columns: 1fr; padding: 40vh 14px 20px; }
+  .champ { height: 96px; }
+  .srow { grid-template-columns: 24px 38px 1fr auto; }
+  .srow .res { grid-column: 3 / -1; }
+}
+
+/* The end-screen buttons carry no icon, so they need no room for one. */
+.final .choice {
+  padding-left: 16px;
+}
+
+.final .choice b {
+  font-size: 13px;
+}
+
+/* ------------------------------------------------------------ career result: live scene and breathing podium */
+
+.end-scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  image-rendering: pixelated;
+}
+
+.final {
+  background: transparent;
+}
+
+.final-wrap {
+  background: linear-gradient(rgba(3, 6, 14, 0), rgba(3, 6, 14, 0.5) 48%, rgba(3, 6, 14, 0.86));
+}
+
+/* Everyone on the podium breathes, each on their own beat. */
+.stand .champ {
+  transform-origin: 50% 100%;
+  animation: breathe 2.9s ease-in-out infinite alternate;
+}
+
+.stand.p2 .champ { animation-delay: -0.9s; }
+.stand.p3 .champ { animation-delay: -1.7s; }
+
+/* ------------------------------------------------------------ career result: banner and layout polish */
+
+.final-banner {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 42px 16px;
+  border-radius: 12px;
+  border: 2px solid #fbbf24;
+  background: linear-gradient(180deg, rgba(14, 26, 52, 0.93), rgba(6, 12, 26, 0.96));
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  animation: bannerDrop 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) 0.2s backwards;
+  white-space: nowrap;
+}
+
+.final-banner small {
+  font: 400 9px var(--pixel);
+  color: #fde68a;
+  letter-spacing: 1px;
+}
+
+.final-banner h1 {
+  font: 400 clamp(30px, 4.4vw, 58px) var(--pixel);
+  line-height: 1.15;
+  background: linear-gradient(180deg, #ffffff 0%, #fde047 52%, #d97706 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 0 rgba(124, 45, 18, 0.9));
+}
+
+.final.lost .final-banner {
+  border-color: #f87171;
+}
+
+.final.lost .final-banner h1 {
+  background: linear-gradient(180deg, #ffffff 0%, #93c5fd 50%, #1d4ed8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 4px 0 rgba(30, 27, 75, 0.9));
+}
+
+.final-banner em {
+  font-style: normal;
+}
+
+.final-banner .rv {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff7c2, #b45309);
+}
+
+.final-banner .rv.a { top: 7px; left: 8px; }
+.final-banner .rv.b { top: 7px; right: 8px; }
+.final-banner .rv.c { bottom: 7px; left: 8px; }
+.final-banner .rv.d { bottom: 7px; right: 8px; }
+
+.final-wrap {
+  grid-template-columns: minmax(320px, 540px) minmax(460px, 1fr);
+  justify-content: space-between;
+  padding: 90px 36px 30px;
+}
+
+.podium {
+  max-width: 760px;
+  margin-left: auto;
+  width: 100%;
+}
+
+.block {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+@keyframes bannerDrop {
+  from { transform: translate(-50%, -220px) rotate(-3deg); }
+}
+
+@media (max-width: 900px) {
+  .final-banner { position: relative; top: 0; margin: 14px auto 0; }
+  .champ { height: 100px; }
+}
+
+/* ------------------------------------------------------------ career result: centred podium layout */
+
+.final-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 110px 24px 20px;
+}
+
+.final-bottom .podium {
+  width: min(940px, 100%);
+  max-width: none;
+  margin: 0;
+  gap: 14px;
+}
+
+.final-actions {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+}
+
+.final-actions .choice {
+  flex: none;
+  width: 280px;
+  padding: 12px 16px;
+}
+
+.final-record {
+  font-size: 12px;
+  color: var(--dim);
+  letter-spacing: 0.4px;
+}
+
+.final-banner em {
+  font: 700 14px 'JetBrains Mono', monospace;
+  color: var(--text);
+  letter-spacing: 0.2px;
+}
+
+/* Losers stand beaten but in full colour; only the tilt marks last place. */
+.stand.p4 .champ {
+  filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.6));
+}
+
+.stand:not(.p1) .block strong {
+  color: #cbd5e1;
+}
+
+@media (max-width: 900px) {
+  .final-bottom { position: relative; padding-top: 30px; }
+  .final-actions { flex-direction: column; }
+}
+
+/* A deeper shade behind the podium so the figures read clearly against the ship. */
+.final-bottom {
+  background: linear-gradient(rgba(3, 6, 14, 0), rgba(3, 6, 14, 0.62) 36%, rgba(3, 6, 14, 0.93));
+}
+
+/* Podium breathing, made plain to see: the chest rises and the whole figure lifts a little. */
+@keyframes breathe {
+  from { transform: scale(1, 1) translateY(0); }
+  to { transform: scale(1.025, 1.055) translateY(-2px); }
+}
+
+@keyframes slumpBreathe {
+  from { transform: rotate(5deg) scale(1, 1); }
+  to { transform: rotate(6.5deg) scale(1.02, 1.045) translateY(-1px); }
+}
+
+.stand .champ { animation-duration: 2.4s; }
+.stand.p1 .champ { animation: hop 0.6s ease-out 1.2s 3, breathe 2.1s ease-in-out 3.1s infinite alternate; }
+.stand.p4 .champ { animation: slumpBreathe 2.9s ease-in-out infinite alternate; }
+
+/* Managers are not all the same height: --h comes from each manager's profile. */
+
+.champ { height: calc(172px * var(--h, 1)); }
+.stand.p1 .champ { height: calc(190px * var(--h, 1)); }
+@media (max-width: 900px) {
+  .champ, .stand.p1 .champ { height: calc(100px * var(--h, 1)); }
+}
+
+/* ------------------------------------------------------------ voyage polish: instruments, rooms, reveal, payout */
+
+/* Burst risk as a gauge. */
+.risk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: linear-gradient(180deg, rgba(14, 24, 50, 0.84), rgba(7, 12, 28, 0.9));
+  border: 1px solid rgba(250, 204, 21, 0.3);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.risk span { color: var(--dim); font-size: 10px; letter-spacing: 0.6px; }
+
+.riskbar {
+  width: 120px;
+  height: 10px;
+  border-radius: 6px;
+  background: #0a1022;
+  border: 1px solid #2b3860;
+  overflow: hidden;
+}
+
+.riskbar i {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #34d399, #f5a524 60%, #f87171);
+  background-size: 120px 100%;
+  box-shadow: 0 0 10px rgba(245, 165, 36, 0.5);
+}
+
+.risk b { min-width: 34px; text-align: right; color: var(--fix); }
+.risk.warm b { color: var(--patch); }
+.risk.hot b { color: var(--bad); }
+.risk.hot { border-color: var(--bad); animation: throb 0.8s infinite alternate; }
+
+.dc { transform: skewX(-8deg); box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.5); }
+
+/* Top deck: larger figures, with each manager's vote popping up over their head. */
+@media (min-width: 901px) {
+  .ship { margin-top: 100px; }
+  .topdeck { height: 122px; margin-top: -96px; }
+  .ship::before { top: 122px; }
+}
+
+.deckhand img { height: calc(96px * var(--h, 1)); }
+
+.vb {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  border-radius: 50% 50% 50% 6px;
+  background: #0c1326;
+  border: 2px solid var(--k, #fff);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6), 0 0 12px color-mix(in srgb, var(--k, #fff) 60%, transparent);
+  animation: voteUp 0.4s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+}
+
+.vb.v-patch { --k: var(--patch); }
+.vb.v-fix { --k: var(--fix); }
+.vb.v-leave { --k: var(--leave); }
+.vb.v-stay { --k: #94a3b8; }
+
+/* Rooms: each state has its own life. */
+.rooms { perspective: 1400px; }
+
+.room {
+  transition: transform 0.15s ease, border-color 0.2s, filter 0.3s;
+}
+
+.room::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 0%, rgba(253, 224, 138, 0.1), transparent 60%);
+}
+
+.room.fx-leak {
+  animation: flipIn 0.55s cubic-bezier(0.2, 1.2, 0.4, 1), throb 0.7s 0.55s infinite alternate;
+}
+
+/* A leak: alarm light strobing across the room. */
+.room.s-leaking::after {
+  background: radial-gradient(ellipse at 100% 0%, rgba(248, 113, 113, 0.55), transparent 62%);
+  animation: strobe 0.9s steps(2, jump-none) infinite;
+}
+
+.room.s-leaking .rtag { animation: blink 0.6s steps(2, jump-none) infinite; }
+
+/* Vibe coded: shimmering hazard tape that says so. */
+.room.s-patched .tape {
+  background:
+    linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.45) 50%, transparent 60%) 0 0 / 240% 100%,
+    repeating-linear-gradient(135deg, rgba(245, 165, 36, 0.7) 0 10px, rgba(17, 24, 39, 0.7) 10px 20px);
+  animation: sheen 2.6s linear infinite;
+}
+
+.room.s-patched .tape::after {
+  content: 'AI · AI · AI · AI · AI · AI · AI · AI · AI · AI';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  font: 400 8px var(--pixel);
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 0 #000;
+  white-space: nowrap;
+  text-align: center;
+  letter-spacing: 2px;
+}
+
+.room.s-patched { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 16px rgba(245, 165, 36, 0.22); }
+
+/* Engineered: a steady green glow. */
+.room.s-fixed {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 26px rgba(52, 211, 153, 0.18), 0 0 14px rgba(52, 211, 153, 0.22);
+}
+
+.room.s-fixed .weld::before {
+  content: '✓';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #a7f3d0;
+  font-weight: 800;
+  font-size: 20px;
+  text-shadow: 0 0 8px rgba(52, 211, 153, 0.9);
+}
+
+/* Flooded: light rippling through the water. */
+.room.s-flooded .water {
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(186, 230, 253, 0.28), transparent 40%) 0 0 / 180% 160%,
+    linear-gradient(rgba(56, 189, 248, 0.55), rgba(30, 64, 175, 0.88));
+  animation: caustics 5s ease-in-out infinite alternate;
+}
+
+/* Reveal: the two sides of the vote, face by face. */
+.tally {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 2px 0 8px;
+}
+
+.tally .side {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 2px solid var(--k);
+  background: color-mix(in srgb, var(--k) 14%, rgba(7, 12, 28, 0.9));
+  animation: rise 0.35s ease-out backwards;
+}
+
+.tally .side.patch { --k: var(--patch); }
+.tally .side.fix { --k: var(--fix); animation-delay: 0.12s; }
+.tally .side.lose { opacity: 0.5; filter: saturate(0.5); }
+.tally .side.win { box-shadow: 0 0 18px color-mix(in srgb, var(--k) 45%, transparent); }
+
+.tally b {
+  grid-row: 1 / 3;
+  font: 400 22px var(--pixel);
+  color: var(--k);
+}
+
+.tally span { font-size: 10px; font-weight: 800; letter-spacing: 0.5px; color: var(--k); }
+
+.tally .faces { display: flex; gap: 3px; min-height: 22px; }
+
+.tally .faces img {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--c);
+  object-fit: cover;
+}
+
+/* Banknotes flying from the room to whoever was paid. */
+.flynote {
+  position: fixed;
+  z-index: 50;
+  width: 22px;
+  height: 12px;
+  border-radius: 2px;
+  pointer-events: none;
+  background: linear-gradient(135deg, #5cf08f, #22a35a);
+  border: 1px solid #14532d;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.flynote::after {
+  content: '$';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 800 9px 'JetBrains Mono', monospace;
+  color: #14532d;
+}
+
+/* Burst: the whole screen flashes red at the edges. */
+.alarm {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(220, 38, 38, 0.55));
+  animation: alarmPulse 1.4s ease-out forwards;
+}
+
+/* Crew cards: a little more presence. */
+.mgr > .pic {
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5), 0 0 14px color-mix(in srgb, var(--c) 40%, transparent);
+}
+
+.mgr.st-left > img,
+.mgr.st-port > img { box-shadow: none; }
+
+.mvote {
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+
+@keyframes voteUp {
+  from { transform: translateY(18px) scale(0.3); opacity: 0; }
+}
+
+@keyframes flipIn {
+  from { transform: rotateY(88deg) scale(1.1); filter: brightness(2.2); }
+}
+
+@keyframes strobe {
+  0% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+@keyframes blink {
+  50% { opacity: 0.45; }
+}
+
+@keyframes sheen {
+  from { background-position: 140% 0, 0 0; }
+  to { background-position: -100% 0, 0 0; }
+}
+
+@keyframes caustics {
+  from { background-position: 0% 0%, 0 0; }
+  to { background-position: 100% 60%, 0 0; }
+}
+
+@keyframes alarmPulse {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  35% { opacity: 0.35; }
+  55% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+/* Keep the vote bubbles clear of the status banner on shorter screens. */
+.vb {
+  width: 26px;
+  height: 26px;
+  font-size: 15px;
+}
+
+/* ------------------------------------------------------------ living deck and roomier crew cards */
+
+/* Top deck: bigger figures that breathe, celebrate, slump and talk. */
+@media (min-width: 901px) {
+  .ship { margin-top: 148px; }
+  .topdeck { height: 170px; margin-top: -144px; }
+  .ship::before { top: 170px; }
+  .deckhand img { height: calc(126px * var(--h, 1)); }
+  .deckhand.cheer img { height: calc(134px * var(--h, 1)); }
+}
+
+.deckhand { width: 60px; animation: none; }
+
+.deckhand img {
+  transform-origin: 50% 100%;
+  animation: breathe 2.5s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i, 0) * -0.7s);
+  filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 10px color-mix(in srgb, var(--c) 35%, transparent));
+}
+
+.deckhand.cheer { animation: hop 0.45s ease-out 3; }
+.deckhand.cheer img { animation-duration: 1.5s; }
+
+.deckhand.slump img {
+  transform: none;
+  filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.6));
+  animation: sadBreathe 3.3s ease-in-out infinite alternate;
+}
+
+.deckhand.talking img { animation-duration: 1.2s; }
+
+.deckhand span { top: -17px; font-size: 11px; }
+
+/* The vote sits beside the head, clear of the banner above. */
+.vb { top: 2px; right: -20px; }
+
+/* Speech bubble over a deck figure. */
+.dsay {
+  position: absolute;
+  z-index: 8;
+  width: max-content;
+  background: #fff;
+  color: #111827;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 2px solid var(--c);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.55);
+}
+
+.dsay::after {
+  content: '';
+  position: absolute;
+  border-left-color: var(--c);
+}
+
+@keyframes sadBreathe {
+  from { transform: scale(1, 1); }
+  to { transform: scale(1.015, 1.035) translateY(1px); }
+}
+
+/* Crew cards: the portrait fills the card's height and the pay reads as two figures. */
+@media (min-width: 901px) {
+  .crew { grid-template-rows: repeat(4, minmax(0, 1fr)); }
+
+  .mgr {
+    min-height: 0;
+    gap: 14px;
+    padding: 8px 12px 8px 8px;
+    align-items: stretch;
+  }
+
+  .mgr > .pic {
+    align-self: stretch;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    max-width: 38%;
+    aspect-ratio: 1;
+    border-radius: 12px;
+    image-rendering: auto;
+  }
+
+  .minfo {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  .mname { font-size: 18px; line-height: 1.1; }
+  .mname em { font-size: 11px; letter-spacing: 0.3px; }
+  .mtell { font-size: 11.5px; }
+  .mvote { align-self: center; }
+  .msay { left: 14px; max-width: calc(100% - 28px); }
+}
+
+.mpay {
+  display: flex;
+  gap: 16px;
+  align-items: flex-end;
+}
+
+.mpay .stat { display: flex; flex-direction: column; line-height: 1.1; }
+.mpay small { font-size: 9px; font-weight: 800; letter-spacing: 0.8px; color: var(--dim); }
+.mpay b { font-size: 21px; }
+.mpay i { font-style: normal; font-size: 15px; font-weight: 700; color: #cbd5e1; }
+
+/* Speech sits just over the speaker's head, clear of the status banner. */
+
+/* One tidy bubble, centred on the speaker and narrow enough to stay clear of the neighbours. */
+.dsay {
+  left: 50%;
+  text-align: center;
+  border-radius: 10px;
+  transform: translateX(-50%);
+  animation: sayIn 0.22s ease-out;
+}
+
+.dsay::after {
+  left: 50%;
+  bottom: -9px;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top-color: var(--c);
+  border-bottom: 0;
+}
+
+/* The speaker's name tag steps aside while they talk. */
+.deckhand.talking > span { opacity: 0; }
+
+@keyframes sayIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.9); }
+}
+
+/* Headroom above the deck for speech, and name tags step aside while anyone is talking. */
+@media (min-width: 901px) {
+  .ship { margin-top: 170px; }
+  .topdeck { height: 192px; margin-top: -166px; }
+  .ship::before { top: 192px; }
+}
+
+.deckhand > span { transition: opacity 0.2s; }
+.topdeck:has(.talking) .deckhand > span { opacity: 0; }
+
+@media (min-width: 901px) {
+  .ship { margin-top: 184px; }
+  .topdeck { height: 206px; margin-top: -180px; }
+  .ship::before { top: 206px; }
+}
+
+.dsay { padding: 4px 9px; line-height: 1.2; bottom: calc(100% + 8px); }
+
+/* Narrow enough that a bubble never reaches the figure standing next to the speaker. */
+.dsay { max-width: 158px; }
+
+/* Portraits breathe inside their frames, as they do on the title screen. */
+.pic {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  flex: none;
+}
+.pic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform-origin: 50% 100%;
+  animation: portraitBreathe 3.2s ease-in-out infinite;
+}
+.mgr.me .pic img { animation-duration: 2.3s; }
+.mgr.st-left .pic img,
+.mgr.st-sunk .pic img { animation: none; }
+@keyframes portraitBreathe {
+  0%, 100% { transform: scale(1.01, 1) translateY(0.5px); }
+  48% { transform: scale(1.035, 1.045) translateY(-1px); }
+}
+
+/* ============================================================ voyage staging */
+
+/* --- The ship settles lower and lists further with every burst. */
+.ship {
+  transform: translateY(calc(var(--sink, 0) * 9px)) rotate(var(--tilt, 0deg));
+  transition: transform 1.2s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+@keyframes lurch {
+  from { transform: translateY(calc(var(--sink-was, 0) * 9px)) rotate(var(--tilt-was, 0deg)); }
+  35% { transform: translateY(calc(var(--sink, 0) * 9px + 10px)) rotate(calc(var(--tilt, 0deg) - 2.2deg)); }
+}
+
+.sea-rise {
+  height: calc(var(--rise, 0) * 8% + 3%);
+  transition: height 1.6s ease-out;
+}
+
+/* A burst waits for its card to land before the screen reacts. */
+.game.dealt.shake { animation-delay: 0.62s; }
+.game.dealt .alarm { animation-delay: 0.62s; animation-fill-mode: both; }
+.game.dealt .ship.lurch { animation-delay: 0.62s; animation-fill-mode: both; }
+
+/* --- The card: dealt face down from the deck, lands over its room and turns over. */
+.dealcard {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 3px solid #fde68a;
+  background:
+    repeating-linear-gradient(45deg, rgba(253, 230, 138, 0.16) 0 8px, transparent 8px 16px),
+    linear-gradient(135deg, #1e2b57, #0b1226);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.7), inset 0 0 0 4px rgba(11, 18, 38, 0.9), inset 0 0 0 6px rgba(253, 230, 138, 0.5);
+  pointer-events: none;
+  transition: transform 0.24s ease-in, opacity 0.24s ease-in;
+}
+
+.dealcard b {
+  font: 400 20px var(--pixel);
+  color: #fde68a;
+  opacity: 0;
+}
+
+.dealcard.turned { transform: rotateY(90deg) scale(1.08) !important; opacity: 0; }
+
+.room.dealing > .water,
+.room.dealing > .spray,
+.room.dealing > .rtag,
+.room.dealing::after { visibility: hidden; }
+
+/* --- Rooms: brighter art with a lamp that flickers. */
+.room { background-image: none; }
+
+.room::before {
+  background:
+    linear-gradient(rgba(6, 10, 22, 0), rgba(6, 10, 22, 0.42)),
+    var(--img) center / cover;
+  filter: brightness(1.42) saturate(1.18) contrast(1.04);
+  image-rendering: pixelated;
+}
+
+.room.s-dry::after { animation: lamp 6s ease-in-out infinite; }
+.room:nth-child(2n).s-dry::after { animation-delay: -2.1s; animation-duration: 7.3s; }
+.room:nth-child(3n).s-dry::after { animation-delay: -4.4s; animation-duration: 5.2s; }
+.room.s-flooded::before { filter: brightness(0.75) saturate(0.8) hue-rotate(8deg); }
+
+/* A leak keeps coming: the water creeps up while the vote is open. */
+.room.s-leaking .water { animation: creep 7s ease-in-out infinite alternate; }
+
+/* Who did the work: a robot slaps the tape on, a wrench welds the plate. */
+.actor {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-style: normal;
+  font-size: 44px;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.7));
+}
+
+.room.fx-patched .actor::before { content: '🤖'; }
+.room.fx-fixed .actor::before { content: '🔧'; }
+.room.fx-patched .actor { animation: slapDash 1.25s ease-out forwards; }
+.room.fx-fixed .actor { animation: wrenchTurn 1.4s ease-in-out forwards; }
+
+/* An engineered room throws the odd welding spark for good. */
+.room.s-fixed .weld::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff7c2;
+  box-shadow: 0 0 10px 3px rgba(253, 224, 71, 0.9);
+  animation: glint 3.8s ease-in-out infinite;
+}
+
+/* --- The chopper: open door, turning rotors; it lifts off with whoever resigns. */
+.heli { position: relative; }
+.pad .chopper { height: 70px; animation: none; display: block; }
+.heli { animation: hover 1.8s ease-in-out infinite alternate; }
+
+.rotor,
+.trotor {
+  position: absolute;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(226, 232, 240, 0.85) 20%, rgba(226, 232, 240, 0.95) 50%, rgba(226, 232, 240, 0.85) 80%, transparent);
+}
+
+.rotor {
+  left: -10%;
+  top: -3px;
+  width: 100%;
+  height: 4px;
+  border-radius: 4px;
+  transform-origin: 50% 50%;
+  animation: blades 1.1s linear infinite;
+}
+
+.trotor {
+  left: calc(95.5% - 13px);
+  top: calc(43% - 13px);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: conic-gradient(rgba(226, 232, 240, 0.8) 0 12%, transparent 12% 50%, rgba(226, 232, 240, 0.8) 50% 62%, transparent 62%);
+  animation: spin 0.9s linear infinite;
+}
+
+.heli.ready .rotor,
+.heli.pickup .rotor { animation-duration: 0.16s; box-shadow: 0 0 10px rgba(226, 232, 240, 0.6); }
+.heli.ready .trotor,
+.heli.pickup .trotor { animation-duration: 0.12s; }
+
+.pad .heli.pickup { animation: liftoff 2.5s ease-in-out 1s both; }
+
+/* Doomed: the chopper is running and the pad is flashing. Time to go. */
+.heli.ready { animation: hover 0.5s ease-in-out infinite alternate; }
+
+.hmark.ready {
+  border-color: #fca5a5;
+  color: #fecaca;
+  box-shadow: 0 0 14px 3px rgba(248, 113, 113, 0.85);
+  animation: blink 0.5s steps(2, jump-none) infinite;
+}
+
+.pad.ready::after {
+  content: 'BOARD NOW';
+  position: absolute;
+  top: -20px;
+  font: 400 8px var(--pixel);
+  color: #fecaca;
+  white-space: nowrap;
+  text-shadow: 0 0 8px #ef4444;
+  animation: blink 0.5s steps(2, jump-none) infinite;
+}
+
+/* Someone who has resigned walks along the deck to the pad. */
+.deckhand.leaving { animation: walkOff 1.05s ease-in forwards; }
+.deckhand.leaving img { animation: stride 0.24s ease-in-out infinite alternate; }
+
+/* --- Choice buttons: your own figure pops up, the icon reacts, the press lands. */
+.peek {
+  position: absolute;
+  right: 44px;
+  bottom: calc(100% - 2px);
+  height: 62px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.peek img {
+  display: block;
+  height: 96px;
+  transform: translateY(104%);
+  transition: transform 0.22s cubic-bezier(0.3, 1.5, 0.5, 1);
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--k, #fff) 55%, transparent));
+}
+
+.choice:hover .peek img,
+.choice:focus-visible .peek img { transform: translateY(0); }
+
+.choice::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.16) 50%, transparent 60%) 140% 0 / 250% 100% no-repeat;
+  pointer-events: none;
+}
+
+.choice:hover::after { animation: sweep 0.7s ease-out; }
+.choice:hover .ico { animation: nudge 0.5s ease-in-out infinite alternate; }
+
+.choice:active {
+  transform: translateY(5px) scale(0.985);
+  filter: brightness(1.25);
+}
+
+/* --- Between screens: a wave sweeps up and away. */
+.wavewipe {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100%;
+  z-index: 90;
+  pointer-events: none;
+  background: linear-gradient(#1c6aa8, #0b2350 30%, #071634);
+  animation: wipeUp 1.05s cubic-bezier(0.5, 0, 0.4, 1) forwards;
+}
+
+.wavewipe::before,
+.wavewipe::after {
+  content: '';
+  position: absolute;
+  left: -60px;
+  right: 0;
+  height: 40px;
+  background:
+    radial-gradient(circle at 30px 40px, #1c6aa8 25px, transparent 26px) 0 0 / 60px 40px repeat-x,
+    radial-gradient(circle at 30px 44px, #e0f2fe 31px, transparent 32px) 0 0 / 60px 40px repeat-x;
+  animation: slosh60 0.5s linear infinite;
+}
+
+.wavewipe::before { top: -38px; }
+.wavewipe::after { bottom: -38px; filter: brightness(0.45); animation-name: slosh60flip; }
+
+@keyframes slosh60flip {
+  from { transform: scaleY(-1); }
+  to { transform: translateX(60px) scaleY(-1); }
+}
+
+@keyframes slosh60 {
+  to { transform: translateX(60px); }
+}
+
+/* The seat of someone who has only just resigned stays empty until the chopper is back. */
+.seat.new { visibility: hidden; }
+
+@keyframes lamp {
+  0%, 100% { opacity: 1; }
+  46% { opacity: 0.75; }
+  48% { opacity: 0.35; }
+  50% { opacity: 0.9; }
+  52% { opacity: 0.5; }
+  55% { opacity: 1; }
+}
+
+@keyframes creep {
+  from { height: 16%; }
+  to { height: 34%; }
+}
+
+@keyframes slapDash {
+  0% { opacity: 0; transform: translate(-160%, -50%) rotate(-25deg) scale(0.6); }
+  25% { opacity: 1; transform: translate(-50%, -50%) rotate(8deg) scale(1.25); }
+  40% { transform: translate(-50%, -44%) rotate(-6deg) scale(1.05); }
+  75% { opacity: 1; transform: translate(-50%, -50%) rotate(0) scale(1); }
+  100% { opacity: 0; transform: translate(80%, -70%) rotate(20deg) scale(0.8); }
+}
+
+@keyframes wrenchTurn {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-70deg) scale(0.6); }
+  20% { opacity: 1; transform: translate(-50%, -50%) rotate(20deg) scale(1.15); }
+  40% { transform: translate(-50%, -50%) rotate(-35deg) scale(1.1); }
+  60% { transform: translate(-50%, -50%) rotate(20deg) scale(1.1); }
+  80% { opacity: 1; transform: translate(-50%, -50%) rotate(0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(0) scale(0.8); }
+}
+
+@keyframes glint {
+  0%, 86%, 100% { opacity: 0; transform: scale(0.4); }
+  90% { opacity: 1; transform: scale(1.6); }
+  94% { opacity: 0.4; transform: scale(0.8); }
+  96% { opacity: 1; transform: scale(1.3); }
+}
+
+@keyframes blades {
+  0%, 100% { transform: scaleX(1); opacity: 0.95; }
+  50% { transform: scaleX(0.12); opacity: 0.7; }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes liftoff {
+  0% { transform: translate(0, 0) rotate(0); }
+  12% { transform: translate(0, 5px) rotate(0); }
+  45% { transform: translate(60px, -150px) rotate(-7deg); opacity: 1; }
+  62% { transform: translate(420px, -300px) rotate(-10deg); opacity: 0; }
+  63% { transform: translate(-360px, -300px) rotate(6deg); opacity: 0; }
+  100% { transform: translate(0, 0) rotate(0); opacity: 1; }
+}
+
+@keyframes walkOff {
+  80% { opacity: 1; }
+  to { left: 80%; opacity: 0; }
+}
+
+@keyframes stride {
+  from { transform: translateY(0) rotate(-2deg); }
+  to { transform: translateY(-4px) rotate(2deg); }
+}
+
+@keyframes sweep {
+  from { background-position: 140% 0; }
+  to { background-position: -60% 0; }
+}
+
+@keyframes nudge {
+  from { transform: translateY(-50%) rotate(-8deg) scale(1); }
+  to { transform: translateY(-58%) rotate(8deg) scale(1.15); }
+}
+
+@keyframes wipeUp {
+  0% { transform: translateY(108%); }
+  40%, 48% { transform: translateY(0); }
+  100% { transform: translateY(-112%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ship { transition: none; }
+  .room.s-dry::after, .room.s-leaking .water, .rotor, .trotor, .heli { animation: none; }
+}
+
+/* ============================================================ phones */
+@media (max-width: 900px) {
+  .ship { margin-top: 0; }
+  .topdeck { height: 124px; margin-top: 0; }
+  .deckhand { width: 40px; }
+  .deckhand img { height: calc(78px * var(--h, 1)); }
+  .deckhand.cheer img { height: calc(83px * var(--h, 1)); }
+  .deckhand span { font-size: 9px; top: -13px; }
+  .pad { right: 1%; }
+  .pad .chopper { height: 40px; }
+  .trotor { width: 16px; height: 16px; left: calc(95.5% - 8px); top: calc(43% - 8px); }
+  .seats .seat { width: 20px; height: 20px; }
+  .vb { width: 20px; height: 20px; font-size: 11px; right: -12px; }
+  .dsay { max-width: 120px; font-size: 10px; }
+  .rname { font-size: 10px; padding: 1px 5px; }
+  .rtag { top: auto; bottom: 5px; right: 5px; font-size: 7px; padding: 4px 5px; }
+  .actor { font-size: 30px; }
+  .mtell { display: none; }
+  .mgr { padding: 8px 10px; }
+  .mname { font-size: 15px; }
+  .peek { display: none; }
+  .risk { order: 5; }
+  .riskbar { width: 80px; }
+  .tally .faces img { width: 18px; height: 18px; }
+}
+
+/* A bigger chopper on the pad. */
+@media (min-width: 901px) {
+  .pad { right: 1.5%; bottom: 30px; }
+  .pad .chopper { height: 104px; }
+  .rotor { height: 5px; top: -4px; }
+  .trotor { width: 38px; height: 38px; left: calc(95.5% - 19px); top: calc(43% - 19px); }
+  .seats .seat { width: 30px; height: 30px; }
+  .seats { margin-top: -18px; }
+}
+
+/* ============================================================ water and sealed rooms */
+
+/* --- Water in a room: depth, a moving surface, light playing through it. */
+.water {
+  background:
+    linear-gradient(rgba(240, 249, 255, 0.75), rgba(240, 249, 255, 0)) 0 0 / 100% 3px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7 Q15 0 30 7 T60 7 T90 7 T120 7 V0 H0Z' fill='%23bae6fd' fill-opacity='.38'/%3E%3C/svg%3E") 0 0 / 120px 14px repeat-x,
+    radial-gradient(ellipse 60% 40% at 30% 35%, rgba(186, 230, 253, 0.3), transparent 70%) 0 0 / 220% 200%,
+    linear-gradient(rgba(56, 189, 248, 0.5), rgba(37, 99, 235, 0.7) 45%, rgba(23, 37, 84, 0.92));
+  -webkit-backdrop-filter: blur(1.4px) saturate(1.2);
+  backdrop-filter: blur(1.4px) saturate(1.2);
+  box-shadow: inset 0 -18px 26px rgba(8, 15, 40, 0.55);
+}
+
+.room.s-leaking .water { animation: creep 7s ease-in-out infinite alternate, waterFlow 7s linear infinite; }
+.room.s-flooded .water {
+  background:
+    linear-gradient(rgba(240, 249, 255, 0.75), rgba(240, 249, 255, 0)) 0 0 / 100% 3px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7 Q15 0 30 7 T60 7 T90 7 T120 7 V0 H0Z' fill='%23bae6fd' fill-opacity='.38'/%3E%3C/svg%3E") 0 0 / 120px 14px repeat-x,
+    radial-gradient(ellipse 60% 40% at 30% 35%, rgba(186, 230, 253, 0.3), transparent 70%) 0 0 / 220% 200%,
+    linear-gradient(rgba(56, 189, 248, 0.5), rgba(37, 99, 235, 0.7) 45%, rgba(23, 37, 84, 0.92));
+  animation: waterFlow 9s linear infinite;
+}
+
+/* The crest: a soft wave riding the surface, in place of the old scalloped foam. */
+.water::before {
+  left: 0;
+  right: 0;
+  top: -9px;
+  height: 10px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 10' preserveAspectRatio='none'%3E%3Cpath d='M0 6 Q11 -1 22.5 6 T45 6 T67.5 6 T90 6 V10 H0Z' fill='%237dd3fc' fill-opacity='.8'/%3E%3Cpath d='M0 6 Q11 -1 22.5 6 T45 6 T67.5 6 T90 6' fill='none' stroke='%23f0f9ff' stroke-width='1.6'/%3E%3C/svg%3E") 0 0 / 90px 10px repeat-x;
+  animation: crest 2.6s linear infinite;
+  transform: none;
+}
+
+@keyframes waterFlow {
+  from { background-position: 0 0, 0 0, 0% 0%, 0 0; }
+  50% { background-position: 0 0, -60px 0, 100% 60%, 0 0; }
+  to { background-position: 0 0, -120px 0, 0% 0%, 0 0; }
+}
+
+@keyframes crest {
+  to { background-position: 90px 0; }
+}
+
+/* --- The sea climbing the hull: two wave lines at different speeds over deep water. */
+.sea-rise {
+  background:
+    url('/assets/world/ocean_layer_fore.png') 0 0 / auto 62px repeat-x,
+    linear-gradient(rgba(24, 104, 166, 0), rgba(20, 92, 158, 0.62) 44px, rgba(13, 48, 104, 0.82) 60%, rgba(6, 18, 48, 0.94));
+  opacity: 1;
+}
+
+.sea-rise::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -16px;
+  height: 62px;
+  background: url('/assets/world/ocean_layer_fore.png') 140px 0 / auto 62px repeat-x;
+  filter: brightness(0.62) saturate(1.1);
+  opacity: 0.85;
+  z-index: -1;
+  animation: seaBack 15s linear infinite;
+}
+
+.sea-rise::after {
+  content: '';
+  position: absolute;
+  inset: 40px 0 0;
+  background: radial-gradient(ellipse 50% 60% at 30% 0%, rgba(125, 211, 252, 0.22), transparent 70%) 0 0 / 200% 100%;
+  animation: seaGlow 8s ease-in-out infinite alternate;
+  border-radius: inherit;
+}
+
+@keyframes seaBack {
+  from { background-position: 140px 0; }
+  to { background-position: 500px 0; }
+}
+
+@keyframes seaGlow {
+  to { background-position: 100% 0; }
+}
+
+/* --- Engineered: the whole room reads as sealed. Steel plating is welded across the floor where
+   the water came in, the seam glows, and the room takes a clean green light. */
+.room.s-fixed {
+  border-color: #34d399;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 16px rgba(52, 211, 153, 0.35);
+}
+
+.room.s-fixed::after {
+  background:
+    linear-gradient(rgba(52, 211, 153, 0.2), rgba(52, 211, 153, 0.05) 55%, transparent),
+    radial-gradient(ellipse at 50% 0%, rgba(167, 243, 208, 0.22), transparent 65%);
+  box-shadow: inset 0 0 0 2px rgba(110, 231, 183, 0.35), inset 0 0 28px rgba(52, 211, 153, 0.28);
+  animation: none;
+}
+
+.room.s-fixed .weld {
+  top: auto;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 32%;
+  border: 0;
+  border-top: 3px solid #a7f3d0;
+  border-radius: 0;
+  opacity: 1;
+  background:
+    radial-gradient(circle, #f1f5f9 1.8px, #475569 2.4px, transparent 3px) 4px 4px / 26px 100% repeat-x,
+    repeating-linear-gradient(90deg, transparent 0 77px, rgba(15, 23, 42, 0.55) 77px 79px),
+    linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.16) 50%, transparent 65%) 0 0 / 260% 100%,
+    linear-gradient(#7c8ba1, #475569 55%, #334155);
+  background-size: 26px 12px, auto, 260% 100%, auto;
+  background-repeat: repeat-x, repeat, no-repeat, no-repeat;
+  box-shadow: 0 -3px 14px rgba(52, 211, 153, 0.65), inset 0 -10px 16px rgba(15, 23, 42, 0.5);
+  animation: plateSheen 5s ease-in-out infinite;
+}
+
+.room.s-fixed .weld::before {
+  content: '✓ SEALED';
+  inset: 6px 0 0;
+  font: 400 10px var(--pixel);
+  letter-spacing: 1px;
+  color: #d1fae5;
+  text-shadow: 0 1px 0 #0f172a, 0 0 10px rgba(52, 211, 153, 0.9);
+}
+
+/* A welding spark runs along the seam. */
+.room.s-fixed .weld::after {
+  right: auto;
+  bottom: auto;
+  left: 0;
+  top: -5px;
+  animation: seamSpark 4.5s linear infinite;
+}
+
+.room.fx-fixed .weld { animation: plateUp 0.6s cubic-bezier(0.3, 1.5, 0.5, 1), plateSheen 5s ease-in-out 0.6s infinite; }
+
+@keyframes plateUp {
+  from { transform: translateY(100%); }
+}
+
+@keyframes plateSheen {
+  0%, 60% { background-position: 4px 4px, 0 0, 130% 0, 0 0; }
+  100% { background-position: 4px 4px, 0 0, -60% 0, 0 0; }
+}
+
+@keyframes seamSpark {
+  0% { left: 0; opacity: 0; }
+  8% { opacity: 1; }
+  45% { left: calc(100% - 5px); opacity: 1; }
+  50%, 100% { left: calc(100% - 5px); opacity: 0; }
+}
+
+@media (max-width: 900px) {
+  .room.s-fixed .weld::before { font-size: 7px; }
+}
+
+/* A flooded room: you can still see it down there, under shafts of light. */
+.room.s-flooded .water {
+  background:
+    repeating-linear-gradient(104deg, transparent 0 30px, rgba(186, 230, 253, 0.1) 30px 44px, transparent 44px 70px) 0 0 / 200% 100%,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7 Q15 0 30 7 T60 7 T90 7 T120 7 V0 H0Z' fill='%23bae6fd' fill-opacity='.3'/%3E%3C/svg%3E") 0 0 / 120px 14px repeat-x,
+    radial-gradient(ellipse 60% 40% at 30% 35%, rgba(186, 230, 253, 0.26), transparent 70%) 0 0 / 220% 200%,
+    linear-gradient(rgba(56, 189, 248, 0.34), rgba(37, 99, 235, 0.46) 45%, rgba(23, 37, 84, 0.74));
+  animation: floodLight 11s linear infinite;
+}
+
+.room.s-flooded::before { filter: brightness(0.95) saturate(0.9) hue-rotate(6deg); }
+
+@keyframes floodLight {
+  from { background-position: 0 0, 0 0, 0% 0%, 0 0; }
+  50% { background-position: -70px 0, -60px 0, 100% 60%, 0 0; }
+  to { background-position: -140px 0, -120px 0, 0% 0%, 0 0; }
+}
+
+/* ============================================================ the fly-by after you resign */
+/* The chopper crosses nose first (its nose points left), dipped forward, with you in the door. */
+.flyby {
+  left: auto;
+  right: -300px;
+  top: max(4px, calc(50vh - 440px));
+  height: 104px;
+  aspect-ratio: 812 / 360;
+  image-rendering: auto;
+  filter: drop-shadow(0 14px 12px rgba(0, 0, 0, 0.5));
+  animation: flyAcross 10s cubic-bezier(0.35, 0.1, 0.6, 0.95) infinite;
+}
+
+.flybob {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  animation: flyBob 1.7s ease-in-out infinite alternate;
+}
+
+.flyby .fuselage { display: block; width: 100%; height: 100%; }
+
+/* Everything right of the door's front edge, so the cabin wall hides what is behind it. */
+.flyby .cabin {
+  position: absolute;
+  left: 28.6%;
+  right: 0;
+  top: -60%;
+  height: 200%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.flyby .rider {
+  position: absolute;
+  left: 4.4%;
+  top: 65.4%;
+  height: calc(var(--rh, 1) * 35%);
+  transform: translate(-33%, -62%);
+  animation: riderBreathe 2.3s ease-in-out infinite alternate;
+  transform-origin: 33% 62%;
+}
+
+.flyby .rotor { left: -9%; top: -1.5%; width: 98%; height: 5px; animation-duration: 0.14s; box-shadow: 0 0 12px rgba(226, 232, 240, 0.55); }
+.flyby .trotor { width: 44px; height: 44px; left: calc(95.5% - 22px); top: calc(43% - 22px); animation-duration: 0.11s; }
+
+.bill {
+  position: absolute;
+  left: 44%;
+  top: 52%;
+  width: 20px;
+  height: 11px;
+  border-radius: 2px;
+  background: linear-gradient(135deg, #5cf08f, #22a35a);
+  border: 1px solid #14532d;
+  opacity: 0;
+  animation: billFall 2.4s ease-in infinite;
+  animation-delay: calc(var(--n) * -0.34s);
+}
+
+@keyframes flyAcross {
+  0% { transform: translate(0, 30px) rotate(-7deg); }
+  45% { transform: translate(calc(-55vw - 200px), -18px) rotate(-5deg); }
+  100% { transform: translate(calc(-100vw - 720px), 10px) rotate(-8deg); }
+}
+
+@keyframes flyBob {
+  from { transform: translateY(-5px); }
+  to { transform: translateY(6px); }
+}
+
+@keyframes riderBreathe {
+  from { transform: translate(-33%, -62%) scale(1); }
+  to { transform: translate(-33%, -62%) scale(1.01, 1.03); }
+}
+
+@keyframes billFall {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0); }
+  10% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(150px + var(--n) * 14px), calc(120px + var(--n) * 9px)) rotate(calc(400deg + var(--n) * 60deg)); }
+}
+
+@media (max-width: 900px) {
+  .flyby { height: 84px; }
+  .flyby .trotor { width: 28px; height: 28px; left: calc(95.5% - 14px); top: calc(43% - 14px); }
+}
+
+/* A rotation of choppers: one for each manager who resigned, taking turns to cross. */
+.flyby.of2, .flyby.of3, .flyby.of4 { animation-timing-function: linear; animation-delay: calc(var(--k) * 6.5s); animation-fill-mode: backwards; }
+.flyby.of2 { animation-name: flyTurn2; animation-duration: 13s; }
+.flyby.of3 { animation-name: flyTurn3; animation-duration: 19.5s; }
+.flyby.of4 { animation-name: flyTurn4; animation-duration: 26s; }
+
+.flyname {
+  position: absolute;
+  left: 50%;
+  bottom: -20px;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  color: #0b1226;
+  background: var(--c);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+}
+
+@keyframes flyTurn2 {
+  0% { transform: translate(0, 30px) rotate(-7deg); }
+  22.50% { transform: translate(calc(-55vw - 200px), -18px) rotate(-5deg); }
+  50.00%, 100% { transform: translate(calc(-100vw - 720px), 10px) rotate(-8deg); }
+}
+
+@keyframes flyTurn3 {
+  0% { transform: translate(0, 30px) rotate(-7deg); }
+  15.00% { transform: translate(calc(-55vw - 200px), -18px) rotate(-5deg); }
+  33.33%, 100% { transform: translate(calc(-100vw - 720px), 10px) rotate(-8deg); }
+}
+
+@keyframes flyTurn4 {
+  0% { transform: translate(0, 30px) rotate(-7deg); }
+  11.25% { transform: translate(calc(-55vw - 200px), -18px) rotate(-5deg); }
+  25.00%, 100% { transform: translate(calc(-100vw - 720px), 10px) rotate(-8deg); }
+}
+
+/* The name rides under the tail boom, clear of the summary sheet below. */
+.flyname { left: 74%; bottom: auto; top: 60%; }
+.flyname { left: 80%; top: 64%; }
+
+/* ============================================================ the sea surging, and a proper leak */
+
+/* --- A burst: the sea heaves up the hull, overshoots, and settles at its new level, with a
+   line of white water breaking along the top as it comes. */
+.sea-rise.surge {
+  animation: seaDrift 9s linear infinite, seaSurge 2.6s cubic-bezier(0.3, 0.1, 0.3, 1) both;
+}
+
+.game.dealt .sea-rise.surge { animation-delay: 0s, 0.62s; }
+
+.surf {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -6px;
+  height: 34px;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 50% 100% at 50% 100%, rgba(240, 249, 255, 0.95), rgba(186, 230, 253, 0.5) 45%, transparent 72%) 0 0 / 90px 100% repeat-x;
+  filter: blur(1.5px);
+}
+
+.sea-rise.surge .surf { animation: surfBreak 2.6s ease-out both; }
+.game.dealt .sea-rise.surge .surf { animation-delay: 0.62s; }
+
+@keyframes seaSurge {
+  0% { height: calc(var(--rise-was, 0) * 8% + 3%); filter: brightness(1); }
+  38% { height: calc(var(--rise, 0) * 8% + 9%); filter: brightness(1.28); }
+  62% { height: calc(var(--rise, 0) * 8% + 1.5%); }
+  82% { height: calc(var(--rise, 0) * 8% + 4%); filter: brightness(1.05); }
+  100% { height: calc(var(--rise, 0) * 8% + 3%); filter: brightness(1); }
+}
+
+@keyframes surfBreak {
+  0% { opacity: 0; transform: translateX(0) scaleY(0.4); }
+  30% { opacity: 1; transform: translateX(-30px) scaleY(1.5); }
+  60% { opacity: 0.7; transform: translateX(-55px) scaleY(1); }
+  100% { opacity: 0; transform: translateX(-90px) scaleY(0.5); }
+}
+
+/* --- A leak: water forces through a split seam, arcs across the room and boils where it lands. */
+.spray {
+  top: 8%;
+  left: 3%;
+  width: 62%;
+  height: auto;
+  bottom: 12%;
+  background: url('/assets/fx/leak.svg') left bottom / contain no-repeat;
+  -webkit-mask: none;
+  mask: none;
+  animation: none;
+  filter: drop-shadow(0 0 5px rgba(125, 211, 252, 0.6));
+}
+
+/* The moment it opens: the jet punches in. */
+.room.fx-leak .spray { animation: jetIn 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); transform-origin: 6% 20%; }
+
+/* Wet light shivering across the room while it pours. */
+.room.s-leaking::before { animation: wetLight 1.8s ease-in-out infinite alternate; }
+
+@keyframes jetIn {
+  from { transform: scale(0.15); opacity: 0; }
+}
+
+@keyframes wetLight {
+  from { filter: brightness(1.42) saturate(1.18) contrast(1.04); }
+  to { filter: brightness(1.2) saturate(1.3) contrast(1.04) hue-rotate(-8deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sea-rise.surge, .sea-rise.surge .surf, .room.s-leaking::before { animation: none; }
+}
+
+/* The breach sits below the room's name, and the surf is a flatter line of white water. */
+.spray { top: 27%; bottom: 10%; left: 4%; }
+
+.surf {
+  height: 20px;
+  top: 2px;
+  background: radial-gradient(ellipse 50% 100% at 50% 100%, rgba(240, 249, 255, 0.8), rgba(186, 230, 253, 0.35) 50%, transparent 74%) 0 0 / 170px 100% repeat-x;
+  filter: blur(2.5px);
+}
+
+@keyframes surfBreak {
+  0% { opacity: 0; transform: translateX(0) scaleY(0.4); }
+  30% { opacity: 0.75; transform: translateX(-40px) scaleY(1.3); }
+  60% { opacity: 0.45; transform: translateX(-75px) scaleY(1); }
+  100% { opacity: 0; transform: translateX(-120px) scaleY(0.5); }
+}
+
+/* A different leak: a burst pipe in the ceiling pours straight down into the rising water,
+   with thinner trickles and drips either side. */
+.spray {
+  inset: 0 0 21% 0;
+  width: auto;
+  height: auto;
+  background: url('/assets/fx/leak.svg?v=2') 0 0 / 100% 100% no-repeat;
+  filter: drop-shadow(0 0 4px rgba(125, 211, 252, 0.55));
+}
+
+/* The water holds a steady level under the fall and just swells a little. */
+.room.s-leaking .water { animation: swell 2.8s ease-in-out infinite alternate, waterFlow 7s linear infinite; }
+
+.room.fx-leak .spray { animation: pourIn 0.4s ease-out; transform-origin: 50% 0; }
+
+@keyframes swell {
+  from { height: 23%; }
+  to { height: 27%; }
+}
+
+@keyframes pourIn {
+  from { transform: scaleY(0); opacity: 0.4; }
+}
+
+/* ============================================================ the wave between screens */
+/* Three swells roll up the screen at different depths and speeds, light and bubbles move inside
+   the water while it covers everything, then it drains upward, the deepest water last. */
+.wavewipe {
+  background: none;
+  animation: none;
+  overflow: hidden;
+  inset: 0;
+  height: auto;
+}
+
+.wavewipe::before,
+.wavewipe::after { content: none; }
+
+.wavewipe .w {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100%;
+  transform: translateY(125%);
+  animation: swellUp 1.35s cubic-bezier(0.45, 0, 0.35, 1) forwards;
+}
+
+.wavewipe .w::before,
+.wavewipe .w::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 90px;
+}
+
+.wavewipe .w::before { top: -88px; }
+.wavewipe .w::after { bottom: -88px; transform: scaleY(-1); }
+
+.wavewipe .w1 { background: linear-gradient(#38bdf8, #0ea5e9); animation-delay: 0s; }
+.wavewipe .w1::before,
+.wavewipe .w1::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 70' preserveAspectRatio='none'%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38 V70 H0Z' fill='%2338bdf8' fill-opacity='1'/%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38' fill='none' stroke='%23e0f2fe' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M14 30 C40 12 70 12 96 26' fill='none' stroke='%23ffffff' stroke-opacity='.7' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 300px 90px repeat-x; animation: crestL300 1.6s linear infinite; }
+@keyframes crestL300 { to { background-position: -300px 0; } }
+
+.wavewipe .w2 { background: linear-gradient(#1d78c0, #155e9c); animation-delay: 0.08s; }
+.wavewipe .w2::before,
+.wavewipe .w2::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 70' preserveAspectRatio='none'%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38 V70 H0Z' fill='%231d78c0' fill-opacity='1'/%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38' fill='none' stroke='%23bae6fd' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M14 30 C40 12 70 12 96 26' fill='none' stroke='%23ffffff' stroke-opacity='.7' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 380px 90px repeat-x; animation: crestR380 1.6s linear infinite; }
+@keyframes crestR380 { to { background-position: 380px 0; } }
+
+.wavewipe .w3 { background: linear-gradient(#0f3a78, #0b2350 35%, #061230); animation-delay: 0.16s; }
+.wavewipe .w3::before,
+.wavewipe .w3::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 70' preserveAspectRatio='none'%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38 V70 H0Z' fill='%230f3a78' fill-opacity='1'/%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38' fill='none' stroke='%237dd3fc' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M14 30 C40 12 70 12 96 26' fill='none' stroke='%23ffffff' stroke-opacity='.7' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 460px 90px repeat-x; animation: crestL460 1.6s linear infinite; }
+@keyframes crestL460 { to { background-position: -460px 0; } }
+
+.wavewipe .bub,
+.wavewipe .rays {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: underwater 1.35s ease-in-out 0.16s forwards;
+}
+
+.wavewipe .bub {
+  background-image:
+    radial-gradient(circle, rgba(224, 242, 254, 0.75) 3px, transparent 4px),
+    radial-gradient(circle, rgba(224, 242, 254, 0.5) 2px, transparent 3px),
+    radial-gradient(circle, rgba(224, 242, 254, 0.35) 5px, transparent 6px);
+  background-size: 170px 210px, 110px 150px, 290px 330px;
+  background-position: 20px 0, 70px 40px, 140px 90px;
+}
+
+.wavewipe .rays {
+  background: repeating-linear-gradient(102deg, transparent 0 90px, rgba(125, 211, 252, 0.13) 90px 150px, transparent 150px 260px);
+  -webkit-mask: linear-gradient(#000, transparent 85%);
+  mask: linear-gradient(#000, transparent 85%);
+}
+
+@keyframes swellUp {
+  0% { transform: translateY(125%); }
+  36% { transform: translateY(-2%); }
+  50% { transform: translateY(0); }
+  100% { transform: translateY(-135%); }
+}
+
+@keyframes underwater {
+  0%, 22% { opacity: 0; transform: translateY(60px); }
+  40% { opacity: 1; }
+  62% { opacity: 1; }
+  88%, 100% { opacity: 0; transform: translateY(-160px); }
+}
+
+/* The trailing edge of each swell matches the water above it, and the first swell is less bright. */
+.wavewipe .w1 { background: linear-gradient(#2f9fe2, #1b82c9); }
+.wavewipe .w1::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 70' preserveAspectRatio='none'%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38 V70 H0Z' fill='%232f9fe2'/%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38' fill='none' stroke='%23e0f2fe' stroke-width='4' stroke-linecap='round' stroke-opacity='.75'/%3E%3C/svg%3E"); }
+.wavewipe .w1::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 70' preserveAspectRatio='none'%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38 V70 H0Z' fill='%231b82c9'/%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38' fill='none' stroke='%23bae6fd' stroke-width='4' stroke-linecap='round' stroke-opacity='.75'/%3E%3C/svg%3E"); bottom: -89px; }
+.wavewipe .w2::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 70' preserveAspectRatio='none'%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38 V70 H0Z' fill='%23155e9c'/%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38' fill='none' stroke='%237dd3fc' stroke-width='4' stroke-linecap='round' stroke-opacity='.75'/%3E%3C/svg%3E"); bottom: -89px; }
+.wavewipe .w3::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 70' preserveAspectRatio='none'%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38 V70 H0Z' fill='%23061230'/%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38' fill='none' stroke='%2338bdf8' stroke-width='4' stroke-linecap='round' stroke-opacity='.75'/%3E%3C/svg%3E"); bottom: -89px; }
+
+/* Bubbles in loose, uneven drifts, not a grid. */
+.wavewipe .bub {
+  background-image:
+    radial-gradient(circle, rgba(224, 242, 254, 0.6) 2.5px, transparent 3.5px),
+    radial-gradient(circle, rgba(224, 242, 254, 0.4) 1.5px, transparent 2.5px),
+    radial-gradient(circle, rgba(224, 242, 254, 0.3) 4.5px, transparent 5.5px),
+    radial-gradient(circle, rgba(224, 242, 254, 0.45) 2px, transparent 3px);
+  background-size: 307px 251px, 193px 337px, 521px 419px, 149px 463px;
+  background-position: 31px 17px, 113px 89px, 230px 140px, 67px 211px;
+  opacity: 0;
+}
+
+@keyframes underwater {
+  0%, 22% { opacity: 0; transform: translateY(70px); }
+  40% { opacity: 0.85; }
+  58% { opacity: 0.85; }
+  76%, 100% { opacity: 0; transform: translateY(-190px); }
+}
+
+/* ============================================================ the ship taking a burst */
+/* The hit shudders through her, she heels hard and plunges, then rocks back and settles lower:
+   a damped roll, not a single dip. */
+.ship.lurch { animation: lurch 2.5s cubic-bezier(0.3, 0, 0.3, 1); }
+
+@keyframes lurch {
+  0% { transform: translateY(calc(var(--sink-was, 0) * 9px)) rotate(var(--tilt-was, 0deg)); }
+  4% { transform: translate(-5px, calc(var(--sink-was, 0) * 9px + 2px)) rotate(var(--tilt-was, 0deg)); }
+  8% { transform: translate(5px, calc(var(--sink-was, 0) * 9px - 2px)) rotate(var(--tilt-was, 0deg)); }
+  12% { transform: translate(-3px, calc(var(--sink-was, 0) * 9px + 1px)) rotate(var(--tilt-was, 0deg)); }
+  30% { transform: translateY(calc(var(--sink, 0) * 9px + 20px)) rotate(calc(var(--tilt, 0deg) - 3.4deg)); }
+  48% { transform: translateY(calc(var(--sink, 0) * 9px - 7px)) rotate(calc(var(--tilt, 0deg) + 1.3deg)); }
+  64% { transform: translateY(calc(var(--sink, 0) * 9px + 7px)) rotate(calc(var(--tilt, 0deg) - 1.1deg)); }
+  80% { transform: translateY(calc(var(--sink, 0) * 9px - 2px)) rotate(calc(var(--tilt, 0deg) + 0.4deg)); }
+  100% { transform: translateY(calc(var(--sink, 0) * 9px)) rotate(var(--tilt, 0deg)); }
+}
+
+/* Everyone on deck is thrown towards the low side and catches themselves. */
+.ship.lurch .deckhand { animation: stagger 1.7s ease-out both; }
+.game.dealt .ship.lurch .deckhand { animation-delay: 0.72s; }
+.ship.lurch .heli { animation: padRock 1.9s ease-out both; }
+.game.dealt .ship.lurch .heli { animation-delay: 0.72s; }
+
+@keyframes stagger {
+  0% { transform: translateX(0) rotate(0); }
+  22% { transform: translateX(-16px) rotate(-9deg); }
+  45% { transform: translateX(6px) rotate(5deg); }
+  68% { transform: translateX(-4px) rotate(-2deg); }
+  100% { transform: translateX(0) rotate(0); }
+}
+
+@keyframes padRock {
+  0% { transform: translate(0, 0) rotate(0); }
+  20% { transform: translate(-10px, -16px) rotate(-7deg); }
+  50% { transform: translate(4px, -6px) rotate(4deg); }
+  100% { transform: translate(0, 0) rotate(0); }
+}
+
+/* The lights dip as the power takes the hit. */
+.ship.lurch .room::before { animation: powerDip 1.6s linear both; }
+.game.dealt .ship.lurch .room::before { animation-delay: 0.62s; }
+
+@keyframes powerDip {
+  0% { filter: brightness(1.42) saturate(1.18); }
+  6% { filter: brightness(0.35) saturate(0.8); }
+  14% { filter: brightness(1.2) saturate(1.1); }
+  20% { filter: brightness(0.3) saturate(0.7); }
+  38% { filter: brightness(0.55) saturate(0.9); }
+  46% { filter: brightness(1.3) saturate(1.15); }
+  52% { filter: brightness(0.7) saturate(1); }
+  100% { filter: brightness(1.42) saturate(1.18); }
+}
+
+/* White water thrown up both sides of the hull as she drops. */
+.hullsplash {
+  position: absolute;
+  bottom: 4%;
+  width: 150px;
+  height: 190px;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 4;
+  background:
+    radial-gradient(circle, #f0f9ff 3px, transparent 4px) 12px 20px / 46px 58px,
+    radial-gradient(circle, rgba(224, 242, 254, 0.85) 2px, transparent 3px) 30px 0 / 31px 43px,
+    radial-gradient(circle, rgba(186, 230, 253, 0.7) 4.5px, transparent 5.5px) 0 30px / 73px 81px,
+    radial-gradient(ellipse 50% 60% at 50% 100%, rgba(240, 249, 255, 0.85), rgba(186, 230, 253, 0.35) 55%, transparent 75%);
+  -webkit-mask: radial-gradient(ellipse 50% 100% at 50% 100%, #000 35%, transparent 72%);
+  mask: radial-gradient(ellipse 50% 100% at 50% 100%, #000 35%, transparent 72%);
+  transform-origin: 50% 100%;
+  animation: hullSplash 1.5s cubic-bezier(0.2, 0.8, 0.4, 1) both;
+}
+
+.hullsplash.l { left: -70px; }
+.hullsplash.r { right: -60px; animation-name: hullSplashR; }
+.game.dealt .hullsplash { animation-delay: 1.15s; }
+
+@keyframes hullSplash {
+  0% { opacity: 0; transform: scale(0.5, 0.1) rotate(-14deg); }
+  22% { opacity: 1; transform: scale(1, 1.15) rotate(-14deg); }
+  60% { opacity: 0.8; transform: scale(1.25, 0.9) rotate(-18deg) translateY(14px); }
+  100% { opacity: 0; transform: scale(1.45, 0.3) rotate(-20deg) translateY(40px); }
+}
+
+@keyframes hullSplashR {
+  0% { opacity: 0; transform: scale(0.5, 0.1) rotate(14deg); }
+  22% { opacity: 1; transform: scale(1, 1.15) rotate(14deg); }
+  60% { opacity: 0.8; transform: scale(1.25, 0.9) rotate(18deg) translateY(14px); }
+  100% { opacity: 0; transform: scale(1.45, 0.3) rotate(20deg) translateY(40px); }
+}
+
+/* A dark shock runs through the hull plating from the breach. */
+.groan {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 100%, rgba(125, 211, 252, 0.45), transparent 60%);
+  mix-blend-mode: screen;
+  animation: groanPulse 1.4s ease-out both;
+}
+
+.game.dealt .groan { animation-delay: 0.62s; }
+
+@keyframes groanPulse {
+  0% { opacity: 0; transform: scaleY(0.2); transform-origin: 50% 100%; }
+  25% { opacity: 1; transform: scaleY(1); transform-origin: 50% 100%; }
+  100% { opacity: 0; transform: scaleY(1.2); transform-origin: 50% 100%; }
+}
+
+/* --- The last burst: she heels over, hangs for a breath, then slides under stern first. */
+.ship.sinking { animation: goingDown 3.6s cubic-bezier(0.45, 0, 0.7, 0.5) forwards; }
+.ship.sinking .deckhand { animation: washOff 2.2s ease-in 0.5s forwards; }
+.ship.sinking .room::before { animation: lightsOut 2.4s linear forwards; }
+
+@keyframes goingDown {
+  0% { transform: translateY(calc(var(--sink-was, 0) * 9px)) rotate(var(--tilt-was, 0deg)); filter: none; }
+  5% { transform: translate(-6px, calc(var(--sink-was, 0) * 9px + 3px)) rotate(var(--tilt-was, 0deg)); }
+  10% { transform: translate(6px, calc(var(--sink-was, 0) * 9px - 2px)) rotate(var(--tilt-was, 0deg)); }
+  30% { transform: translateY(46px) rotate(-9deg); filter: brightness(0.9); }
+  42% { transform: translateY(40px) rotate(-7.5deg); filter: brightness(0.9); }
+  100% { transform: translate(-40px, 82%) rotate(-19deg); filter: brightness(0.4) saturate(0.6); }
+}
+
+@keyframes washOff {
+  to { transform: translate(-140px, 120px) rotate(-70deg); opacity: 0; }
+}
+
+@keyframes lightsOut {
+  0% { filter: brightness(1.42) saturate(1.18); }
+  12% { filter: brightness(0.3); }
+  20% { filter: brightness(1.1); }
+  30% { filter: brightness(0.25); }
+  45% { filter: brightness(0.8); }
+  60%, 100% { filter: brightness(0.18) saturate(0.5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ship.lurch, .ship.lurch .deckhand, .ship.lurch .heli, .ship.lurch .room::before, .hullsplash, .groan { animation: none; }
+}
+
+/* The hull splashes sit against the hull's sides, tall and bright enough to read. */
+.hullsplash {
+  width: 170px;
+  height: 250px;
+  bottom: 2%;
+  z-index: 6;
+  background:
+    radial-gradient(circle, #ffffff 3.5px, transparent 4.5px) 12px 20px / 46px 58px,
+    radial-gradient(circle, rgba(240, 249, 255, 0.95) 2.5px, transparent 3.5px) 30px 0 / 31px 43px,
+    radial-gradient(circle, rgba(224, 242, 254, 0.9) 5px, transparent 6px) 0 30px / 73px 81px,
+    radial-gradient(ellipse 50% 70% at 50% 100%, #f0f9ff, rgba(186, 230, 253, 0.6) 50%, transparent 78%);
+  -webkit-mask: radial-gradient(ellipse 50% 100% at 50% 100%, #000 45%, transparent 76%);
+  mask: radial-gradient(ellipse 50% 100% at 50% 100%, #000 45%, transparent 76%);
+}
+
+.hullsplash.l { left: -34px; }
+.hullsplash.r { right: -30px; }
+
+/* ============================================================ gone means gone */
+
+/* The shade behind the game no longer has edges: it spans the whole window, top and bottom only,
+   instead of sitting as a dark rectangle in the middle of the sea. */
+.game { background: none; }
+
+#app.in-game .game::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(rgba(4, 8, 20, 0.45), rgba(4, 8, 20, 0) 22%, rgba(4, 8, 20, 0) 74%, rgba(4, 8, 20, 0.5));
+}
+
+/* When she sinks she goes all the way under and is gone, leaving only disturbed water. */
+@keyframes goingDown {
+  0% { transform: translateY(calc(var(--sink-was, 0) * 9px)) rotate(var(--tilt-was, 0deg)); filter: none; opacity: 1; }
+  5% { transform: translate(-6px, calc(var(--sink-was, 0) * 9px + 3px)) rotate(var(--tilt-was, 0deg)); }
+  10% { transform: translate(6px, calc(var(--sink-was, 0) * 9px - 2px)) rotate(var(--tilt-was, 0deg)); }
+  30% { transform: translateY(46px) rotate(-9deg); filter: brightness(0.9); }
+  42% { transform: translateY(40px) rotate(-7.5deg); filter: brightness(0.9); opacity: 1; }
+  78% { opacity: 0.85; }
+  100% { transform: translate(-50px, 96%) rotate(-21deg); filter: brightness(0.5) saturate(0.7) blur(2px); opacity: 0; }
+}
+
+.ship.sinking { pointer-events: none; }
+
+/* The chopper does not go down with her: it lifts clear. */
+.ship.sinking .heli { animation: flee 1.5s ease-in 0.3s forwards; }
+
+@keyframes flee {
+  25% { transform: translate(0, -30px) rotate(-6deg); opacity: 1; }
+  100% { transform: translate(520px, -420px) rotate(10deg); opacity: 0; }
+}
+
+/* Where she went down: bubbles and a ring of foam that keep rising for a while. */
+.board { position: relative; }
+
+.sunkspot {
+  position: absolute;
+  left: 6%;
+  bottom: -2%;
+  width: 46%;
+  height: 62%;
+  pointer-events: none;
+  opacity: 0;
+  animation: spotIn 1.2s ease-out 2.4s forwards;
+}
+
+.sunkspot i {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle, rgba(224, 242, 254, 0.75) 3px, transparent 4px),
+    radial-gradient(circle, rgba(224, 242, 254, 0.5) 2px, transparent 3px),
+    radial-gradient(circle, rgba(186, 230, 253, 0.45) 5px, transparent 6px);
+  background-size: 97px 131px, 61px 89px, 173px 211px;
+  -webkit-mask: radial-gradient(ellipse 50% 100% at 50% 100%, #000 20%, transparent 70%);
+  mask: radial-gradient(ellipse 50% 100% at 50% 100%, #000 20%, transparent 70%);
+  animation: bubbleRise 3.2s linear infinite;
+}
+
+.sunkspot i + i {
+  inset: auto 10% -4% 10%;
+  height: 46px;
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, transparent 42%, rgba(240, 249, 255, 0.7) 50%, transparent 62%);
+  -webkit-mask: none;
+  mask: none;
+  animation: foamRing 2.6s ease-out infinite;
+}
+
+@keyframes spotIn {
+  to { opacity: 1; }
+}
+
+@keyframes bubbleRise {
+  from { background-position: 0 0, 30px 40px, 80px 90px; }
+  to { background-position: 0 -131px, 30px -49px, 80px -121px; }
+}
+
+@keyframes foamRing {
+  0% { transform: scale(0.3, 0.5); opacity: 0.9; }
+  100% { transform: scale(1.25, 1.1); opacity: 0; }
+}
+
+/* ============================================================ screen transitions */
+/* The wave sits above every screen, the title included. */
+.wavewipe { z-index: 300; }
+
+/* With a caption the water holds for a moment before it drains. */
+.wavewipe.titled .w { animation-name: swellHold; animation-duration: calc(1.35s + var(--hold, 0ms)); }
+.wavewipe.titled .bub,
+.wavewipe.titled .rays { animation-duration: calc(1.35s + var(--hold, 0ms)); }
+
+.wavewipe .cap {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  opacity: 0;
+  animation: capShow calc(1.35s + var(--hold, 0ms)) ease-in-out 0.16s forwards;
+}
+
+.wavewipe .cap b {
+  font: 400 clamp(22px, 4.2vw, 44px) var(--pixel);
+  letter-spacing: 2px;
+  color: #fef3c7;
+  text-shadow: 0 4px 0 #0b2350, 0 0 26px rgba(125, 211, 252, 0.7);
+}
+
+.wavewipe .cap span {
+  font-size: clamp(13px, 1.5vw, 17px);
+  font-weight: 700;
+  color: #bae6fd;
+  letter-spacing: 0.5px;
+}
+
+@keyframes swellHold {
+  0% { transform: translateY(125%); }
+  27% { transform: translateY(-2%); }
+  36%, 62% { transform: translateY(0); }
+  100% { transform: translateY(-135%); }
+}
+
+@keyframes capShow {
+  0%, 24% { opacity: 0; transform: translateY(26px) scale(0.94); }
+  36%, 60% { opacity: 1; transform: translateY(0) scale(1); }
+  74%, 100% { opacity: 0; transform: translateY(-60px) scale(1.03); }
+}
+
+/* --- A voyage arrives: as the water drains, the bar, ship, crew and prompt settle in turn. */
+.game.arrive .top { animation: dropIn 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) 0.45s backwards; }
+.game.arrive .read { animation: dropIn 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) 0.55s backwards; }
+.game.arrive .ship:not(.lurch) { animation: shipIn 0.75s cubic-bezier(0.2, 1.1, 0.4, 1) 0.45s backwards; }
+.game.arrive .mgr { animation: slideIn 0.5s cubic-bezier(0.2, 1.1, 0.4, 1) backwards; }
+.game.arrive .mgr:nth-child(1) { animation-delay: 0.55s; }
+.game.arrive .mgr:nth-child(2) { animation-delay: 0.63s; }
+.game.arrive .mgr:nth-child(3) { animation-delay: 0.71s; }
+.game.arrive .mgr:nth-child(4) { animation-delay: 0.79s; }
+.game.arrive .prompt { animation: riseIn 0.5s cubic-bezier(0.2, 1.1, 0.4, 1) 0.85s backwards; }
+
+/* If the very first card is a burst, the reaction waits for the later deal. */
+.game.arrive.dealt.shake { animation-delay: 1.87s; }
+.game.arrive.dealt .alarm,
+.game.arrive.dealt .ship.lurch,
+.game.arrive.dealt .ship.lurch .room::before,
+.game.arrive.dealt .groan,
+.game.arrive.dealt .sea-rise.surge .surf { animation-delay: 1.87s; }
+.game.arrive.dealt .sea-rise.surge { animation-delay: 0s, 1.87s; }
+.game.arrive.dealt .ship.lurch .deckhand,
+.game.arrive.dealt .ship.lurch .heli { animation-delay: 1.97s; }
+.game.arrive.dealt .hullsplash { animation-delay: 2.4s; }
+
+@keyframes dropIn {
+  from { opacity: 0; transform: translateY(-22px); }
+}
+
+@keyframes shipIn {
+  from { opacity: 0; transform: translate(-90px, 26px) rotate(-3deg); }
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(46px); }
+}
+
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(26px); }
+}
+
+/* --- The voyage summary: the backdrop dims in and the sheet rises. When she sinks, it waits
+   so you can watch her go down first. */
+.modal { animation: dimIn 0.45s ease-out backwards; }
+.modal.scene-sunk { animation-delay: 2.1s; }
+.modal.scene-sunk .sheet { animation-delay: 2.2s; animation-fill-mode: backwards; }
+
+@keyframes dimIn {
+  from { opacity: 0; }
+}
+
+/* --- The end screen: banner drops, podium rises. */
+.final .final-banner { animation: dropIn 0.7s cubic-bezier(0.2, 1.2, 0.4, 1) 0.5s backwards; }
+.final .final-bottom { animation: riseIn 0.7s cubic-bezier(0.2, 1.1, 0.4, 1) 0.7s backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .game.arrive .top, .game.arrive .read, .game.arrive .ship, .game.arrive .mgr, .game.arrive .prompt,
+  .modal, .final .final-banner, .final .final-bottom { animation: none; }
 }
