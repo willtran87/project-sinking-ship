@@ -3448,3 +3448,7 @@ tr.me td {
   .game.arrive .top, .game.arrive .read, .game.arrive .ship, .game.arrive .mgr, .game.arrive .prompt,
   .modal, .final .final-banner, .final .final-bottom { animation: none; }
 }
+
+/* The summary rows slide in from the side; that must never give the sheet a sideways scrollbar. */
+.sheet { overflow-x: hidden; }
+.srows { overflow: hidden; }
