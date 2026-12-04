@@ -13,6 +13,11 @@ function audio(): AudioContext | null {
   }
 }
 
+/** The shared audio context, or null while sound is off. */
+export function audioContext(): AudioContext | null {
+  return audio();
+}
+
 function tone(freq: number, start: number, dur: number, type: OscillatorType = 'square', gain = 0.06, slideTo?: number) {
   const a = audio();
   if (!a) return;
@@ -45,6 +50,11 @@ function noise(start: number, dur: number, gain = 0.12) {
 
 export const sfx = {
   click: () => tone(520, 0, 0.05),
+  clang: () => {
+    tone(196, 0, 0.5, 'square', 0.05, 150);
+    tone(1180, 0, 0.22, 'triangle', 0.05, 900);
+    noise(0, 0.08, 0.08);
+  },
   paid: () => {
     tone(660, 0, 0.08);
     tone(990, 0.08, 0.14);
@@ -74,3 +84,80 @@ export function toggleMute(): boolean {
   localStorage.setItem('ss_pfl_muted', muted ? '1' : '0');
   return muted;
 }
+
+// ------------------------------------------------------------------ title screen: rain, thunder, theme
+
+let titleBed: { stop: () => void } | null = null;
+
+function noiseBuffer(a: AudioContext, seconds: number): AudioBuffer {
+  const buf = a.createBuffer(1, Math.floor(a.sampleRate * seconds), a.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  return buf;
+}
+
+export const titleAudio = {
+  /** Steady rain under the title (the music itself lives in music.ts). Safe to call repeatedly. */
+  start(): void {
+    if (titleBed) return;
+    const a = audio();
+    if (!a) return;
+    const master = a.createGain();
+    master.gain.setValueAtTime(0, a.currentTime);
+    master.gain.linearRampToValueAtTime(1, a.currentTime + 2.5);
+    master.connect(a.destination);
+
+    const rain = a.createBufferSource();
+    rain.buffer = noiseBuffer(a, 2);
+    rain.loop = true;
+    const high = a.createBiquadFilter();
+    high.type = 'highpass';
+    high.frequency.value = 1500;
+    const low = a.createBiquadFilter();
+    low.type = 'lowpass';
+    low.frequency.value = 6500;
+    const rainGain = a.createGain();
+    rainGain.gain.value = 0.022;
+    rain.connect(high).connect(low).connect(rainGain).connect(master);
+    rain.start();
+
+    titleBed = {
+      stop: () => {
+        master.gain.cancelScheduledValues(a.currentTime);
+        master.gain.setValueAtTime(master.gain.value, a.currentTime);
+        master.gain.linearRampToValueAtTime(0, a.currentTime + 0.5);
+        window.setTimeout(() => {
+          try {
+            rain.stop();
+          } catch {
+            /* already stopped */
+          }
+          master.disconnect();
+        }, 700);
+      },
+    };
+  },
+  stop(): void {
+    titleBed?.stop();
+    titleBed = null;
+  },
+  /** A long low rumble. Only plays while the title bed is running. */
+  thunder(): void {
+    if (!titleBed) return;
+    const a = audio();
+    if (!a) return;
+    const src = a.createBufferSource();
+    src.buffer = noiseBuffer(a, 3);
+    const low = a.createBiquadFilter();
+    low.type = 'lowpass';
+    low.frequency.value = 170;
+    const g = a.createGain();
+    const t0 = a.currentTime;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.18, t0 + 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.8);
+    src.connect(low).connect(g).connect(a.destination);
+    src.start(t0);
+  },
+};

@@ -32,15 +32,15 @@ export interface RoomDef {
 }
 
 export const ROOMS: RoomDef[] = [
-  { id: 'promenade', name: 'Promenade', deck: 3, col: 0 },
+  { id: 'promenade', name: 'Roadmap Deck', deck: 3, col: 0 },
   { id: 'lounge', name: 'AI Lounge', deck: 3, col: 1 },
   { id: 'comms', name: 'Comms Room', deck: 3, col: 2 },
   { id: 'server', name: 'Server Room', deck: 2, col: 0 },
-  { id: 'galley', name: 'Galley', deck: 2, col: 1 },
+  { id: 'galley', name: 'Kitchen Sync', deck: 2, col: 1 },
   { id: 'platform', name: 'Platform', deck: 2, col: 2 },
   { id: 'infra', name: 'Infra Engine', deck: 1, col: 0 },
-  { id: 'bilge', name: 'Bilge Pump', deck: 1, col: 1 },
-  { id: 'cargo', name: 'Cargo Hold', deck: 1, col: 2 },
+  { id: 'bilge', name: 'Data Pipeline', deck: 1, col: 1 },
+  { id: 'cargo', name: 'Product Hold', deck: 1, col: 2 },
 ];
 
 export const ROOM_BY_ID: Record<string, RoomDef> = Object.fromEntries(ROOMS.map((r) => [r.id, r]));

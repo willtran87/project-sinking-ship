@@ -1,0 +1,335 @@
+import './title.css';
+import { PROFILES } from '../content/lines';
+import { TEMPERAMENTS } from '../core/rivals';
+import { MANAGER_IDS, type ManagerId } from '../core/rules';
+import { music } from './music';
+import { waveWipe } from './wipe';
+import { isMuted, sfx, titleAudio, toggleMute } from './sound';
+import { sfx as ambience } from './SoundFX';
+import { TitleSplashAnimator, titleFrame } from './TitleSplashAnimator';
+
+
+const PICK_KEY = 'ss_pfl_manager';
+/** Size of the menu on the 1600 x 900 design frame, relative to its natural CSS size. */
+const MENU_ZOOM = 1.26;
+
+/** True once the visitor has clicked or pressed a key, which is when browsers allow sound. */
+const soundAllowed = (): boolean => navigator.userActivation?.hasBeenActive ?? true;
+
+const TICKER = [
+  '⚓ HULL TELEMETRY: Three bursts and she is gone. The “Powered by AI” sign remains 100% dry!',
+  '🗳 #incident-room: Majority rules. The losing side gets nothing. Ties go to Engineer.',
+  '🤖 #vibe-coding: “It held in the demo.”',
+  '🚁 FLIGHT OPS: The chopper leaves when you resign. Unbanked pay stays with the ship.',
+  '📈 HAZARD PAY: Every burst raises pay 30%. Finance calls this “alignment”.',
+  '🔧 #real-engineering: Half the bonus, lasts forever, nobody claps.',
+  '📟 #on-call: A vibe-coded leak can never be engineered later. Ask Travis.',
+  '💼 RECRUITING: Later voyages pay double. The last team’s vibe code is included at no charge.',
+];
+
+/** The animated title: the live ship scene with the logo, roster and start button over it. */
+export class TitleScreen {
+  private rootEl: HTMLElement;
+  private animator: TitleSplashAnimator;
+  private selectedId: ManagerId;
+  private artOnly = false;
+  private launching = false;
+  private intro = false;
+
+  constructor(
+    parent: HTMLElement,
+    private onStart: (id: ManagerId) => void,
+    private recordLine: () => string,
+    private onTutorial: (id: ManagerId) => void = () => undefined,
+  ) {
+    const saved = localStorage.getItem(PICK_KEY) as ManagerId | null;
+    this.selectedId = saved && MANAGER_IDS.includes(saved) ? saved : 'justin';
+    this.animator = new TitleSplashAnimator(
+      (id) => this.select(id),
+      (hovered) => {
+        this.rootEl.querySelectorAll<HTMLElement>('[data-portrait]').forEach((el) => {
+          el.classList.toggle('deck-hover', Boolean(hovered && el.dataset.portrait === hovered));
+        });
+      },
+    );
+    this.rootEl = document.createElement('section');
+    this.rootEl.className = 'ts-overlay hidden';
+    this.rootEl.setAttribute('aria-label', 'Title screen');
+    parent.appendChild(this.rootEl);
+    window.addEventListener('keydown', (e) => this.onKey(e), true);
+    window.addEventListener('resize', () => this.visible && this.applyFrame());
+  }
+
+  get visible(): boolean {
+    return !this.rootEl.classList.contains('hidden');
+  }
+
+  show(): void {
+    this.artOnly = false;
+    this.launching = false;
+    this.rootEl.classList.remove('hidden', 'launching-dive');
+    // Opening moment: fade up from black, then the logo plate drops into place.
+    this.intro = true;
+    window.setTimeout(() => soundAllowed() && sfx.clang(), 1250);
+    window.setTimeout(() => {
+      this.intro = false;
+      this.rootEl.classList.remove('intro');
+    }, 2700);
+    ambience.muted = isMuted();
+    ambience.startTitleAmbience();
+    music.play('title');
+    if (soundAllowed()) titleAudio.start();
+    else {
+      // Browsers hold sound back until the first click or key press.
+      const begin = () => this.visible && !this.launching && titleAudio.start();
+      window.addEventListener('pointerdown', begin, { once: true });
+      window.addEventListener('keydown', begin, { once: true });
+    }
+    // Thunder follows each lightning strike after a beat, as it would from a distance.
+    this.animator.onLightning = () => window.setTimeout(() => titleAudio.thunder(), 900);
+    this.render();
+  }
+
+  hide(): void {
+    ambience.stopTitleAmbience();
+    titleAudio.stop();
+    this.animator.stop();
+    this.launching = false;
+    this.rootEl.classList.add('hidden');
+    this.rootEl.classList.remove('launching-dive');
+    this.rootEl.innerHTML = '';
+  }
+
+  private select(id: ManagerId): void {
+    sfx.click();
+    titleAudio.start();
+    if (id === this.selectedId) return this.animator.triggerCharacterBark(id);
+    this.selectedId = id;
+    localStorage.setItem(PICK_KEY, id);
+    this.render();
+  }
+
+  private launch(): void {
+    if (this.launching) return;
+    this.launching = true;
+    ambience.stopTitleAmbience();
+    titleAudio.stop();
+    const go = () => {
+      const id = this.selectedId;
+      this.hide();
+      this.onStart(id);
+    };
+    // A wave rolls up over the screen; the game is swapped in while everything is under water.
+    waveWipe(go, 'VOYAGE 1 OF 5', 'A fresh hull. For now.');
+    if (!this.artOnly) {
+      ambience.playShipHornLaunch();
+      this.rootEl.classList.add('launching-dive');
+      this.animator.playLaunchDive(() => undefined);
+    }
+  }
+
+  /** Leave for the tutorial. The title's music carries on underneath it. */
+  private openTutorial(): void {
+    if (this.launching) return;
+    this.launching = true;
+    sfx.click();
+    ambience.stopTitleAmbience();
+    titleAudio.stop();
+    waveWipe(() => {
+      const id = this.selectedId;
+      this.hide();
+      this.onTutorial(id);
+    });
+  }
+
+  private onKey(e: KeyboardEvent): void {
+    if (!this.visible || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    const stop = () => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    if (this.artOnly) {
+      if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') {
+        stop();
+        this.artOnly = false;
+        this.render();
+      }
+      return;
+    }
+    const idx = ['1', '2', '3', '4'].indexOf(e.key);
+    if (idx >= 0) {
+      stop();
+      return this.select(MANAGER_IDS[idx]);
+    }
+    if (e.key.toLowerCase() === 'm') {
+      stop();
+      return this.toggleSound();
+    }
+    if (e.key.toLowerCase() === 't') {
+      stop();
+      return this.openTutorial();
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      if (document.activeElement?.tagName === 'BUTTON' || document.activeElement?.tagName === 'A') return;
+      stop();
+      this.launch();
+    }
+  }
+
+  private toggleSound(): void {
+    ambience.muted = toggleMute();
+    if (ambience.muted) {
+      ambience.stopTitleAmbience(true);
+      titleAudio.stop();
+    } else {
+      ambience.startTitleAmbience();
+      titleAudio.start();
+    }
+    music.refresh();
+    this.render();
+  }
+
+  private ctaHtml(id: string, sub: string): string {
+    return `<button class="ts-cta ts-cta-primary" id="${id}">
+      <span class="ts-cta-ico">🚁</span>
+      <div class="ts-cta-txt">
+        <b>START VOYAGE AS ${PROFILES[this.selectedId].name.toUpperCase()}</b>
+        <span>${sub}</span>
+      </div>
+      <kbd>ENTER</kbd>
+    </button>`;
+  }
+
+  private render(): void {
+    let stage = '';
+
+    if (this.artOnly) {
+      stage = `<div class="ts-art-showcase-bar" id="ts-exit-art">
+        <span>🖼 <b>LIVE SCENE</b> — Click managers on deck to hear them • Click the sea or <kbd>ESC</kbd> to return</span>
+        <button class="ts-pill-btn">✕ Back</button>
+      </div>`;
+    } else {
+      const portraits = MANAGER_IDS.map((id, i) => {
+        const p = PROFILES[id];
+        const on = id === this.selectedId;
+        return `<button class="ts-portrait-tile ${on ? 'active' : ''}" data-portrait="${id}"
+            title="Play as ${p.name} [${i + 1}]" style="--mgr-col:${p.color}">
+          <div class="ts-pt-img-wrap"><img src="${p.portrait}" alt="${p.name}" /><span class="ts-pt-badge">${on ? '✓' : i + 1}</span></div>
+          <b class="ts-pt-name">${p.name}</b>
+          <span class="ts-pt-tag">${TEMPERAMENTS[id].title}</span>
+          <span class="ts-pt-sub">${on ? '✓ Selected' : 'Select'}</span>
+        </button>`;
+      }).join('');
+      stage = `<div class="ts-splash-layout"><div class="ts-hero-panel">
+        <div class="ts-logo-lockup">
+          <span class="ts-rivet tl"></span><span class="ts-rivet tr"></span><span class="ts-rivet bl"></span><span class="ts-rivet br"></span>
+          <div class="ts-logo-top-row">
+            <span class="ts-logo-brass">★ VIBE CODE · ENGINEER · RESIGN ★</span>
+            <span class="ts-inclinometer" title="Live hull list telemetry"><span class="ts-inc-needle">🧭</span> 14° LIST</span>
+          </div>
+          <h1 class="ts-logo-main">S.S. SYNERGY</h1>
+          <div class="ts-logo-sub"><span class="ts-sub-line"></span><span>LAST ONE DOWN</span><span class="ts-sub-line"></span></div>
+        </div>
+        <div class="ts-roster-box">
+          <div class="ts-roster-head"><span>CHOOSE MANAGER</span><span class="ts-roster-hint">The other three play against you</span></div>
+          <div class="ts-portrait-grid">${portraits}</div>
+        </div>
+        <div class="ts-menu-stack">
+          ${this.ctaHtml('ts-btn-launch', 'Five voyages • ten minutes • richest wins')}
+          <button class="ts-cta ts-cta-tutorial" id="ts-btn-tutorial">
+            <span class="ts-cta-ico">📖</span>
+            <div class="ts-cta-txt"><b>TUTORIAL</b><span>Learn to play in two minutes, hands-on</span></div>
+            <kbd>T</kbd>
+          </button>
+          <div class="ts-record">${this.recordLine()} · <a href="?daily">Daily voyage</a></div>
+        </div>
+      </div></div>`;
+    }
+
+    const mode = this.artOnly ? 'mode-art' : 'mode-splash';
+    this.rootEl.className = `ts-overlay ${mode}${this.launching ? ' launching-dive' : ''}${this.intro ? ' intro' : ''}`;
+    const ticker = [...TICKER, ...TICKER]
+      .map((t) => `<span class="ts-tick-item">${t}</span><span class="ts-tick-sep">◆</span>`)
+      .join('');
+    this.rootEl.innerHTML = `
+      <div class="ts-bg-wrap" id="ts-live-bg-wrap"><div class="ts-vignette"></div></div>
+      ${
+        this.artOnly
+          ? ''
+          : `<div class="ts-top-utils">
+              <button class="ts-util-pill" id="ts-btn-art" title="Hide the menu and watch the scene">🖼 Live Scene</button>
+              <button class="ts-util-pill ${isMuted() ? 'muted' : ''}" id="ts-btn-mute">${isMuted() ? '🔇 Muted' : '🔊 Audio'}</button>
+            </div>`
+      }
+      <div class="ts-content-stage" id="ts-stage-interactive">${stage}</div>
+      ${
+        this.artOnly
+          ? ''
+          : `<div class="ts-ticker-bar"><div class="ts-ticker-badge">📟 LIVE SHIP FEED</div>
+              <div class="ts-ticker-marquee"><div class="ts-ticker-track">${ticker}</div></div></div>`
+      }`;
+
+    this.animator.mount(this.rootEl.querySelector<HTMLElement>('#ts-live-bg-wrap')!, {
+      selectedId: this.selectedId,
+      inspectArtOnly: this.artOnly,
+      dimmedPanelMode: false,
+    });
+    this.applyFrame();
+    this.bind();
+  }
+
+  /** Size and place the menu against the fixed 16:9 design frame, so it never drifts off the scene. */
+  private applyFrame(): void {
+    const frame = titleFrame(window.innerWidth, window.innerHeight);
+    const stage = this.rootEl.querySelector<HTMLElement>('.ts-content-stage');
+    const panel = this.rootEl.querySelector<HTMLElement>('.ts-hero-panel');
+    this.rootEl.classList.toggle('framed', frame.fixed);
+    if (stage) stage.style.paddingLeft = frame.fixed ? `${Math.round(frame.x + 28 * frame.scale)}px` : '';
+    if (panel) panel.style.zoom = frame.fixed ? String(MENU_ZOOM * frame.scale) : '';
+  }
+
+  private bind(): void {
+    const on = (id: string, fn: (e: Event) => void) => this.rootEl.querySelector(`#${id}`)?.addEventListener('click', fn);
+    const stageEl = this.rootEl.querySelector<HTMLElement>('#ts-stage-interactive')!;
+
+    if (this.artOnly) {
+      stageEl.addEventListener('mousemove', (e) => {
+        stageEl.style.cursor = this.animator.handlePointerMove(e.clientX, e.clientY) ? 'pointer' : '';
+      });
+      this.rootEl.onclick = (e) => {
+        if (!(e.target as HTMLElement).closest('#ts-exit-art') && this.animator.handlePointerClick(e.clientX, e.clientY)) return;
+        this.artOnly = false;
+        this.rootEl.onclick = null;
+        this.render();
+      };
+      return;
+    }
+    this.rootEl.onclick = null;
+
+    on('ts-btn-art', (e) => {
+      e.stopPropagation();
+      sfx.click();
+      this.artOnly = true;
+      this.render();
+    });
+    on('ts-btn-mute', () => this.toggleSound());
+    on('ts-btn-launch', () => this.launch());
+    on('ts-btn-tutorial', () => this.openTutorial());
+
+    this.rootEl.querySelectorAll<HTMLElement>('[data-portrait]').forEach((el) => {
+      el.addEventListener('mouseenter', () => this.animator.triggerCharacterBark(el.dataset.portrait as ManagerId));
+      el.addEventListener('click', () => this.select(el.dataset.portrait as ManagerId));
+    });
+
+    // The four animated managers on deck can be hovered and clicked directly.
+    {
+      stageEl.addEventListener('mousemove', (e) => {
+        if ((e.target as HTMLElement).closest('.ts-hero-panel')) return void (stageEl.style.cursor = '');
+        stageEl.style.cursor = this.animator.handlePointerMove(e.clientX, e.clientY) ? 'pointer' : '';
+      });
+      stageEl.addEventListener('click', (e) => {
+        if (!(e.target as HTMLElement).closest('.ts-hero-panel')) this.animator.handlePointerClick(e.clientX, e.clientY);
+      });
+    }
+  }
+}

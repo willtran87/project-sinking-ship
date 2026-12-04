@@ -12,10 +12,16 @@ import {
   type Voyage,
 } from '../core/rules';
 import { TEMPERAMENTS, decideRivals, isDoomed, slackOf } from '../core/rivals';
-import { COACH, PROFILES, pickLine, type LineKind } from '../content/lines';
+import { COACH, PROFILES, pickLine, type LineKind, pickChatter } from '../content/lines';
+import { EndScene } from './endScene';
+import { music } from './music';
+import { SeaBackdrop } from './seaBackdrop';
+import { Tutorial } from './tutorial';
+import { isWiping, waveWipe } from './wipe';
 import { isMuted, sfx, toggleMute } from './sound';
+import { TitleScreen } from './title';
 
-type Phase = 'title' | 'choose' | 'reveal' | 'watch' | 'summary' | 'final';
+type Phase = 'title' | 'tutorial' | 'choose' | 'reveal' | 'watch' | 'summary' | 'final';
 
 interface Stats {
   careers: number;
@@ -32,8 +38,29 @@ const money = (k: number): string => {
   if (a === 0) return '$0';
   return a >= 1000 ? `${sign}$${(a / 1000).toFixed(a % 1000 === 0 ? 1 : 2)}M` : `${sign}$${a}K`;
 };
+/** Height in pixels of each manager's seated sprite, which sets their size in the chopper door. */
+const SEAT_HEIGHT: Record<ManagerId, number> = { justin: 435, brian: 435, michael: 414, travis: 417 };
+
+/** A line for the caption in the water before each voyage. */
+const VOYAGE_LINE = ['A fresh hull. For now.', 'The pay goes up. So does the water.', 'Half way. Mind the tape.', 'Big money. Old leaks.', 'Last voyage. Richest off the ship wins.'];
+
+/** How long a new voyage takes to settle on screen before its first card is dealt. */
+const ARRIVE_MS = 1250;
+
+/** How long a card takes to travel from the deck to its room and turn over. */
+const DEAL_MS = 620;
+
+const VOTE_ICON: Record<Choice, string> = { patch: '🤖', fix: '🔧', leave: '🚁', stay: '⚓' };
+const VOTE_LABEL: Record<Choice, string> = { patch: 'VIBE CODE', fix: 'ENGINEER', leave: 'RESIGN', stay: 'STAY' };
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+/**
+ * Where a portrait is in its breathing cycle, taken from the clock, so a portrait that is redrawn
+ * carries on from where it was instead of starting again. Each seat is a little out of step.
+ */
+const breathDelay = (seat: number): string =>
+  `animation-delay:-${(performance.now() / 1000 + seat * 0.8).toFixed(2)}s`;
 const names = (ids: ManagerId[], me: ManagerId): string =>
   ids.map((id) => (id === me ? 'You' : PROFILES[id].name)).join(', ').replace(/, ([^,]*)$/, ' and $1');
 
@@ -69,8 +96,23 @@ export class App {
   private fx: Partial<Record<ManagerId, number>> = {};
   private leftAt: { turn: number; pays: Record<ManagerId, number> } | null = null;
   private timer = 0;
-  private bark = 0;
-  private barkLine: { id: ManagerId; text: string } | null = null;
+  /** True for the one render right after a card flips or the ship sinks, so entrance effects play once. */
+  private fresh = false;
+  /** Pay before the latest change, so the numbers can count up or down to their new values. */
+  private prevPay: Partial<Record<ManagerId, number>> | null = null;
+  /** True for the one render right after a vote resolves, so the payout effect plays once. */
+  private payout = false;
+  /** True for the one render right after a card is flipped, so it is dealt onto its room once. */
+  private deal = false;
+  /** True for the first render of a voyage, so the screen assembles itself once. */
+  private arriving = false;
+  private title: TitleScreen;
+  private sea = new SeaBackdrop();
+  private tutorial!: Tutorial;
+  private endScene = new EndScene();
+  private podiumTimer = 0;
+  private chatTimer = 0;
+  private lastTalker: ManagerId | null = null;
   private coaching = !localStorage.getItem(COACH_KEY);
   private coachShown = new Set<string>();
   private seedLabel = '';
@@ -80,31 +122,71 @@ export class App {
   constructor(private root: HTMLElement) {
     root.addEventListener('click', (e) => this.onClick(e));
     window.addEventListener('keydown', (e) => this.onKey(e));
-    this.showTitle();
+    this.title = new TitleScreen(
+      document.body,
+      (id) => this.startCareer(id),
+      () => {
+        const s = this.stats;
+        return s.careers ? `Careers ${s.careers} · Wins ${s.wins} · Best ${money(s.bestK)}` : 'No careers played yet';
+      },
+      (id) => this.showTutorial(id),
+    );
+    this.tutorial = new Tutorial(
+      document.body,
+      () => this.me,
+      () => waveWipe(() => this.showTitle()),
+      () => waveWipe(() => this.startCareer(this.me), `VOYAGE 1 OF ${TUNING.voyages}`, VOYAGE_LINE[0]),
+    );
+    if (!this.previewFromUrl()) this.showTitle();
+  }
+
+  /**
+   * Preview links for checking the end screen without playing a career:
+   * `?preview=victory&as=brian` or `?preview=defeat&as=travis`. The career behind it is played out
+   * by the computer and then nudged so the chosen manager finishes first (or last). Nothing is saved.
+   */
+  private previewFromUrl(): boolean {
+    const q = new URLSearchParams(location.search);
+    const kind = q.get('preview');
+    const who = q.get('as') as ManagerId | null;
+    if ((kind !== 'victory' && kind !== 'defeat') || !who || !MANAGER_IDS.includes(who)) return false;
+    this.me = who;
+    this.career = new Career(20261204);
+    this.rng = new SeededRng(7);
+    while (!this.career.finished) {
+      const v = this.career.nextVoyage();
+      while (!v.over) v.play(decideRivals(v, this.rng));
+      this.career.record(v);
+    }
+    const others = MANAGER_IDS.filter((id) => id !== who).map((id) => this.career.totals[id]);
+    this.career.totals[who] = kind === 'victory' ? Math.max(...others) + 420 : Math.max(0, Math.min(...others) - 380);
+    this.wonLast = kind === 'victory';
+    this.phase = 'final';
+    this.render();
+    return true;
   }
 
   // ---------------------------------------------------------------- flow
 
-  private showTitle(): void {
-    clearTimeout(this.timer);
-    this.phase = 'title';
-    this.rollBark();
-    clearInterval(this.bark);
-    this.bark = window.setInterval(() => {
-      if (this.phase !== 'title') return;
-      this.rollBark();
-      this.render();
-    }, 3600);
+  private showTutorial(me: ManagerId): void {
+    this.me = me;
+    this.phase = 'tutorial';
+    this.root.innerHTML = '';
     this.render();
+    this.tutorial.show();
   }
 
-  private rollBark(): void {
-    const id = MANAGER_IDS[Math.floor(Math.random() * MANAGER_IDS.length)];
-    this.barkLine = { id, text: pickLine(id, 'idle') };
+  private showTitle(): void {
+    clearTimeout(this.timer);
+    this.tutorial.hide();
+    this.sea.stop();
+    this.root.classList.remove('in-game');
+    this.phase = 'title';
+    this.root.innerHTML = '';
+    this.title.show();
   }
 
   private startCareer(me: ManagerId): void {
-    clearInterval(this.bark);
     const { seed, label } = pickSeed();
     this.me = me;
     this.seedLabel = label;
@@ -121,23 +203,26 @@ export class App {
     this.speech = {};
     this.fx = {};
     this.phase = 'choose';
-    this.onNewCard();
+    this.arriving = true;
+    this.onNewCard(ARRIVE_MS);
     this.render();
   }
 
   /** Sounds, reactions and pay changes for the card that has just been flipped. */
-  private onNewCard(): void {
+  private onNewCard(wait = 0): void {
+    this.fresh = true;
     this.fx = {};
     this.speech = {};
     const v = this.v;
     if (v.current?.kind === 'burst') {
-      sfx.burst();
+      window.setTimeout(() => sfx.burst(), DEAL_MS + wait);
       for (const id of v.aboard) this.fx[id] = -(v.burstLossK[id] ?? 0);
       const talkers = v.aboard.filter((id) => id !== this.me);
       if (talkers.length) this.say(talkers[Math.floor(Math.random() * talkers.length)], 'burst');
     } else {
-      sfx.leak();
+      window.setTimeout(() => sfx.leak(), DEAL_MS + wait);
     }
+    this.deal = true;
   }
 
   private say(id: ManagerId, kind: LineKind): void {
@@ -166,8 +251,10 @@ export class App {
 
   /** Resolve the card with these choices and prepare the reveal (pay floaters and reactions). */
   private applyTurn(choices: Partial<Record<ManagerId, Choice>>): void {
+    this.prevPay = this.payNow();
     const rec = this.v.resolve(choices);
     this.rec = rec;
+    this.payout = true;
     this.fx = {};
     this.speech = {};
     for (const id of MANAGER_IDS) {
@@ -186,6 +273,7 @@ export class App {
   private next(): void {
     clearTimeout(this.timer);
     if (this.phase !== 'reveal' && this.phase !== 'watch') return;
+    this.prevPay = this.payNow();
     this.v.advance();
     this.rec = null;
     if (this.v.over) return this.endVoyage();
@@ -201,7 +289,7 @@ export class App {
     if (this.phase !== 'watch' || this.v.over) return;
     this.applyTurn(decideRivals(this.v, this.rng));
     this.render();
-    this.timer = window.setTimeout(() => this.next(), 1500);
+    this.timer = window.setTimeout(() => this.next(), this.rec?.leavers.length ? 3000 : 1500);
   }
 
   private skipWatch(): void {
@@ -219,7 +307,10 @@ export class App {
     this.career.record(v);
     this.fx = {};
     this.speech = {};
-    if (v.outcome === 'sunk') sfx.sink();
+    if (v.outcome === 'sunk') {
+      sfx.sink();
+      this.fresh = true;
+    }
     else if (v.outcome === 'port') sfx.port();
     for (const id of MANAGER_IDS) {
       if (id === this.me) continue;
@@ -237,6 +328,13 @@ export class App {
 
   private afterSummary(): void {
     sfx.click();
+    if (isWiping()) return;
+    const next = this.career.finished ? null : this.career.history.length + 1;
+    if (next) waveWipe(() => this.leaveSummary(), `VOYAGE ${next} OF ${TUNING.voyages}`, VOYAGE_LINE[next - 1] ?? '');
+    else waveWipe(() => this.leaveSummary(), 'CAREER OVER', 'Counting the money…');
+  }
+
+  private leaveSummary(): void {
     if (!this.career.finished) return this.startVoyage();
     const total = this.career.totals[this.me];
     this.wonLast = this.career.ranking()[0] === this.me;
@@ -255,31 +353,33 @@ export class App {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
     if (!el) return;
     const act = el.dataset.act;
-    if (act === 'start') this.startCareer(el.dataset.id as ManagerId);
-    else if (act === 'choose') this.choose(el.dataset.c as Choice);
+    if (act === 'choose') this.choose(el.dataset.c as Choice);
     else if (act === 'next') this.next();
     else if (act === 'skip') this.skipWatch();
     else if (act === 'after') this.afterSummary();
-    else if (act === 'again') this.startCareer(this.me);
-    else if (act === 'title') this.showTitle();
+    else if (act === 'again') waveWipe(() => this.startCareer(this.me), `VOYAGE 1 OF ${TUNING.voyages}`, VOYAGE_LINE[0]);
+    else if (act === 'title') waveWipe(() => this.showTitle());
     else if (act === 'mute') {
       toggleMute();
+      music.refresh();
       this.render();
     }
   }
 
   private onKey(e: KeyboardEvent): void {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (this.phase === 'title' || this.phase === 'tutorial') return;
     const k = e.key.toLowerCase();
     if (k === 'm') {
       toggleMute();
+      music.refresh();
       return this.render();
     }
     if (this.phase === 'choose') {
       const burst = this.v.current?.kind === 'burst';
-      if (k === '1' || k === 'p' || k === 's') this.choose(burst ? 'stay' : 'patch');
-      else if ((k === '2' || k === 'f') && !burst) this.choose('fix');
-      else if (k === '3' || k === 'l') this.choose('leave');
+      if (k === '1' || k === 'v' || k === 's') this.choose(burst ? 'stay' : 'patch');
+      else if ((k === '2' || k === 'e') && !burst) this.choose('fix');
+      else if (k === '3' || k === 'r') this.choose('leave');
     } else if (k === ' ' || k === 'enter') {
       e.preventDefault();
       if (this.phase === 'reveal') this.next();
@@ -292,44 +392,198 @@ export class App {
   // ---------------------------------------------------------------- render
 
   private render(): void {
-    if (this.phase === 'title') this.root.innerHTML = this.titleHtml();
-    else if (this.phase === 'final') this.root.innerHTML = this.finalHtml();
-    else this.root.innerHTML = this.gameHtml();
+    // Rain and lightning play behind the voyage screen only.
+    if (this.phase === 'tutorial') {
+      // The tutorial sits over the same stormy sea as a voyage, with the title's music.
+      this.root.classList.add('in-game');
+      this.sea.start();
+      music.play('title');
+      return;
+    }
+    this.tutorial.hide();
+    const inGame = this.phase !== 'title' && this.phase !== 'final';
+    this.root.classList.toggle('in-game', inGame);
+    if (inGame) this.sea.start();
+    else this.sea.stop();
+    // Music follows the screen: the voyage piece builds with each burst and peaks once she is doomed.
+    if (this.phase === 'final') music.play(this.wonLast ? 'victory' : 'defeat');
+    else if (inGame) music.play('voyage', this.v.outcome === 'sunk' || isDoomed(this.v) ? 3 : Math.min(2, this.v.bursts));
+    window.clearInterval(this.podiumTimer);
+    window.clearInterval(this.chatTimer);
+    if (inGame) this.chatTimer = window.setInterval(() => this.chatter(), 3400);
+    if (this.phase === 'final') {
+      this.endScene.start(this.wonLast, this.me);
+      this.podiumTimer = window.setInterval(() => this.shufflePodium(), 1700);
+    } else this.endScene.stop();
+    if (this.phase === 'title') return;
+    if (this.phase === 'final') {
+      this.root.innerHTML = this.finalHtml();
+      this.countPay(1500);
+    } else {
+      this.root.innerHTML = this.gameHtml();
+      this.countPay();
+      if (this.payout) this.flyMoney();
+      this.payout = false;
+      this.deal = false;
+      if (this.arriving) window.setTimeout(() => this.dealCard(), ARRIVE_MS);
+      else this.dealCard();
+      this.arriving = false;
+    }
+    this.fresh = false;
+    this.prevPay = null;
   }
 
-  private titleHtml(): string {
-    const s = this.stats;
-    const chars = MANAGER_IDS.map((id) => {
-      const p = PROFILES[id];
-      const t = TEMPERAMENTS[id];
-      const bark = this.barkLine?.id === id ? `<div class="bark">${esc(this.barkLine.text)}</div>` : '';
-      return `<button class="char" data-act="start" data-id="${id}" style="--c:${p.color}">
-        ${bark}
-        <img src="${p.portrait}" alt="" />
-        <b>${p.name}</b><em>${t.title}</em>
-        <span class="tell"><i>As a rival:</i> ${esc(t.tell)}</span>
-        <span class="pitch"><i>Play as ${p.name}:</i> ${esc(p.pitch)}</span>
-      </button>`;
-    }).join('');
-    const record = s.careers
-      ? `Careers ${s.careers} · Wins ${s.wins} · Best ${money(s.bestK)}`
-      : 'Five voyages, about ten minutes.';
-    return `<div class="title">
-      <div class="title-panel">
-        <h1>S.S. SYNERGY</h1>
-        <h2>Last One Down</h2>
-        <p class="tagline">The ship is leaking. AI patches pay now. Real fixes last. Get rich, then get off.</p>
-        <ol class="rules">
-          <li>Each turn a leak appears. Everyone secretly votes <b class="c-patch">Patch</b>, <b class="c-fix">Fix</b> or <b class="c-leave">Leave</b>.</li>
-          <li>The majority decides, and <b>only the winning side is paid</b>. Patch pays double, but the leak goes back in the deck.</li>
-          <li>A patched leak that comes back <b class="c-patch">bursts</b>. Three bursts sink the ship, and everyone aboard loses the lot.</li>
-          <li><b class="c-leave">Leave</b> to bank your pay. Richest manager after five voyages wins.</li>
-        </ol>
-        <div class="pick">Pick your manager</div>
-        <div class="chars">${chars}</div>
-        <div class="title-foot">${record} · <a href="?daily">Daily voyage</a> · <button class="link" data-act="mute">${isMuted() ? 'Sound off' : 'Sound on'} [M]</button></div>
-      </div>
-    </div>`;
+  /** The winner on the podium alternates between two celebrations; everyone else stays beaten. */
+  /**
+   * Life on the top deck while a vote is open: someone strikes a pose and says something, and now
+   * and then someone else answers. Works on the live page, so the next render clears it.
+   */
+  private chatter(): void {
+    if (this.phase !== 'choose' && this.phase !== 'watch') return;
+    if (this.root.querySelector('.dsay')) return;
+    const hands = [...this.root.querySelectorAll<HTMLElement>('.deckhand:not(.cheer):not(.slump)')];
+    if (!hands.length) return;
+    const pool = hands.length > 1 ? hands.filter((h) => h.dataset.id !== this.lastTalker) : hands;
+    const hand = pool[Math.floor(Math.random() * pool.length)];
+    const id = hand.dataset.id as ManagerId;
+    this.lastTalker = id;
+    const mood = isDoomed(this.v) ? 'doomed' : this.v.bursts > 0 ? 'tense' : 'calm';
+    this.speak(hand, pickChatter(id, mood), 2900);
+    const others = hands.filter((h) => h !== hand);
+    if (others.length && Math.random() < 0.45) {
+      const other = others[Math.floor(Math.random() * others.length)];
+      // The answer waits until the first bubble has gone, so only one is ever on screen.
+      window.setTimeout(() => {
+        if (other.isConnected && !this.root.querySelector('.dsay')) {
+          this.speak(other, pickChatter(other.dataset.id as ManagerId, 'reply'), 2000);
+        }
+      }, 3150);
+    }
+  }
+
+  /** One deck figure says a line: a gesture pose and a speech bubble, then back to standing. */
+  private speak(hand: HTMLElement, line: string, ms: number): void {
+    const img = hand.querySelector('img');
+    const id = hand.dataset.id;
+    if (!img || !id) return;
+    const bubble = document.createElement('div');
+    bubble.className = 'dsay';
+    bubble.textContent = line;
+    hand.appendChild(bubble);
+    hand.classList.add('talking');
+    img.src = `assets/sprites/${id}_p${Math.floor(Math.random() * 6)}.png`;
+    window.setTimeout(() => {
+      bubble.remove();
+      hand.classList.remove('talking');
+      if (img.isConnected) img.src = `assets/sprites/${id}_0.png`;
+    }, ms);
+  }
+
+  private shufflePodium(): void {
+    const el = this.root.querySelector<HTMLImageElement>('.champ[data-rank="0"]');
+    if (!el) return;
+    const id = el.dataset.id;
+    el.src = `assets/sprites/${id}_${el.src.includes('_win') ? '2' : 'win'}.png`;
+  }
+
+  /**
+   * The card that was just flipped travels face down from the deck to its room, lands over it and
+   * turns over. The room's own leak or burst effect, and the jolt of a burst, wait for it to land.
+   */
+  private dealCard(): void {
+    const room = this.root.querySelector<HTMLElement>('.room.dealing');
+    const deck = this.root.querySelector<HTMLElement>('.deck');
+    if (!room) return;
+    const land = () => {
+      room.classList.remove('dealing');
+      if (room.dataset.fx) room.classList.add(room.dataset.fx);
+    };
+    if (!deck || matchMedia('(prefers-reduced-motion: reduce)').matches) return land();
+    const from = deck.getBoundingClientRect();
+    const to = room.getBoundingClientRect();
+    const card = document.createElement('div');
+    card.className = `dealcard k-${room.dataset.kind}`;
+    card.style.cssText = `left:${to.left}px;top:${to.top}px;width:${to.width}px;height:${to.height}px`;
+    card.innerHTML = `<b>${room.dataset.kind === 'burst' ? 'BURST!' : 'LEAK'}</b>`;
+    document.body.appendChild(card);
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    const travel = DEAL_MS - 200;
+    card.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(0.1) rotate(-200deg)`, opacity: 0.6 },
+        { transform: 'translate(0, 0) scale(1.06) rotate(0deg)', opacity: 1, offset: 0.85 },
+        { transform: 'translate(0, 0) scale(1) rotate(0deg)', opacity: 1 },
+      ],
+      { duration: travel, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'forwards' },
+    );
+    window.setTimeout(() => {
+      card.classList.add('turned');
+      land();
+    }, travel + 120);
+    window.setTimeout(() => card.remove(), DEAL_MS + 600);
+  }
+
+  /** Banknotes burst out of the room that was just voted on and fly to everyone who got paid. */
+  private flyMoney(): void {
+    const rec = this.rec;
+    const room = this.root.querySelector<HTMLElement>('.room.now');
+    if (!rec || !room || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const from = room.getBoundingClientRect();
+    const sx = from.left + from.width / 2;
+    const sy = from.top + from.height / 2;
+    for (const id of MANAGER_IDS) {
+      if (!rec.paidK[id]) continue;
+      const target = this.root.querySelector<HTMLElement>(`.mgr[data-id="${id}"] .mpay b`);
+      if (!target) continue;
+      const to = target.getBoundingClientRect();
+      const dx = to.left + to.width / 2 - sx;
+      const dy = to.top + to.height / 2 - sy;
+      for (let n = 0; n < 7; n++) {
+        const note = document.createElement('div');
+        note.className = 'flynote';
+        note.style.left = `${sx}px`;
+        note.style.top = `${sy}px`;
+        document.body.appendChild(note);
+        const lift = -60 - Math.random() * 90;
+        const side = (Math.random() - 0.5) * 120;
+        const spin = (Math.random() - 0.5) * 900;
+        note
+          .animate(
+            [
+              { transform: 'translate(-50%, -50%) scale(0.3) rotate(0deg)', opacity: 0 },
+              { transform: `translate(calc(-50% + ${side}px), calc(-50% + ${lift}px)) scale(1) rotate(${spin * 0.4}deg)`, opacity: 1, offset: 0.3 },
+              { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.55) rotate(${spin}deg)`, opacity: 0.9 },
+            ],
+            { duration: 780 + Math.random() * 260, delay: n * 55, easing: 'cubic-bezier(0.3, 0, 0.3, 1)', fill: 'backwards' },
+          )
+          .finished.then(() => note.remove(), () => note.remove());
+      }
+    }
+  }
+
+  private payNow(): Partial<Record<ManagerId, number>> {
+    return Object.fromEntries(MANAGER_IDS.map((id) => [id, this.v.managers[id].payK]));
+  }
+
+  /** Roll each changed pay figure from its old value to its new one. */
+  private countPay(ms = 650): void {
+    this.root.querySelectorAll<HTMLElement>('[data-to]').forEach((el) => {
+      const from = Number(el.dataset.from);
+      const to = Number(el.dataset.to);
+      if (from === to) return;
+      el.classList.add(to > from ? 'up' : 'down');
+      const start = performance.now();
+      const tick = (now: number) => {
+        if (!el.isConnected) return;
+        const u = Math.min(1, (now - start) / ms);
+        const eased = 1 - (1 - u) * (1 - u);
+        el.textContent = money(Math.round((from + (to - from) * eased) / 5) * 5);
+        if (u < 1) requestAnimationFrame(tick);
+      };
+      el.textContent = money(from);
+      requestAnimationFrame(tick);
+    });
   }
 
   private hintLine(): { text: string; cls: string } {
@@ -343,11 +597,11 @@ export class App {
     if (isDoomed(v)) {
       return {
         cls: 'doom',
-        text: `DOOMED: ${v.patchedInDeck} patched ${v.patchedInDeck === 1 ? 'leak' : 'leaks'} in the deck, ${v.hull} hull left. She will sink. Get paid, then get out.`,
+        text: `DOOMED: ${v.patchedInDeck} vibe-coded ${v.patchedInDeck === 1 ? 'leak' : 'leaks'} in the deck, ${v.hull} hull left. She will sink. Get paid, then resign.`,
       };
     }
-    if (slack === 1) return { cls: 'tight', text: 'One more patch dooms the ship.' };
-    return { cls: '', text: `The ship can take ${slack - 1} more ${slack - 1 === 1 ? 'patch' : 'patches'} before the next one dooms her.` };
+    if (slack === 1) return { cls: 'tight', text: 'One more vibe-coded leak dooms the ship.' };
+    return { cls: '', text: `Room for ${slack - 1} more vibe-coded ${slack - 1 === 1 ? 'leak' : 'leaks'}. One past that dooms her.` };
   }
 
   private coachLine(): string {
@@ -380,36 +634,78 @@ export class App {
       const st = v.rooms[r.id];
       const now = (v.current?.roomId ?? this.rec?.roomId) === r.id;
       const tag =
-        st === 'leaking' ? 'LEAK!' : st === 'patched' ? 'AI PATCH' : st === 'fixed' ? 'FIXED' : st === 'flooded' ? 'FLOODED' : '';
-      return `<div class="room s-${st} ${now ? 'now' : ''}" style="background-image:url(assets/rooms/${r.id}.jpg)">
-        <div class="water"></div><div class="tape"></div>
+        st === 'leaking' ? 'LEAK!' : st === 'patched' ? 'VIBE CODED' : st === 'fixed' ? 'ENGINEERED' : st === 'flooded' ? 'FLOODED' : '';
+      // One-off effect for whatever just happened to this room.
+      let fx = '';
+      if (this.rec?.roomId === r.id && this.rec.kind === 'leak') fx = `fx-${this.rec.result}`;
+      else if (this.fresh && v.current?.roomId === r.id) fx = v.current.kind === 'burst' ? 'fx-burst' : 'fx-leak';
+      else if (this.fresh && v.outcome === 'sunk' && v.log[v.log.length - 1]?.roomId === r.id) fx = 'fx-burst';
+      const dealing = this.deal && v.current?.roomId === r.id && !v.over;
+      return `<div class="room s-${st} ${now ? 'now' : ''} ${dealing ? 'dealing' : fx}" data-fx="${fx}" data-kind="${v.current?.kind ?? ''}" style="--img:url(assets/rooms/${r.id}.jpg)">
+        <div class="water"></div><div class="spray"></div><div class="tape"></div><div class="weld"></div><i class="actor"></i>
         <span class="rname">${r.name}</span>${tag ? `<span class="rtag">${tag}</span>` : ''}
       </div>`;
     }).join('');
 
     const gone = MANAGER_IDS.filter((id) => v.managers[id].status === 'left')
-      .map((id) => `<img class="seat" src="${PROFILES[id].portrait}" style="--c:${PROFILES[id].color}" alt="${PROFILES[id].name}" />`)
+      .map((id) => `<img class="seat ${this.rec?.leavers.includes(id) ? 'new' : ''}" src="${PROFILES[id].portrait}" style="--c:${PROFILES[id].color}" alt="${PROFILES[id].name}" />`)
       .join('');
+
+    // The managers still aboard stand on the top deck; anyone who has resigned is in the chopper.
+    const hands = MANAGER_IDS.map((id, i) => {
+      if (v.managers[id].status !== 'aboard') return '';
+      const voted = this.rec?.choices[id];
+      // Right call: victory pose. Outvoted, or caught by a burst: defeat pose.
+      const lost = (voted && this.rec?.paidK[id] === 0) || this.rec?.kind === 'burst' || v.current?.kind === 'burst';
+      const mood = voted && this.rec?.paidK[id] ? 'cheer' : lost ? 'slump' : '';
+      const pose = mood === 'cheer' ? 'win' : mood === 'slump' ? 'sad' : '0';
+      return `<div class="deckhand ${id === this.me ? 'me' : ''} ${mood}" data-id="${id}" style="--c:${PROFILES[id].color};--h:${PROFILES[id].height};--i:${i};left:${6 + i * 15}%">
+        ${voted ? `<i class="vb v-${voted}" style="animation-delay:${i * 0.16}s">${VOTE_ICON[voted]}</i>` : ''}
+        <img src="assets/sprites/${id}_${pose}.png" alt="" /><span>${id === this.me ? 'YOU' : PROFILES[id].name}</span></div>`;
+    }).join('');
 
     const crew = MANAGER_IDS.map((id) => this.managerHtml(id)).join('');
 
-    return `<div class="game">
+    const jolt = this.fresh && (v.current?.kind === 'burst' || v.outcome === 'sunk');
+    const shipCls = v.outcome === 'sunk' ? 'sinking' : jolt ? 'lurch' : '';
+    const pickup = this.rec?.leavers.length ? 'pickup' : '';
+    const dealt = this.deal && !v.over ? 'dealt' : '';
+    // Anyone who has just resigned walks along the deck to the pad before the chopper lifts off.
+    const leaving = (this.rec?.leavers ?? [])
+      .map((id) => {
+        const i = MANAGER_IDS.indexOf(id);
+        return `<div class="deckhand leaving ${id === this.me ? 'me' : ''}" style="--c:${PROFILES[id].color};--h:${PROFILES[id].height};left:${6 + i * 15}%">
+          <img src="assets/sprites/${id}_1.png" alt="" /><span>${id === this.me ? 'YOU' : PROFILES[id].name}</span></div>`;
+      })
+      .join('');
+    const ready = isDoomed(v) && !v.over ? 'ready' : '';
+    return `<div class="game ${jolt ? 'shake' : ''} ${dealt} ${this.arriving ? 'arrive' : ''}">
+      ${jolt ? '<div class="alarm"></div>' : ''}
       <header class="top">
         <div class="pill">VOYAGE ${v.number}/${TUNING.voyages}</div>
         <div class="pill dim">PAY ×${v.hazardMult.toFixed(2).replace(/\.?0+$/, '')}</div>
         <div class="hull">HULL ${hull}</div>
-        <div class="deck" title="Cards left in the deck. Amber cards are patched leaks that will burst.">DECK ${deckCards || '<i>empty</i>'}
-          <b>${v.drawPile.length ? `${bad} of ${v.drawPile.length} will burst · next flip ${pct(odds)}` : v.over ? '' : 'last card'}</b></div>
+        <div class="deck" title="Cards left in the deck. Amber cards are vibe-coded leaks that will burst.">DECK ${deckCards || '<i>empty</i>'}
+          <b>${v.drawPile.length ? `${bad} of ${v.drawPile.length} will burst` : v.over ? '' : 'last card'}</b></div>
+        <div class="risk ${odds >= 0.5 ? 'hot' : odds >= 0.25 ? 'warm' : ''}" title="Chance the next card flipped is a burst">
+          <span>BURST RISK</span><div class="riskbar"><i style="width:${Math.round(odds * 100)}%"></i></div><b>${pct(odds)}</b></div>
         <span class="grow"></span>
         ${this.seedLabel ? `<div class="pill dim">${esc(this.seedLabel)}</div>` : ''}
         <button class="icon" data-act="mute" title="Sound [M]">${isMuted() ? '🔇' : '🔊'}</button>
       </header>
       <div class="read ${hint.cls}">${hint.text}</div>
       <main class="board">
-        <section class="ship">
-          <div class="helipad"><img class="chopper" src="assets/sprites/helicopter.png" alt="" /><span>HELIPAD</span>${gone}</div>
+        <section class="ship ${shipCls}" style="--tilt:${(-1.7 * v.bursts).toFixed(1)}deg;--tilt-was:${(-1.7 * Math.max(0, v.bursts - 1)).toFixed(1)}deg;--sink:${v.bursts};--sink-was:${Math.max(0, v.bursts - 1)}">
+          <div class="topdeck">
+            ${hands}${leaving}
+            <div class="pad ${ready}"><div class="heli ${pickup} ${ready}"><img class="chopper" src="assets/sprites/heli_empty.png" alt="" /><i class="rotor"></i><i class="trotor"></i></div><div class="seats">${gone}</div></div>
+            <div class="planks"><span class="hmark ${ready}">H</span></div>
+          </div>
           <div class="rooms">${rooms}</div>
+          <div class="sea-rise ${jolt ? 'surge' : ''}" style="--rise:${v.bursts};--rise-was:${Math.max(0, v.bursts - 1)}"><i class="surf"></i></div>
+          ${jolt ? '<i class="hullsplash l"></i><i class="hullsplash r"></i><i class="groan"></i>' : ''}
         </section>
+        ${v.outcome === 'sunk' ? '<div class="sunkspot"><i></i><i></i></div>' : ''}
         <aside class="crew">${crew}</aside>
       </main>
       <footer class="prompt">${this.promptHtml(meState.payK)}</footer>
@@ -424,9 +720,9 @@ export class App {
     const mine = id === this.me;
     const vote = this.rec?.choices[id];
     const statusBadge =
-      m.status === 'left' ? 'LEFT' : m.status === 'sunk' ? 'SUNK' : m.status === 'port' ? 'PORT' : '';
+      m.status === 'left' ? 'RESIGNED' : m.status === 'sunk' ? 'SUNK' : m.status === 'port' ? 'PORT' : '';
     const badge = vote
-      ? `<div class="mvote v-${vote}" style="animation-delay:${MANAGER_IDS.indexOf(id) * 0.16}s">${vote.toUpperCase()}</div>`
+      ? `<div class="mvote v-${vote}" style="animation-delay:${MANAGER_IDS.indexOf(id) * 0.16}s">${VOTE_LABEL[vote]}</div>`
       : statusBadge
         ? `<div class="mvote v-${m.status}">${statusBadge}</div>`
         : this.phase === 'choose'
@@ -441,15 +737,43 @@ export class App {
         : '';
     const say = this.speech[id] ? `<div class="msay">${esc(this.speech[id]!)}</div>` : '';
     const total = this.career.totals[id];
-    return `<div class="mgr st-${m.status} ${mine ? 'me' : ''}" style="--c:${p.color}">
-      <img src="${p.portrait}" alt="" />
+    return `<div class="mgr st-${m.status} ${mine ? 'me' : ''}" data-id="${id}" style="--c:${p.color}">
+      <span class="pic"><img src="${p.portrait}" alt="" style="${breathDelay(MANAGER_IDS.indexOf(id))}" /></span>
       <div class="minfo">
         <div class="mname">${p.name} <em>${mine ? 'YOU' : TEMPERAMENTS[id].title}</em></div>
         ${mine ? '' : `<div class="mtell">${esc(TEMPERAMENTS[id].tell)}</div>`}
-        <div class="mpay">${m.status === 'aboard' ? `<b>${money(m.payK)}</b> at risk` : `<b>${money(m.bankedK)}</b> this voyage`} · ${money(total)} banked</div>
+        <div class="mpay">
+          <span class="stat"><small>${m.status === 'aboard' ? 'AT RISK' : 'THIS VOYAGE'}</small>${m.status === 'aboard' ? `<b data-from="${this.prevPay?.[id] ?? m.payK}" data-to="${m.payK}">${money(m.payK)}</b>` : `<b>${money(m.bankedK)}</b>`}</span>
+          <span class="stat"><small>BANKED</small><i>${money(total)}</i></span>
+        </div>
       </div>
       ${badge}${fx}${say}
     </div>`;
+  }
+
+  /**
+   * Everyone who resigned this voyage flies past in turn, in the order they left: each in the open
+   * door of a chopper, nose first, with their pay trailing behind.
+   */
+  private flybyHtml(): string {
+    const left = this.v.log.flatMap((rec) => rec.leavers);
+    if (!left.length) return '';
+    const bills = Array.from({ length: 7 }, (_, i) => `<i class="bill" style="--n:${i}"></i>`).join('');
+    return left
+      .map(
+        (id, k) => `<div class="flyby of${left.length}" style="--k:${k};--c:${PROFILES[id].color}"><div class="flybob">
+      <img class="fuselage" src="assets/sprites/heli_empty.png" alt="" />
+      <div class="cabin"><img class="rider" src="assets/sprites/${id}_seat_a.png" style="--rh:${SEAT_HEIGHT[id] / 435}" alt="" /></div>
+      <i class="rotor"></i><i class="trotor"></i>${bills}
+      <b class="flyname">${id === this.me ? 'YOU' : PROFILES[id].name} · ${money(this.v.managers[id].bankedK)}</b>
+    </div></div>`,
+      )
+      .join('');
+  }
+
+  /** The player's own figure, which pops up over a choice button while it is hovered or focused. */
+  private peek(pose: string): string {
+    return `<span class="peek"><img src="assets/sprites/${this.me}_${pose}.png" alt="" /></span>`;
   }
 
   private promptHtml(myPay: number): string {
@@ -458,31 +782,31 @@ export class App {
     if (this.rec) return this.revealHtml(this.rec);
     const room = v.current ? ROOM_BY_ID[v.current.roomId].name : '';
     if (this.phase === 'watch') {
-      return `<div class="ptext"><h3>You are on the chopper with ${money(v.managers[this.me].bankedK)}.</h3>
-        <p>${v.current?.kind === 'burst' ? `The ${room} patch has burst.` : `A leak in the ${room}.`} Watching the rest of the voyage…</p></div>
+      return `<div class="ptext"><h3>You resigned with ${money(v.managers[this.me].bankedK)}.</h3>
+        <p>${v.current?.kind === 'burst' ? `The ${room} vibe code has burst.` : `A leak in the ${room}.`} Watching the rest of the voyage…</p></div>
         <div class="choices"><button class="choice go" data-act="skip"><kbd>Space</kbd><b>SKIP</b><span>Jump to the result</span></button></div>`;
     }
     const pv = v.preview(this.me);
     const alone = v.aboard.length === 1;
-    const leave = `<button class="choice leave" data-act="choose" data-c="leave"><kbd>3</kbd><b>LEAVE</b>
-      <span>Bank ${money(myPay)}</span><small>Board the chopper. You are done for this voyage.</small></button>`;
+    const leave = `<button class="choice leave" data-act="choose" data-c="leave">${this.peek('1')}<kbd>3</kbd><i class="ico">🚁</i><b>RESIGN</b>
+      <span>Bank ${money(myPay)}</span><small>Board the chopper. Done for this voyage.</small></button>`;
     if (v.current?.kind === 'burst') {
       const lost = v.burstLossK[this.me] ?? 0;
-      return `<div class="ptext burst"><h3>PATCH BURST: the ${room} floods</h3>
+      return `<div class="ptext burst"><h3>VIBE CODE BURST: the ${room} floods</h3>
         <p>Hull ${v.hull}/${TUNING.maxHull}. Everyone aboard lost ${pct(TUNING.burstLossShare)} of their pay${lost ? ` (you ${money(-lost)})` : ''}. Pay is now ×${v.hazardMult.toFixed(2).replace(/\.?0+$/, '')}.</p>
         ${this.coachLine()}</div>
-        <div class="choices"><button class="choice stay" data-act="choose" data-c="stay"><kbd>1</kbd><b>STAY</b>
+        <div class="choices"><button class="choice stay" data-act="choose" data-c="stay">${this.peek('0')}<kbd>1</kbd><i class="ico">⚓</i><b>STAY</b>
           <span>Keep earning</span><small>Next flip: ${pct(v.burstOdds)} chance of another burst</small></button>${leave}</div>`;
     }
     const rule = alone
-      ? 'You are the only one left aboard: your vote decides.'
-      : 'Vote in secret. The majority decides and only the winning side is paid. A tie goes to the fix.';
+      ? 'You are alone aboard: your vote decides.'
+      : 'Secret vote. Majority decides; only the winning side is paid. Ties go to Engineer.';
     return `<div class="ptext"><h3>LEAK in the ${room}</h3><p>${rule}</p>${this.coachLine()}</div>
       <div class="choices">
-        <button class="choice patch" data-act="choose" data-c="patch"><kbd>1</kbd><b>PATCH</b>
-          <span>+${money(pv.patchK)} if Patch wins</span><small>The leak goes back in the deck (next flip ${pct(v.oddsIfCurrent('patched'))} burst)</small></button>
-        <button class="choice fix" data-act="choose" data-c="fix"><kbd>2</kbd><b>FIX</b>
-          <span>+${money(pv.fixK)} if Fix wins</span><small>The leak is gone for good (next flip ${pct(v.oddsIfCurrent('fixed'))} burst)</small></button>
+        <button class="choice patch" data-act="choose" data-c="patch">${this.peek('2')}<kbd>1</kbd><i class="ico">🤖</i><b>VIBE CODE</b>
+          <span>+${money(pv.patchK)} if it wins</span><small>Leak goes back in the deck (next flip ${pct(v.oddsIfCurrent('patched'))} burst)</small></button>
+        <button class="choice fix" data-act="choose" data-c="fix">${this.peek('0')}<kbd>2</kbd><i class="ico">🔧</i><b>ENGINEER</b>
+          <span>+${money(pv.fixK)} if it wins</span><small>Leak gone for good (next flip ${pct(v.oddsIfCurrent('fixed'))} burst)</small></button>
         ${leave}
       </div>`;
   }
@@ -501,23 +825,32 @@ export class App {
       head = stay.length ? `${names(stay, this.me)} ${stay.length === 1 && stay[0] !== this.me ? 'stays' : 'stay'} aboard` : 'Nobody stays';
     } else if (rec.result === 'patched') {
       cls = 'patch';
-      head = `PATCHED ${patch.length}–${fix.length}`;
+      head = `VIBE CODED ${patch.length}–${fix.length}`;
       body = `${names(patch, this.me)} +${pay(patch)}. The ${room} leak goes back in the deck.`;
       if (fix.length) body += ` ${names(fix, this.me)} ${fix.length === 1 && fix[0] !== this.me ? 'gets' : 'get'} nothing.`;
     } else if (rec.result === 'fixed') {
       cls = 'fix';
-      head = fix.length === patch.length ? `TIED ${fix.length}–${patch.length}: FIXED` : `FIXED ${fix.length}–${patch.length}`;
-      body = `${names(fix, this.me)} +${pay(fix)}. The ${room} is fixed for good.`;
+      head = fix.length === patch.length ? `TIED ${fix.length}–${patch.length}: ENGINEERED` : `ENGINEERED ${fix.length}–${patch.length}`;
+      body = `${names(fix, this.me)} +${pay(fix)}. The ${room} is properly fixed.`;
       if (patch.length) body += ` ${names(patch, this.me)} ${patch.length === 1 && patch[0] !== this.me ? 'gets' : 'get'} nothing.`;
     } else {
-      head = 'Everyone left';
+      head = 'Everyone resigned';
       body = `The ${room} is left to flood.`;
     }
     if (rec.leavers.length) {
-      body += ` ${names(rec.leavers, this.me)} ${rec.leavers.length === 1 && rec.leavers[0] !== this.me ? 'boards' : 'board'} the chopper.`;
+      body += ` ${names(rec.leavers, this.me)} ${rec.leavers.length === 1 && rec.leavers[0] !== this.me ? 'resigns' : 'resign'}.`;
     }
     const watching = this.phase === 'watch';
-    return `<div class="ptext result ${cls}"><h3>${head}</h3><p>${body}</p></div>
+    const faces = (ids: ManagerId[]) =>
+      ids.map((id) => `<img src="${PROFILES[id].portrait}" style="--c:${PROFILES[id].color}" alt="" />`).join('');
+    const tally =
+      rec.kind === 'leak' && patch.length + fix.length > 0
+        ? `<div class="tally">
+            <div class="side patch ${rec.result === 'patched' ? 'win' : 'lose'}"><b>${patch.length}</b><span>🤖 VIBE CODE</span><div class="faces">${faces(patch)}</div></div>
+            <div class="side fix ${rec.result === 'fixed' ? 'win' : 'lose'}"><b>${fix.length}</b><span>🔧 ENGINEER</span><div class="faces">${faces(fix)}</div></div>
+          </div>`
+        : '';
+    return `<div class="ptext result ${cls}"><h3>${head}</h3>${tally}<p>${body}</p></div>
       <div class="choices"><button class="choice go" data-act="${watching ? 'skip' : 'next'}"><kbd>Space</kbd>
         <b>${watching ? 'SKIP' : 'NEXT'}</b><span>${watching ? 'Jump to the result' : 'Flip the next card'}</span></button></div>`;
   }
@@ -530,7 +863,7 @@ export class App {
     if (!later.length) return 'Nobody stayed longer than you.';
     const drowned = later.filter((id) => v.managers[id].status === 'sunk');
     if (drowned.length) {
-      return `${v.turn - this.leftAt.turn} ${v.turn - this.leftAt.turn === 1 ? 'flip' : 'flips'} after you left, the ship sank. ${names(drowned, this.me)} lost everything. Good call.`;
+      return `${v.turn - this.leftAt.turn} ${v.turn - this.leftAt.turn === 1 ? 'flip' : 'flips'} after you resigned, the ship sank. ${names(drowned, this.me)} lost everything. Good call.`;
     }
     let best: ManagerId | null = null;
     let gain = 0;
@@ -542,8 +875,8 @@ export class App {
       }
     }
     return best
-      ? `After you left, ${PROFILES[best].name} earned another ${money(gain)}. That was on the table.`
-      : 'Nobody earned a cent more after you left. Perfect timing.';
+      ? `After you resigned, ${PROFILES[best].name} earned another ${money(gain)}. That was on the table.`
+      : 'Nobody earned a cent more after you resigned. Perfect timing.';
   }
 
   private summaryHtml(): string {
@@ -553,41 +886,61 @@ export class App {
     let head = '';
     let sub = '';
     let cls = '';
+    let icon = '';
+    // Which ambient scene plays behind the sheet: bubbles, golden sparks or the chopper leaving.
+    let scene = '';
     if (m.status === 'sunk') {
       cls = 'bad';
+      icon = '🌊';
+      scene = 'sunk';
       head = 'You went down with the ship';
-      sub = `The ${ROOM_BY_ID[last.roomId].name} patch burst and that was the last of the hull. ${money(m.payK)} lost.`;
+      sub = `The ${ROOM_BY_ID[last.roomId].name} vibe code burst and that was the last of the hull. ${money(m.payK)} lost.`;
     } else if (m.status === 'port') {
       cls = 'good';
+      icon = '⚓';
+      scene = 'port';
       head = `Made port with ${money(m.bankedK)}`;
       sub = 'Every leak dealt with. The ship somehow survives another voyage.';
     } else {
       cls = v.outcome === 'sunk' ? 'good' : '';
-      head = `You got out with ${money(m.bankedK)}`;
+      icon = '🚁';
+      scene = 'flight';
+      head = `You resigned with ${money(m.bankedK)}`;
       sub = v.outcome === 'sunk' ? 'The ship went down behind you.' : v.outcome === 'port' ? 'The ship made port without you.' : 'Everyone abandoned ship.';
     }
     const rank = this.career.ranking();
+    const medals = ['🥇', '🥈', '🥉', ''];
     const rows = rank
       .map((id, i) => {
         const s = v.managers[id];
+        const total = this.career.totals[id];
         const res =
           s.status === 'sunk'
             ? `<span class="neg">SUNK · lost ${money(s.payK)}</span>`
-            : `<span class="pos">+${money(s.bankedK)}</span> <i>${s.status === 'port' ? 'made port' : `left on flip ${s.leftOnTurn}`}</i>`;
+            : `<span class="pos">+${money(s.bankedK)}</span> <i>${s.status === 'port' ? 'made port' : `resigned on flip ${s.leftOnTurn}`}</i>`;
         const say = this.speech[id] ? `<q>${esc(this.speech[id]!)}</q>` : '';
-        return `<tr class="${id === this.me ? 'me' : ''}"><td>${i + 1}</td><td><img src="${PROFILES[id].portrait}" alt="" /> ${id === this.me ? 'You' : PROFILES[id].name} ${say}</td>
-          <td>${res}</td><td><b>${money(this.career.totals[id])}</b></td></tr>`;
+        return `<div class="srow ${id === this.me ? 'me' : ''} ${s.status === 'sunk' ? 'lost' : ''}" style="--c:${PROFILES[id].color};--i:${i}">
+          <span class="medal">${medals[i] || i + 1}</span>
+          <span class="pic"><img src="${PROFILES[id].portrait}" alt="" style="${breathDelay(i)}" /></span>
+          <div class="who"><b>${id === this.me ? 'You' : PROFILES[id].name}</b>${say}</div>
+          <div class="res">${res}</div>
+          <div class="tot"><b data-from="${total - s.bankedK}" data-to="${total}">${money(total)}</b><i>career</i></div>
+        </div>`;
       })
       .join('');
     const done = this.career.finished;
-    return `<div class="modal"><div class="sheet ${cls}">
-      <div class="kicker">VOYAGE ${v.number} OF ${TUNING.voyages} · ${v.outcome === 'sunk' ? 'SUNK' : v.outcome === 'port' ? 'MADE PORT' : 'ABANDONED'}</div>
-      <h2>${head}</h2><p>${sub}</p>
-      ${this.leftAt ? `<p class="missed">${this.missedLine()}</p>` : ''}
-      <table><thead><tr><th></th><th>Manager</th><th>This voyage</th><th>Career</th></tr></thead><tbody>${rows}</tbody></table>
-      <button class="choice go wide" data-act="after"><kbd>Space</kbd><b>${done ? 'FINAL RESULT' : `VOYAGE ${v.number + 1}`}</b>
-        <span>${done ? 'See who is richest' : `Pay ×${1 + TUNING.voyagePayStep * v.number}, ${TUNING.legacyPatches[v.number] === 1 ? '1 leak' : `${TUNING.legacyPatches[v.number] ?? 0} leaks`} already patched`}</span></button>
-    </div></div>`;
+    return `<div class="modal scene-${scene}">
+      <div class="ambient"></div>
+      ${this.flybyHtml()}
+      <div class="sheet ${cls}">
+        <div class="kicker">VOYAGE ${v.number} OF ${TUNING.voyages} · ${v.outcome === 'sunk' ? 'SUNK' : v.outcome === 'port' ? 'MADE PORT' : 'ABANDONED'}</div>
+        <h2><span class="bigicon">${icon}</span>${head}</h2><p>${sub}</p>
+        ${this.leftAt ? `<p class="missed">${this.missedLine()}</p>` : ''}
+        <div class="srows">${rows}</div>
+        <button class="choice go wide" data-act="after"><kbd>Space</kbd><b>${done ? 'FINAL RESULT' : `VOYAGE ${v.number + 1}`}</b>
+          <span>${done ? 'See who is richest' : `Pay ×${1 + TUNING.voyagePayStep * v.number}, ${TUNING.legacyPatches[v.number] === 1 ? '1 leak' : `${TUNING.legacyPatches[v.number] ?? 0} leaks`} already vibe-coded`}</span></button>
+      </div>
+    </div>`;
   }
 
   private finalHtml(): string {
@@ -596,24 +949,39 @@ export class App {
     const total = this.career.totals[this.me];
     const won = this.wonLast;
     const ord = ['1st', '2nd', '3rd', '4th'][place - 1];
-    const rows = rank
-      .map(
-        (id, i) => `<tr class="${id === this.me ? 'me' : ''}"><td>${i + 1}</td><td><img src="${PROFILES[id].portrait}" alt="" /> ${id === this.me ? 'You' : PROFILES[id].name}</td>
-          <td><b>${money(this.career.totals[id])}</b></td>
-          <td>${this.career.history.map((h) => (h.bankedK[id] ? money(h.bankedK[id]) : '<span class="neg">0</span>')).join(' · ')}</td></tr>`,
-      )
+    const leader = rank[0];
+    // Podium order on screen: second, first, third, fourth. The winner celebrates; the rest are beaten.
+    const stand = [1, 0, 2, 3]
+      .map((r) => {
+        const id = rank[r];
+        const voyages = this.career.history.map((h) => (h.bankedK[id] ? money(h.bankedK[id]) : '✕')).join(' · ');
+        return `<div class="stand p${r + 1} ${id === this.me ? 'me' : ''}" style="--c:${PROFILES[id].color};--h:${PROFILES[id].height}">
+          <img class="champ" data-id="${id}" data-rank="${r}" src="assets/sprites/${id}_${r === 0 ? 'win' : 'sad'}.png" alt="" />
+          <div class="block"><span class="place">${r + 1}</span>
+            <b>${id === this.me ? 'You' : PROFILES[id].name}</b>
+            <strong data-from="0" data-to="${this.career.totals[id]}">${money(this.career.totals[id])}</strong>
+            <small>${voyages}</small>
+          </div>
+        </div>`;
+      })
       .join('');
-    return `<div class="final" style="background-image:url(assets/world/end_${won ? 'win' : 'lose'}_${this.me}.png)">
-      <div class="sheet ${won ? 'good' : 'bad'}">
-        <div class="kicker">CAREER OVER · ${ord} OF 4</div>
-        <h2>${won ? `Richest off the ship: ${money(total)}` : `${PROFILES[rank[0]].name} out-earned you`}</h2>
-        <p>${won ? 'Total Compensation secured. The ship is somebody else’s problem now.' : `You banked ${money(total)}. ${PROFILES[rank[0]].name} banked ${money(this.career.totals[rank[0]])}.`}</p>
-        <table><thead><tr><th></th><th>Manager</th><th>Career</th><th>By voyage</th></tr></thead><tbody>${rows}</tbody></table>
-        <p class="record">Careers ${this.stats.careers} · Wins ${this.stats.wins} · Best ${money(this.stats.bestK)}</p>
-        <div class="row">
+    const line = won
+      ? `Richest off the ship with ${money(total)}`
+      : `${PROFILES[leader].name} out-earned you: ${money(this.career.totals[leader])} to your ${money(total)}`;
+    return `<div class="final ${won ? 'won' : 'lost'}">
+      <div class="final-banner">
+        <i class="rv a"></i><i class="rv b"></i><i class="rv c"></i><i class="rv d"></i>
+        <small>★ CAREER OVER · ${ord} OF 4 ★</small>
+        <h1>${won ? 'VICTORY' : 'DEFEAT'}</h1>
+        <em>${line}</em>
+      </div>
+      <div class="final-bottom">
+        <div class="podium">${stand}</div>
+        <div class="final-actions">
           <button class="choice go" data-act="again"><kbd>Space</kbd><b>PLAY AGAIN</b><span>Same manager, new voyages</span></button>
           <button class="choice leave" data-act="title"><b>CHANGE MANAGER</b><span>Back to the title</span></button>
         </div>
+        <div class="final-record">Careers ${this.stats.careers} · Wins ${this.stats.wins} · Best ${money(this.stats.bestK)}</div>
       </div>
     </div>`;
   }

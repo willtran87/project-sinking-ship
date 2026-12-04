@@ -32,7 +32,7 @@ export const STRATEGIES: Record<string, Strategy> = {
     if (isDoomed(v) || slackOf(v) > 1) return 'patch';
     return v.aboard.length <= 3 ? 'patch' : 'fix';
   },
-  /** Play any seat the way the Lifer does. */
+  /** Play any seat the way the Steady Hand (Travis) does. */
   likeTravis: (v, id, rng) => decideRival(v, id, rng, 'travis'),
   /** Play the seat exactly as the computer would. */
   asRival: (v, id, rng) => decideRival(v, id, rng),
