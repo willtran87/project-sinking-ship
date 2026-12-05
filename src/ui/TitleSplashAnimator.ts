@@ -319,6 +319,12 @@ const SPLASH_BANTER_LINES: Record<ManagerId, string[]> = {
   ],
   jj: [
     'Less talk. More fixing.',
+    'Bought the IPO. Of the ship, not the lifeboats.',
+    'This ship trades at a hundred times earnings.',
+    'Hype’s a bubble. So’s the bilge.',
+    'Diversify. Bring two buckets.',
+    'Market’s up. So’s the waterline.',
+    'Not financial advice. Not nautical advice either.',
     'Bias for action, people.',
     'Skip the meeting. Open the editor.',
     'Working code beats perfect slides.',
@@ -514,14 +520,18 @@ export const FRAME_H = 900;
 /** Scene pixels per design pixel: how tightly the camera sits on the ship. */
 const CAMERA_ZOOM = 1.0;
 
-/** Where the design frame sits in a window of this size, and how much it is scaled. */
+/**
+ * Where the design frame sits in a window of this size, and how much it is scaled. Centred across,
+ * but anchored to the bottom: in a window taller than 16:9 the extra height goes to the sky (which
+ * extends upwards with more stars) rather than leaving an empty band under the waves.
+ */
 export function titleFrame(cssW: number, cssH: number): { fixed: boolean; scale: number; x: number; y: number } {
   const scale = Math.min(cssW / FRAME_W, cssH / FRAME_H);
   return {
     fixed: cssW >= 820 && cssW >= cssH,
     scale,
     x: (cssW - FRAME_W * scale) / 2,
-    y: (cssH - FRAME_H * scale) / 2,
+    y: cssH - FRAME_H * scale,
   };
 }
 
@@ -628,6 +638,9 @@ const RETORTS: Record<ManagerId, string[]> = {
   ],
   jj: [
     'Already on it.',
+    'Priced in.',
+    'Bearish take.',
+    'Not financial advice.',
     'Then let’s go.',
     'Do it, then.',
     'Less talk.',
