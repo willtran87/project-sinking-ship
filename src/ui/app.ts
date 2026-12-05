@@ -140,6 +140,10 @@ export class App {
     document.body.appendChild(el);
     return el;
   })();
+  /** Order of the crew panel: the standings when this voyage began, so it never shuffles mid-vote. */
+  private order: ManagerId[] = [];
+  /** Who wore the crown at the last render, so the crown can hop when the lead changes hands. */
+  private lastLeader: ManagerId | null = null;
 
   constructor(private root: HTMLElement) {
     root.addEventListener('click', (e) => this.onClick(e));
@@ -219,6 +223,8 @@ export class App {
     this.seedLabel = label;
     this.career = new Career(seed, pickCrew(me, this.crewSize, new SeededRng(seed ^ 0x2c1b3c6d)));
     this.rng = new SeededRng(seed ^ 0x5bd1e995);
+    this.order = [...this.crew];
+    this.lastLeader = null;
     sfx.click();
     this.startVoyage();
   }
@@ -234,6 +240,67 @@ export class App {
     this.onNewCard(ARRIVE_MS);
     this.render();
     this.announce(`Voyage ${this.v.number} of ${TUNING.voyages}. ${this.cardNews()}`);
+    // Once the screen has assembled, the crew panel re-sorts itself into the new career standings.
+    const next = this.career.ranking();
+    if (next.join() !== this.order.join()) window.setTimeout(() => this.reorderCrew(next), ARRIVE_MS + 650);
+  }
+
+  /**
+   * Slide the crew cards into a new order. The cards are not moved in the page (that would restart
+   * their entrance animation); each one is given its new place in the panel's layout and animated
+   * from where it was.
+   */
+  private reorderCrew(next: ManagerId[]): void {
+    this.order = next;
+    const cards = [...this.root.querySelectorAll<HTMLElement>('.crew .mgr')];
+    if (!cards.length) return;
+    const before = new Map(cards.map((c) => [c.dataset.id, c.getBoundingClientRect()]));
+    for (const c of cards) c.style.order = String(next.indexOf(c.dataset.id as ManagerId));
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (const c of cards) {
+      const was = before.get(c.dataset.id);
+      const now = c.getBoundingClientRect();
+      if (!was) continue;
+      const dx = was.left - now.left;
+      const dy = was.top - now.top;
+      if (!dx && !dy) continue;
+      c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], {
+        duration: 700,
+        easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)',
+      });
+    }
+  }
+
+  /**
+   * Where each manager stands right now: career total plus what this voyage has brought them so far
+   * (pay still at risk counts; a drowned manager's does not).
+   */
+  private standing(id: ManagerId): number {
+    const m = this.v.managers[id];
+    const recorded = this.career.history.length >= this.v.number;
+    const now = recorded || m.status === 'sunk' ? 0 : m.status === 'aboard' ? m.payK : m.bankedK;
+    return this.career.totals[id] + now;
+  }
+
+  /** Rank of each manager by standing (equal standings share a rank), and the sole leader, if any. */
+  private standings(): { rank: Partial<Record<ManagerId, number>>; leader: ManagerId | null; anyMoney: boolean } {
+    const s = Object.fromEntries(this.crew.map((id) => [id, this.standing(id)])) as Record<ManagerId, number>;
+    const rank: Partial<Record<ManagerId, number>> = {};
+    for (const id of this.crew) rank[id] = 1 + this.crew.filter((o) => s[o] > s[id]).length;
+    const top = this.crew.filter((id) => rank[id] === 1);
+    const anyMoney = this.crew.some((id) => s[id] > 0);
+    return { rank, leader: anyMoney && top.length === 1 ? top[0] : null, anyMoney };
+  }
+
+  /** Where the player would stand if they resigned now and banked their pay, against money already safe. */
+  private rankIfResign(): number {
+    const v = this.v;
+    const mine = this.career.totals[this.me] + v.managers[this.me].payK;
+    const safe = (id: ManagerId) => {
+      const m = v.managers[id];
+      return this.career.totals[id] + (m.status === 'left' || m.status === 'port' ? m.bankedK : 0);
+    };
+    return 1 + this.crew.filter((id) => id !== this.me && safe(id) > mine).length;
   }
 
   /** Hand a sentence to screen readers. Cleared first so the same words twice are still read. */
@@ -746,7 +813,11 @@ export class App {
         <img src="assets/sprites/${id}_${pose}.png" alt="" /><span>${id === this.me ? 'YOU' : PROFILES[id].name}</span></div>`;
     }).join('');
 
-    const crew = this.crew.map((id) => this.managerHtml(id)).join('');
+    const table = this.standings();
+    const hopTo = table.leader && table.leader !== this.lastLeader ? table.leader : null;
+    this.lastLeader = table.leader;
+    const order = this.order.length === this.crew.length ? this.order : this.crew;
+    const crew = order.map((id) => this.managerHtml(id, table, hopTo)).join('');
 
     const jolt = this.fresh && (v.current?.kind === 'burst' || v.outcome === 'sunk');
     const shipCls = v.outcome === 'sunk' ? 'sinking' : jolt ? 'lurch' : '';
@@ -795,16 +866,17 @@ export class App {
     </div>`;
   }
 
-  private managerHtml(id: ManagerId): string {
+  private managerHtml(id: ManagerId, table: ReturnType<App['standings']>, hopTo: ManagerId | null): string {
     const v = this.v;
     const m = v.managers[id];
     const p = PROFILES[id];
     const mine = id === this.me;
     const vote = this.rec?.choices[id];
+    const slot = (this.order.length ? this.order : this.crew).indexOf(id);
     const statusBadge =
       m.status === 'left' ? 'RESIGNED' : m.status === 'sunk' ? 'SUNK' : m.status === 'port' ? 'PORT' : '';
     const badge = vote
-      ? `<div class="mvote v-${vote}" style="animation-delay:${this.crew.indexOf(id) * 0.16}s">${VOTE_LABEL[vote]}</div>`
+      ? `<div class="mvote v-${vote}" style="animation-delay:${slot * 0.16}s">${VOTE_LABEL[vote]}</div>`
       : statusBadge
         ? `<div class="mvote v-${m.status}">${statusBadge}</div>`
         : this.phase === 'choose'
@@ -819,11 +891,24 @@ export class App {
         : '';
     const say = this.speech[id] ? `<div class="msay">${esc(this.speech[id]!)}</div>` : '';
     const total = this.career.totals[id];
-    return `<div class="mgr st-${m.status} ${mine ? 'me' : ''}" data-id="${id}" style="--c:${p.color}">
-      <span class="pic"><img src="${p.portrait}" alt="" style="${breathDelay(this.crew.indexOf(id))}" /></span>
+    // Standing: a crown for the sole leader, a rank for everyone else, once anyone has any money.
+    const lead = table.leader === id;
+    const rank = table.anyMoney
+      ? `<span class="mrank ${lead ? 'lead' : ''} ${hopTo === id ? 'hop' : ''}" title="${lead ? 'Leading' : `Rank ${table.rank[id]}`}">${lead ? '👑' : `#${table.rank[id]}`}</span>`
+      : '';
+    // The player's own card: where resigning right now would leave them.
+    const hint =
+      mine && this.phase === 'choose' && m.status === 'aboard' && m.payK > 0
+        ? `<div class="mhint">Resign now → bank ${money(m.payK)}, #${this.rankIfResign()} of ${this.crew.length}</div>`
+        : '';
+    // A burst rocks every card still aboard; the winning side of a vote glows as it is paid.
+    const hit = this.fresh && ((v.current?.kind === 'burst' && m.status === 'aboard') || m.status === 'sunk');
+    const won = this.payout && (this.rec?.paidK[id] ?? 0) > 0;
+    return `<div class="mgr st-${m.status} ${mine ? 'me' : ''} ${hit ? 'hit' : ''} ${won ? 'won' : ''}" data-id="${id}" style="--c:${p.color}">
+      <span class="pic"><img src="${p.portrait}" alt="" style="${breathDelay(this.crew.indexOf(id))}" /></span>${rank}
       <div class="minfo">
         <div class="mname">${p.name} <em>${mine ? 'YOU' : TEMPERAMENTS[id].title}</em></div>
-        ${mine ? '' : `<div class="mtell" title="${esc(TEMPERAMENTS[id].tell)}">${esc(TEMPERAMENTS[id].tell)}</div>`}
+        ${mine ? hint : `<div class="mtell" title="${esc(TEMPERAMENTS[id].tell)}">${esc(TEMPERAMENTS[id].tell)}</div>`}
         <div class="mpay">
           <span class="stat"><small>${m.status === 'aboard' ? 'AT RISK' : 'THIS VOYAGE'}</small>${m.status === 'aboard' ? `<b data-from="${this.prevPay?.[id] ?? m.payK}" data-to="${m.payK}">${money(m.payK)}</b>` : `<b>${money(m.bankedK)}</b>`}</span>
           <span class="stat"><small>BANKED</small><i>${money(total)}</i></span>
