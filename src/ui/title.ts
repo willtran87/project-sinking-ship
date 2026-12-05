@@ -30,7 +30,7 @@ const TICKER = [
   '🤖 #vibe-coding: “It held in the demo.”',
   '🚁 FLIGHT OPS: The chopper leaves when you resign. Unbanked pay stays with the ship.',
   '📈 HAZARD PAY: Every burst raises pay 30%. Finance calls this “alignment”.',
-  '🔧 #real-engineering: Half the bonus, lasts forever, nobody claps.',
+  '🔧 #real-engineering: A third of the bonus, lasts forever, nobody claps.',
   '📟 #on-call: A vibe-coded leak can never be engineered later. Ask Travis.',
   '💼 RECRUITING: Later voyages pay double. The last team’s vibe code is included at no charge.',
 ];

@@ -299,19 +299,19 @@ export class Tutorial {
       },
       {
         kicker: 'LESSON 4 · ENGINEER',
-        title: 'Half the pay. Gone for good.',
+        title: 'A third of the pay. Gone for good.',
         body: [
           `If ${EN} wins, the leak is properly fixed. Everyone who voted for it is paid <b>${money(F)}</b>, and the card leaves the deck for the rest of the voyage.`,
           `It is the less exciting vote, and it is the only one that makes the ship safer. One fewer card that can ever hurt you.`,
         ],
         points: [
-          `Engineering pays <b>half</b> as much.`,
+          `Engineering pays about <b>a third</b> as much.`,
           `The room is <b>sealed</b> and the card never returns.`,
           `Fewer cards left means the amber ones come up <b>sooner</b>.`,
         ],
         stage: () => `<div class="tscene s-fix">
           <div class="tbar">${deck(7, 0)}</div>
-          <div class="troom">${room('comms', 'Comms Room', 'fixed', 'ENGINEERED', 'fx-fixed')}</div>
+          <div class="troom">${room('comms', 'Networking Room', 'fixed', 'ENGINEERED', 'fx-fixed')}</div>
           <div class="tpay plus fixc">+${money(F)} each</div>
           <div class="tcaption">Sealed. This card is out of the voyage.</div>
         </div>`,

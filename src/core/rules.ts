@@ -37,13 +37,13 @@ export interface RoomDef {
 export const ROOMS: RoomDef[] = [
   { id: 'promenade', name: 'Roadmap Deck', deck: 3, col: 0 },
   { id: 'lounge', name: 'AI Lounge', deck: 3, col: 1 },
-  { id: 'comms', name: 'Comms Room', deck: 3, col: 2 },
+  { id: 'comms', name: 'Networking Room', deck: 3, col: 2 },
   { id: 'server', name: 'Server Room', deck: 2, col: 0 },
   { id: 'galley', name: 'Kitchen Sync', deck: 2, col: 1 },
   { id: 'platform', name: 'Platform', deck: 2, col: 2 },
   { id: 'infra', name: 'Infra Engine', deck: 1, col: 0 },
   { id: 'bilge', name: 'Data Pipeline', deck: 1, col: 1 },
-  { id: 'cargo', name: 'Product Hold', deck: 1, col: 2 },
+  { id: 'cargo', name: 'Product Container', deck: 1, col: 2 },
 ];
 
 export const ROOM_BY_ID: Record<string, RoomDef> = Object.fromEntries(ROOMS.map((r) => [r.id, r]));
@@ -53,7 +53,7 @@ export const TUNING = {
   voyages: 5,
   maxHull: 3,
   patchPayK: 100,
-  fixPayK: 50,
+  fixPayK: 35,
   /** Hazard Pay: everything pays this much more per burst so far. */
   hazardPerBurst: 0.3,
   /** Share of unbanked voyage pay everyone aboard loses when a patch bursts. */

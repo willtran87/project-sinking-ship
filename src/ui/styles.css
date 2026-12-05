@@ -1310,7 +1310,7 @@ tr.me td {
 
 .tot i {
   font-style: normal;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--dim);
   text-transform: uppercase;
   letter-spacing: 0.6px;
@@ -1475,7 +1475,7 @@ tr.me td {
 .block strong.up { color: #fde047; }
 
 .block small {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--dim);
   line-height: 1.35;
 }
@@ -1748,7 +1748,7 @@ tr.me td {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
-.risk span { color: var(--dim); font-size: 10px; letter-spacing: 0.6px; }
+.risk span { color: var(--dim); font-size: 11px; letter-spacing: 0.6px; }
 
 .riskbar {
   width: 120px;
@@ -1911,7 +1911,7 @@ tr.me td {
   color: var(--k);
 }
 
-.tally span { font-size: 10px; font-weight: 800; letter-spacing: 0.5px; color: var(--k); }
+.tally span { font-size: 11px; font-weight: 800; letter-spacing: 0.5px; color: var(--k); }
 
 .tally .faces { display: flex; gap: 3px; min-height: 22px; }
 
@@ -2113,7 +2113,7 @@ tr.me td {
 }
 
 .mpay .stat { display: flex; flex-direction: column; line-height: 1.1; }
-.mpay small { font-size: 9px; font-weight: 800; letter-spacing: 0.8px; color: var(--dim); }
+.mpay small { font-size: 11px; font-weight: 800; letter-spacing: 0.8px; color: var(--dim); }
 .mpay b { font-size: 21px; }
 .mpay i { font-style: normal; font-size: 15px; font-weight: 700; color: #cbd5e1; }
 
@@ -2529,15 +2529,15 @@ tr.me td {
   .deckhand { width: 40px; }
   .deckhand img { height: calc(78px * var(--h, 1)); }
   .deckhand.cheer img { height: calc(83px * var(--h, 1)); }
-  .deckhand span { font-size: 9px; top: -13px; }
+  .deckhand span { font-size: 11px; top: -13px; }
   .pad { right: 1%; }
   .pad .chopper { height: 40px; }
   .trotor { width: 16px; height: 16px; left: calc(95.5% - 8px); top: calc(43% - 8px); }
   .seats .seat { width: 20px; height: 20px; }
   .vb { width: 20px; height: 20px; font-size: 11px; right: -12px; }
-  .dsay { max-width: 120px; font-size: 10px; }
-  .rname { font-size: 10px; padding: 1px 5px; }
-  .rtag { top: auto; bottom: 5px; right: 5px; font-size: 7px; padding: 4px 5px; }
+  .dsay { max-width: 120px; font-size: 11px; }
+  .rname { font-size: 11px; padding: 1px 5px; }
+  .rtag { top: auto; bottom: 5px; right: 5px; font-size: 9px; padding: 4px 5px; }
   .actor { font-size: 30px; }
   .mtell { display: none; }
   .mgr { padding: 8px 10px; }
@@ -2716,7 +2716,7 @@ tr.me td {
 }
 
 @media (max-width: 900px) {
-  .room.s-fixed .weld::before { font-size: 7px; }
+  .room.s-fixed .weld::before { font-size: 9px; }
 }
 
 /* A flooded room: you can still see it down there, under shafts of light. */
@@ -3472,11 +3472,11 @@ tr.me td {
   }
 
   .mname { grid-column: 1; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mname em { font-size: 10px; }
+  .mname em { font-size: 11px; }
 
   .mtell {
     grid-column: 1;
-    font-size: 10.5px;
+    font-size: 11px;
     line-height: 1.25;
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -3526,14 +3526,16 @@ tr.me td {
   .crew { grid-template-rows: repeat(var(--n, 8), minmax(0, 1fr)); gap: 5px; }
   .mgr { padding: 4px 9px 4px 4px; border-radius: 10px; gap: 9px; }
   .mgr > .pic { border-radius: 7px; border-width: 2px; }
-  .minfo { row-gap: 1px; }
-  .mname { font-size: 14.5px; }
-  .mtell { font-size: 10px; line-height: 1.2; -webkit-line-clamp: 3; line-clamp: 3; }
+  .minfo { row-gap: 0; }
+  .mname { font-size: 14px; line-height: 1.1; }
+  .mtell { font-size: 11px; line-height: 1.12; -webkit-line-clamp: 4; line-clamp: 4; }
+  /* Fewer at the table means taller cards, so the habit can run longer. */
+  .crew[data-n='4'] .mtell, .crew[data-n='6'] .mtell { -webkit-line-clamp: 7; line-clamp: 7; }
   .mpay { gap: 1px; }
-  .mpay small { font-size: 8px; }
+  .mpay small { font-size: 10px; }
   .mpay b { font-size: 15px; }
   .mpay i { font-size: 11.5px; }
-  .mvote { padding: 5px 6px; font-size: 8px; }
+  .mvote { padding: 5px 6px; font-size: 10px; }
 }
 
 .game.arrive .mgr:nth-child(7) { animation-delay: 1.03s; }
@@ -3545,7 +3547,7 @@ tr.me td {
 .stand.p7 .block { min-height: 62px; }
 .stand.p8 .block { min-height: 58px; }
 .block { padding: 7px 4px 8px; }
-.block small { font-size: 9px; }
+.block small { font-size: 11px; }
 @media (min-width: 901px) {
   .champ { height: calc(140px * var(--h, 1)); }
   .stand.p1 .champ { height: calc(162px * var(--h, 1)); }
@@ -3561,4 +3563,17 @@ tr.me td {
   .who b { font-size: 14px; }
   .who q { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tot { display: flex; align-items: baseline; gap: 6px; justify-content: flex-end; }
+}
+
+/* Text for screen readers only: announcements of what just happened on the ship. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }

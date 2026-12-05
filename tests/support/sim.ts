@@ -69,8 +69,10 @@ export function simulate(strategy: Strategy, seat: ManagerId, runs: number, seed
     for (let n = 0; n < 5; n++) {
       const v = career.nextVoyage();
       while (!v.over) {
-        const choices = decideRivals(v, rng, seat);
-        if (v.managers[seat].status === 'aboard') choices[seat] = strategy(v, seat, rng);
+        // A seat played exactly as the computer would joins the rivals, so table effects (Brian's hype) apply to it too.
+        const asComputer = strategy === STRATEGIES.asRival;
+        const choices = decideRivals(v, rng, asComputer ? undefined : seat);
+        if (!asComputer && v.managers[seat].status === 'aboard') choices[seat] = strategy(v, seat, rng);
         v.play(choices);
       }
       career.record(v);

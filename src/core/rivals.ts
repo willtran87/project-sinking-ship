@@ -19,6 +19,9 @@ export interface Temperament {
   contrarian?: number;
   /** Chance, on each vote, to work out how the others will vote and join the side that will be paid. */
   readsRoom?: number;
+  /** When they vote Vibe Code, the chance each other computer manager voting Engineer is talked round. */
+  hype?: number;  /** Chance to vote Engineer when Engineer looks set to win anyway, so a vote that changes nothing still gets paid. */
+  joinsLandslides?: number;
 }
 
 export const TEMPERAMENTS: Record<ManagerId, Temperament> = {
@@ -27,16 +30,18 @@ export const TEMPERAMENTS: Record<ManagerId, Temperament> = {
     tell: 'Votes Engineer early, well before the ship is in danger.',
     nerve: 0.9,
     fixSlack: 1,
-    habitFix: 0.1,
-    wobble: 0.05,
+    habitFix: 0.05,
+    wobble: 0,
   },
   brian: {
     title: 'The Hype Man',
-    tell: 'Votes Vibe Code almost every time, even when it dooms the ship. Stays too long.',
+    tell: 'Vibe codes and talks others into it, even when it dooms the ship. Engineers only when it can’t lose.',
     nerve: 1.3,
     fixSlack: 0,
     habitFix: 0.04,
     wobble: 0.6,
+    hype: 0.2,
+    joinsLandslides: 0.75,
   },
   michael: {
     title: 'The Closer',
@@ -44,7 +49,7 @@ export const TEMPERAMENTS: Record<ManagerId, Temperament> = {
     nerve: 0.6,
     fixSlack: 0,
     habitFix: 0.02,
-    wobble: 0.2,
+    wobble: 0.1,
   },
   travis: {
     title: 'The Steady Hand',
@@ -59,8 +64,8 @@ export const TEMPERAMENTS: Record<ManagerId, Temperament> = {
     tell: 'Engineers early to keep her afloat and never leaves her. If she sinks, he sinks with her.',
     nerve: 4,
     fixSlack: 1,
-    habitFix: 0.12,
-    wobble: 0.1,
+    habitFix: 0.08,
+    wobble: 0.03,
   },
   girish: {
     title: 'The Intellectual',
@@ -72,16 +77,16 @@ export const TEMPERAMENTS: Record<ManagerId, Temperament> = {
   },
   jj: {
     title: 'The Maverick',
-    tell: 'Often votes against the crowd. Stays aboard long after others bolt.',
-    nerve: 1.6,
+    tell: 'Now and then votes against the crowd to get things moving. Stays aboard to finish the job.',
+    nerve: 1.3,
     fixSlack: 0,
     habitFix: 0,
-    wobble: 0.3,
-    contrarian: 0.5,
+    wobble: 0,
+    contrarian: 0.1,
   },
   evan: {
     title: 'The Brain',
-    tell: 'Works out how everyone will vote and joins the winning side. Cautious: resigns early.',
+    tell: 'Joins whichever side the vote is trending towards. Treats a burst like an outage: resigns early.',
     nerve: 0.53,
     fixSlack: 0,
     habitFix: 0,
@@ -149,6 +154,13 @@ function readRoom(v: Voyage, id: ManagerId, playLike: ManagerId): Choice {
   return patchWins ? 'patch' : 'fix';
 }
 
+/** Judging the others by their own rules: would Engineer win even with this manager voting Vibe Code? */
+function engineerWinsAnyway(v: Voyage, id: ManagerId): boolean {
+  const others = voters(v, id);
+  const fixers = others.filter((o) => wantsFix(v, o)).length;
+  return fixers >= others.length - fixers + 1;
+}
+
 /** Vote the other way from the side most of the others are leaning towards. */
 function againstRoom(v: Voyage, id: ManagerId): Choice {
   const others = voters(v, id);
@@ -165,6 +177,7 @@ export function decideRival(v: Voyage, id: ManagerId, rng: SeededRng, playLike: 
   if (wouldLeave(v, id, playLike, jitter)) return 'leave';
   if (kind === 'burst') return 'stay';
 
+  if (t.joinsLandslides && engineerWinsAnyway(v, id) && rng.next() < t.joinsLandslides) return 'fix';
   if (t.contrarian && rng.next() < t.contrarian) return againstRoom(v, id);
   if (t.readsRoom && rng.next() < t.readsRoom) return readRoom(v, id, playLike);
   if (rng.next() < t.habitFix) return 'fix';
@@ -172,9 +185,19 @@ export function decideRival(v: Voyage, id: ManagerId, rng: SeededRng, playLike: 
   return 'patch';
 }
 
-/** Choices for every computer-run manager still aboard. */
+/**
+ * Choices for every computer-run manager still aboard. A rival with `hype` who votes Vibe Code may
+ * talk some of the other computer managers out of an Engineer vote. The player is never swayed.
+ */
 export function decideRivals(v: Voyage, rng: SeededRng, except?: ManagerId): Partial<Record<ManagerId, Choice>> {
   const out: Partial<Record<ManagerId, Choice>> = {};
   for (const id of v.aboard) if (id !== except) out[id] = decideRival(v, id, rng);
+  for (const id of Object.keys(out) as ManagerId[]) {
+    const hype = TEMPERAMENTS[id].hype;
+    if (!hype || out[id] !== 'patch') continue;
+    for (const other of Object.keys(out) as ManagerId[]) {
+      if (other !== id && out[other] === 'fix' && rng.next() < hype) out[other] = 'patch';
+    }
+  }
   return out;
 }

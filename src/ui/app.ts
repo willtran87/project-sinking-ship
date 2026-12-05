@@ -137,6 +137,15 @@ export class App {
   private seedLabel = '';
   private stats = loadStats();
   private wonLast = false;
+  /** Read aloud by screen readers: what just happened, since most of it is otherwise only drawn. */
+  private live = (() => {
+    const el = document.createElement('div');
+    el.className = 'sr-only';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    document.body.appendChild(el);
+    return el;
+  })();
 
   constructor(private root: HTMLElement) {
     root.addEventListener('click', (e) => this.onClick(e));
@@ -230,6 +239,30 @@ export class App {
     this.arriving = true;
     this.onNewCard(ARRIVE_MS);
     this.render();
+    this.announce(`Voyage ${this.v.number} of ${TUNING.voyages}. ${this.cardNews()}`);
+  }
+
+  /** Hand a sentence to screen readers. Cleared first so the same words twice are still read. */
+  private announce(text: string): void {
+    this.live.textContent = '';
+    window.setTimeout(() => (this.live.textContent = text), 60);
+  }
+
+  /** The card now showing, in words, with what each vote pays. */
+  private cardNews(): string {
+    const v = this.v;
+    if (!v.current) return '';
+    const room = ROOM_BY_ID[v.current.roomId].name;
+    const aboard = v.managers[this.me].status === 'aboard';
+    if (v.current.kind === 'burst') {
+      const lost = v.burstLossK[this.me] ?? 0;
+      return aboard
+        ? `Burst in the ${room}. Hull ${v.hull} of ${TUNING.maxHull} left.${lost ? ` You lost ${money(lost)}.` : ''} Stay or resign?`
+        : `Burst in the ${room}. Hull ${v.hull} of ${TUNING.maxHull} left.`;
+    }
+    if (!aboard) return `Leak in the ${room}.`;
+    const pv = v.preview(this.me);
+    return `Leak in the ${room}. Vibe Code pays ${money(pv.patchK)}, Engineer pays ${money(pv.fixK)}. Burst risk ${Math.round(v.burstOdds * 100)}%. ${this.hintLine().text}`;
   }
 
   /** Sounds, reactions and pay changes for the card that has just been flipped. */
@@ -275,6 +308,7 @@ export class App {
     else sfx.click();
     this.phase = 'reveal';
     this.render();
+    if (this.rec) this.announce(this.revealText(this.rec).spoken);
     this.timer = window.setTimeout(() => this.next(), 3200);
   }
 
@@ -310,6 +344,7 @@ export class App {
     const aboard = this.v.managers[this.me].status === 'aboard';
     this.phase = aboard ? 'choose' : 'watch';
     this.render();
+    if (aboard) this.announce(this.cardNews());
     if (!aboard) this.timer = window.setTimeout(() => this.watchStep(), 1100);
   }
 
@@ -353,6 +388,17 @@ export class App {
     }
     this.phase = 'summary';
     this.render();
+    const m = v.managers[this.me];
+    const place = this.career.ranking().indexOf(this.me) + 1;
+    const what =
+      m.status === 'sunk'
+        ? `You went down with the ship and lost ${money(m.payK)}.`
+        : m.status === 'port'
+          ? `Made port. You banked ${money(m.bankedK)}.`
+          : `You resigned with ${money(m.bankedK)}. ${v.outcome === 'sunk' ? 'The ship sank behind you.' : v.outcome === 'port' ? 'The ship made port without you.' : 'Everyone abandoned ship.'}`;
+    this.announce(
+      `Voyage ${v.number} over. ${what} You are ${place} of ${this.crew.length} with ${money(this.career.totals[this.me])}.`,
+    );
   }
 
   private afterSummary(): void {
@@ -374,6 +420,12 @@ export class App {
     if (this.wonLast) sfx.port();
     this.phase = 'final';
     this.render();
+    const leader = this.career.ranking()[0];
+    this.announce(
+      this.wonLast
+        ? `Career over. Victory: richest off the ship with ${money(total)}.`
+        : `Career over. Defeat: ${PROFILES[leader].name} out-earned you, ${money(this.career.totals[leader])} to your ${money(total)}.`,
+    );
   }
 
   // ---------------------------------------------------------------- input
@@ -445,6 +497,13 @@ export class App {
       this.podiumTimer = window.setInterval(() => this.shufflePodium(), 1700);
     } else this.endScene.stop();
     if (this.phase === 'title') return;
+    // Redrawing replaces the buttons; a keyboard player keeps their place on the first one.
+    const hadFocus = this.root.contains(document.activeElement);
+    window.setTimeout(() => {
+      if (hadFocus && !this.root.contains(document.activeElement)) {
+        this.root.querySelector<HTMLElement>('button.choice')?.focus({ preventScroll: true });
+      }
+    });
     if (this.phase === 'final') {
       this.root.innerHTML = this.finalHtml();
       this.countPay(1500);
@@ -735,7 +794,7 @@ export class App {
           ${jolt ? '<i class="hullsplash l"></i><i class="hullsplash r"></i><i class="groan"></i>' : ''}
         </section>
         ${v.outcome === 'sunk' ? '<div class="sunkspot"><i></i><i></i></div>' : ''}
-        <aside class="crew" style="--n:${this.crew.length}">${crew}</aside>
+        <aside class="crew" data-n="${this.crew.length}" style="--n:${this.crew.length}">${crew}</aside>
       </main>
       <footer class="prompt">${this.promptHtml(meState.payK)}</footer>
       ${this.phase === 'summary' ? this.summaryHtml() : ''}
@@ -840,7 +899,8 @@ export class App {
       </div>`;
   }
 
-  private revealHtml(rec: TurnRecord): string {
+  /** The result of a vote in words: a headline, the detail, and the two together for screen readers. */
+  private revealText(rec: TurnRecord): { head: string; body: string; cls: string; spoken: string } {
     const room = ROOM_BY_ID[rec.roomId].name;
     const voters = this.crew.filter((id) => rec.choices[id]);
     const patch = voters.filter((id) => rec.choices[id] === 'patch');
@@ -869,6 +929,16 @@ export class App {
     if (rec.leavers.length) {
       body += ` ${names(rec.leavers, this.me)} ${rec.leavers.length === 1 && rec.leavers[0] !== this.me ? 'resigns' : 'resign'}.`;
     }
+    const said = head === head.toUpperCase() ? head.charAt(0) + head.slice(1).toLowerCase() : head;
+    const spoken = `${said}. ${body}`.trim();
+    return { head, body, cls, spoken };
+  }
+
+  private revealHtml(rec: TurnRecord): string {
+    const { head, body, cls } = this.revealText(rec);
+    const voters = this.crew.filter((id) => rec.choices[id]);
+    const patch = voters.filter((id) => rec.choices[id] === 'patch');
+    const fix = voters.filter((id) => rec.choices[id] === 'fix');
     const watching = this.phase === 'watch';
     const faces = (ids: ManagerId[]) =>
       ids.map((id) => `<img src="${PROFILES[id].portrait}" style="--c:${PROFILES[id].color}" alt="" />`).join('');

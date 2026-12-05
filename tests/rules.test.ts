@@ -53,7 +53,8 @@ describe('a voyage', () => {
     const room = v.current!.roomId;
     const rec = v.resolve({ justin: 'fix', brian: 'fix', michael: 'fix', travis: 'patch', tim: 'fix', girish: 'patch', jj: 'fix', evan: 'patch' });
     expect(rec.result).toBe('fixed');
-    expect(rec.paidK).toEqual({ justin: 50, brian: 50, michael: 50, travis: 0, tim: 50, girish: 0, jj: 50, evan: 0 });
+    const F = TUNING.fixPayK;
+    expect(rec.paidK).toEqual({ justin: F, brian: F, michael: F, travis: 0, tim: F, girish: 0, jj: F, evan: 0 });
     expect(v.drawPile).not.toContain(room);
     expect(v.rooms[room]).toBe('fixed');
   });
@@ -107,7 +108,7 @@ describe('a voyage', () => {
     expect(v.turn).toBe(ROOMS.length);
     for (const id of v.crew) {
       expect(v.managers[id].status).toBe('port');
-      expect(v.managers[id].bankedK).toBe(ROOMS.length * 50);
+      expect(v.managers[id].bankedK).toBe(ROOMS.length * TUNING.fixPayK);
     }
   });
 
