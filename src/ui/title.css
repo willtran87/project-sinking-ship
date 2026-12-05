@@ -651,7 +651,7 @@
 .ts-ticker-bar {
   position: relative;
   z-index: 4;
-  height: 30px;
+  height: 46px;
   background: rgba(6, 10, 22, 0.94);
   border-top: 1.5px solid rgba(197, 146, 55, 0.6);
   display: flex;
@@ -662,28 +662,46 @@
   height: 100%;
   display: inline-flex;
   align-items: center;
-  padding: 0 12px;
+  padding: 0 16px;
   background: #713f12;
   border-right: 1.5px solid #fde047;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 900;
   letter-spacing: 0.08em;
   color: #fef9c3;
   white-space: nowrap;
   z-index: 2;
 }
+/* A broadcast-style "on air" dot: a soft pulse, never a hard blink. */
+.ts-live-dot {
+  width: 9px;
+  height: 9px;
+  margin-right: 9px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6);
+  animation: tsLivePulse 1.6s ease-in-out infinite;
+  flex-shrink: 0;
+}
+@keyframes tsLivePulse {
+  0%, 100% { opacity: 0.45; box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+  50% { opacity: 1; box-shadow: 0 0 8px 2px rgba(239, 68, 68, 0.65); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-live-dot { animation: none; opacity: 1; }
+}
 .ts-ticker-marquee { flex: 1; overflow: hidden; display: flex; }
 .ts-ticker-track {
   display: inline-flex;
   align-items: center;
-  gap: 18px;
+  gap: 24px;
   white-space: nowrap;
-  padding-left: 18px;
-  font-size: 10px;
-  color: #7f8fb3;
-  animation: tsTickerScroll 166s linear infinite;
+  padding-left: 24px;
+  font-size: 14px;
+  color: #94a3c4;
+  animation: tsTickerScroll 235s linear infinite;
 }
-.ts-tick-sep { color: #eab308; font-size: 9px; }
+.ts-tick-sep { color: #eab308; font-size: 12px; }
 @keyframes tsTickerScroll {
   0% { transform: translateX(0); }
   100% { transform: translateX(-50%); }
@@ -694,9 +712,6 @@
   /* Narrow buttons: let the subline wrap rather than cut it off. */
   .ts-cta-txt span { white-space: normal; }
   .ts-logo-brass { letter-spacing: 0.04em; }
-}
-@media (max-width: 359px) {
-  .ts-logo-main { font-size: 12px; }
   .ts-overlay.mode-splash .ts-bg-wrap {
     position: relative;
     height: 36vh;
@@ -709,6 +724,10 @@
   }
   .ts-content-stage { padding: 12px 16px 16px; align-items: flex-start; }
   .ts-hero-panel { width: 100%; min-width: 0; max-width: 100%; }
+}
+/* The smallest phones: shrink the title so it fits the logo plate. */
+@media (max-width: 359px) {
+  .ts-logo-main { font-size: 12px; }
 }
 
 /* Additions for the Patch / Fix / Leave game */

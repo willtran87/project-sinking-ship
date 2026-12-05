@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MANAGER_IDS } from '../src/core/rules';
+import { Career, MANAGER_IDS, SeededRng, TUNING } from '../src/core/rules';
+import { decideRivals } from '../src/core/rivals';
 import { STRATEGIES, simulate } from './support/sim';
 import { tableRates } from './support/crews';
 
@@ -35,6 +36,34 @@ describe('balance', () => {
     expect(r.avgBursts).toBeGreaterThan(1.2);
     const greedy = perSeat('alwaysPatch');
     expect(greedy.reduce((s, g) => s + g.drownedShare, 0) / greedy.length).toBeGreaterThan(0.06);
+  });
+
+  it('sinks the ship now and then, and lets Vibe win its share of votes', () => {
+    // All-computer careers: how often a vote goes to Vibe and how often the ship goes down.
+    let votes = 0;
+    let vibe = 0;
+    let voyages = 0;
+    let sunk = 0;
+    for (let i = 0; i < RUNS; i++) {
+      const career = new Career(3000 + i * 37);
+      const rng = new SeededRng(5000 + i);
+      for (let n = 0; n < TUNING.voyages; n++) {
+        const v = career.nextVoyage();
+        while (!v.over) {
+          const rec = v.play(decideRivals(v, rng));
+          if (rec.kind === 'leak' && rec.result !== 'unresolved') {
+            votes++;
+            if (rec.result === 'patched') vibe++;
+          }
+        }
+        voyages++;
+        if (v.outcome === 'sunk') sunk++;
+        career.record(v);
+      }
+    }
+    expect(vibe / votes).toBeGreaterThan(0.18);
+    expect(sunk / voyages).toBeGreaterThan(0.12);
+    expect(sunk / voyages).toBeLessThan(0.35);
   });
 
   it('lets the long shots win now and then', () => {

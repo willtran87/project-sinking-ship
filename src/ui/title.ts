@@ -33,7 +33,7 @@ const TICKER = [
   '🪟 CONTEXT WINDOW: Every vibe-coded leak goes back in the deck. The model never forgets.',
   '📈 HAZARD PAY: Every burst raises pay 30%. Finance calls this “alignment”.',
   '🫠 #hullucinations: “The hull is fine,” says the model. Confidently.',
-  '🔧 #real-engineering: A third of the bonus, lasts forever, nobody claps.',
+  '🔧 #real-engineering: Under half the bonus, lasts forever, nobody claps.',
   '🌊 #errors: Buffer overflow in the Data Pipeline. Literally.',
   '📉 #ml-ops: Gradient descent in progress. Mostly descent.',
   '📦 #agile: Migrated to waterfall. Not by choice.',
@@ -281,7 +281,7 @@ export class TitleScreen {
       ${
         this.artOnly
           ? ''
-          : `<div class="ts-ticker-bar"><div class="ts-ticker-badge">📟 LIVE SHIP FEED</div>
+          : `<div class="ts-ticker-bar"><div class="ts-ticker-badge"><span class="ts-live-dot" aria-hidden="true"></span>LIVE SHIP FEED</div>
               <div class="ts-ticker-marquee"><div class="ts-ticker-track">${ticker}</div></div></div>`
       }`;
 
@@ -300,7 +300,8 @@ export class TitleScreen {
     const stage = this.rootEl.querySelector<HTMLElement>('.ts-content-stage');
     const panel = this.rootEl.querySelector<HTMLElement>('.ts-hero-panel');
     this.rootEl.classList.toggle('framed', frame.fixed);
-    if (stage) stage.style.paddingLeft = frame.fixed ? `${Math.round(frame.x + 28 * frame.scale)}px` : '';
+    // When a tall window crops the scene's left edge (frame.x < 0), the menu keeps to the screen's edge.
+    if (stage) stage.style.paddingLeft = frame.fixed ? `${Math.round(Math.max(0, frame.x) + 28 * frame.scale)}px` : '';
     if (panel) panel.style.zoom = frame.fixed ? String(MENU_ZOOM * frame.scale) : '';
   }
 

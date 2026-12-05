@@ -11,7 +11,7 @@ New to it? Press **Tutorial** on the title screen for a two-minute, hands-on wal
 1. Each turn a leak appears in one of the nine rooms. Everyone secretly votes **Vibe**, **Engineer** or **Resign**.
 2. **The majority decides, and only the winning side is paid.** Ties go to Engineer.
    - **Vibe** pays `$100K`. The leak goes back in the deck.
-   - **Engineer** pays `$35K`. The leak is gone for good.
+   - **Engineer** pays `$45K`. The leak is gone for good.
    - **Resign** banks everything you have earned this voyage and takes you off the ship.
 3. A vibe-coded leak that comes back **bursts**: the room floods, the hull loses a point, and everyone aboard loses 40% of their unbanked pay. Then everyone picks **Stay** or **Resign**.
 4. **Three bursts sink the ship.** Anyone still aboard loses all of their pay for that voyage.
@@ -39,7 +39,7 @@ You play one; the computer plays the rest. Pick the table size on the title scre
 | **Travis**, the Steady Hand | Vibe codes while it is safe; engineers when one more would doom her. Last to resign. |
 | **Tim**, the Captain | Engineers early to keep her afloat and never leaves her. If she sinks, he sinks with her. |
 | **Girish**, the Intellectual | Does the maths. Engineers only when one more would doom her; resigns once the odds turn. |
-| **JJ**, the Maverick | Now and then votes against the crowd to get things moving. Stays aboard to finish the job. |
+| **JJ**, the Maverick | Now and then votes against the crowd, even to doom her for the payout. Stays to finish the job. |
 | **Evan**, the Brain | Joins whichever side the vote is trending towards. Treats a burst like an outage: resigns early. |
 
 ### Controls
@@ -126,10 +126,10 @@ Career win rates for a scripted player, across every seat. The 8-player column i
 | --- | --- | --- | --- |
 | Always vibe code, never resign | 0% | 0% | 0% |
 | Always vibe code, resign at the last moment | — | — | 0% |
-| Always engineer | 8 to 14% | 3 to 7% | 3 to 7% |
-| Vote the way Travis does | 20 to 28% | 18 to 24% | 16 to 21% |
+| Always engineer | 2 to 10% | 2 to 8% | 3 to 7% |
+| Vote the way Travis does | 27 to 44% | 25 to 34% | 23 to 30% |
 
-Always engineering earns less than a fair share; playing the ship the way Travis does earns about a fair share at four players and more at six and eight. A player who always vibe codes goes down with the ship in about one voyage in five, and even one who always engineers sinks now and then, because Brian can talk the table into trouble. A voyage lasts about ten flips and sees two bursts on average. Every computer manager wins some careers. In all-computer careers at eight, Evan wins 24%, Girish 18%, Travis 14%, JJ 10%, Justin 9%, Brian and Tim 7% each, and Michael 6%.
+Always engineering earns less than a fair share; playing the ship the way Travis does beats a fair share at every table size. Vibe wins about a quarter of all votes, and about one voyage in five ends with the ship going down: Brian and JJ will each, once a voyage, vote Vibe on the leak that dooms her and try to get out before she bursts. A player who always vibe codes drowns in about two voyages in five, and even one who always engineers sinks now and then. A voyage lasts about ten flips and sees two bursts on average. Every computer manager wins some careers. In all-computer careers at eight, Travis wins 23%, Evan 22%, Girish 19%, Michael 12%, Brian and Tim 6% each, JJ 5%, and Justin 4%.
 
 ## The earlier tactical game
 
