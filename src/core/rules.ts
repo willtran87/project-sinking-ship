@@ -1,6 +1,9 @@
 /**
  * Patch / Fix / Leave: the whole rule set, with no rendering.
  *
+ * The code keeps its own names for the votes. Players see them as:
+ *   patch → Vibe   ·   fix → Engineer   ·   leave → Resign   (stay → Stay, after a burst)
+ *
  * Four, six or all eight managers sail together and vote on every leak.
  *
  * One voyage:

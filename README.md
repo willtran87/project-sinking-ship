@@ -6,6 +6,8 @@ A ten-minute push-your-luck game. You are one of eight engineering managers on t
 
 ## How to play
 
+New to it? Press **Tutorial** on the title screen for a two-minute, hands-on walkthrough at the table size you picked.
+
 1. Each turn a leak appears in one of the nine rooms. Everyone secretly votes **Vibe**, **Engineer** or **Resign**.
 2. **The majority decides, and only the winning side is paid.** Ties go to Engineer.
    - **Vibe** pays `$100K`. The leak goes back in the deck.
@@ -23,6 +25,7 @@ A career is five voyages. The richest manager at the end wins.
 - **Hazard Pay:** every burst raises all pay by 30% for the rest of the voyage.
 - **Later voyages pay more** (up to double on the fifth) and start with leaks the last team already vibe-coded.
 - **The deck is open information:** the top bar shows how many cards are left, how many are vibe-coded leaks, and the chance the next flip is a burst.
+- **The standings are always on show:** the crew panel re-sorts into career order at the start of each voyage, a crown marks the leader, and every card shows a live rank. Your own card tells you what resigning right now would bank and where it would leave you (for example, "Resign now → bank $120K, #2 of 8").
 
 ### The eight managers
 
@@ -41,9 +44,15 @@ You play one; the computer plays the rest. Pick the table size on the title scre
 
 ### Controls
 
-- **`1` / `V`** Vibe (or Stay after a burst) · **`2` / `E`** Engineer · **`3` / `R`** Resign
-- **`Space`** next card, skip the rest of a voyage you have resigned from, continue · **`M`** sound on/off
+- **`1` / `V`** Vibe (after a burst, **`1` / `S`** Stay) · **`2` / `E`** Engineer · **`3` / `R`** Resign
+- **`Space` / `Enter`** next card, skip the rest of a voyage you have resigned from, continue · **`M`** sound on/off
 - Everything is also clickable.
+
+### Accessibility
+
+- Screen readers hear each new card (with what each vote pays and the burst risk), every vote result, each burst, and the end of each voyage and career.
+- Keyboard focus stays on the vote buttons when the screen redraws, so you can play without a mouse.
+- Animations are switched off when your system is set to reduce motion.
 
 ### Replaying a career
 
@@ -51,12 +60,17 @@ Add `?seed=1234` to the URL to replay a specific career exactly. Your career cou
 
 ## Development
 
+Use Node 24, the version the deploy builds with.
+
 ```bash
 npm install
 npm run dev      # http://localhost:5173
 npm test         # rules tests and Monte Carlo balance checks
 npm run build    # type-check and production build into dist/
+npm run preview  # serve the production build locally
 ```
+
+Every push to `main` runs the tests, builds the site and publishes it to GitHub Pages (`.github/workflows/deploy.yml`).
 
 Print the full balance table (each scripted strategy in each seat, 1,500 careers apiece):
 
@@ -77,14 +91,21 @@ src/
   core/rules.ts      the whole rule set: deck, votes, bursts, voyages, career (no rendering)
   core/rivals.ts     the computer managers and their temperaments
   content/lines.ts   manager profiles, reactions, first-run coaching text
-  ui/app.ts          voyage screen and summaries (plain DOM)
+  ui/app.ts          voyage screen, crew panel and summaries (plain DOM)
   ui/styles.css      in-game styling
+  ui/assets.ts       room art addresses
   ui/sound.ts        synthesised in-game sound effects
-  ui/title.ts        animated title screen: logo, roster, how-to, start button
+  ui/music.ts        title, voyage, victory and defeat music
+  ui/wipe.ts         the wave transition between screens
+  ui/seaBackdrop.ts  stormy sea behind the voyage screen and tutorial
+  ui/endScene.ts     the career-end scene behind the podium
+  ui/title.ts        title screen: logo, roster, table size, start and tutorial buttons, ship feed
   ui/title.css       title screen styling
   ui/TitleSplashAnimator.ts   the live title scene: ship, managers on deck, chopper, speech bubbles
   ui/SoundFX.ts      title ambience and ship horn
-  visuals/           parallax sea and sky behind the title scene
+  ui/tutorial.ts     the hands-on tutorial
+  ui/tutorial.css    tutorial styling
+  visuals/           parallax sea and sky, water textures and the hull pour effect
 public/assets/       portraits, room art, title and ending art
 tests/
   rules.test.ts      rule-by-rule tests
@@ -116,4 +137,8 @@ The previous version (twelve rooms, move points, action points, cards and statio
 
 ## Credits
 
-Room art generated with Google's Nano Banana image model.
+All art (portraits, character sprites, rooms, the ship, the helicopter, and the title and ending scenes) was generated with Google's Nano Banana image model.
+
+## License
+
+Released under the [MIT License](LICENSE). It covers everything in this repository, the code and the art alike.
