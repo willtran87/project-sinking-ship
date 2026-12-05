@@ -678,6 +678,8 @@ tr.me td {
   .prompt { grid-template-columns: 1fr; }
   .choices { flex-direction: column; }
   .deck b { display: none; }
+  /* Narrow crew cards: a long reaction wraps onto a second line instead of being cut off. */
+  .msay { white-space: normal; text-overflow: clip; }
 }
 
 /* ------------------------------------------------------------ voyage effects */

@@ -242,6 +242,7 @@
 
 .ts-logo-top-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -251,6 +252,7 @@
   font-weight: 800;
   letter-spacing: 0.12em;
   color: #fde047;
+  white-space: nowrap;
 }
 .ts-inclinometer {
   display: inline-flex;
@@ -276,21 +278,25 @@
 }
 .ts-logo-main {
   font-family: 'Press Start 2P', monospace;
-  font-size: clamp(20px, 2vw, 27px);
+  font-size: clamp(14px, 1.25vw, 18px);
   white-space: nowrap;
   line-height: 1.22;
-  letter-spacing: 0.03em;
+  letter-spacing: 0;
   background: linear-gradient(180deg, #ffffff 0%, #fde047 54%, #d97706 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   filter: drop-shadow(0 4px 0 #091020) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.85));
+}
+/* The initials spell LLM. */
+.ts-ini {
+  -webkit-text-fill-color: #38bdf8;
 }
 .ts-logo-sub {
   display: flex;
   align-items: center;
   gap: 10px;
   font-family: 'Press Start 2P', monospace;
-  font-size: clamp(10.5px, 1.1vw, 14px);
+  font-size: clamp(9px, 0.85vw, 12px);
   color: #38bdf8;
   text-shadow: 0 3px 0 #071226;
   letter-spacing: 0.06em;
@@ -675,7 +681,7 @@
   padding-left: 18px;
   font-size: 10px;
   color: #7f8fb3;
-  animation: tsTickerScroll 84s linear infinite;
+  animation: tsTickerScroll 166s linear infinite;
 }
 .ts-tick-sep { color: #eab308; font-size: 9px; }
 @keyframes tsTickerScroll {
@@ -685,6 +691,12 @@
 
 @media (max-width: 900px) {
   .ts-overlay.mode-splash { overflow-y: auto; }
+  /* Narrow buttons: let the subline wrap rather than cut it off. */
+  .ts-cta-txt span { white-space: normal; }
+  .ts-logo-brass { letter-spacing: 0.04em; }
+}
+@media (max-width: 359px) {
+  .ts-logo-main { font-size: 12px; }
   .ts-overlay.mode-splash .ts-bg-wrap {
     position: relative;
     height: 36vh;

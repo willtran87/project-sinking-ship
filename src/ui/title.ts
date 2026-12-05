@@ -25,13 +25,21 @@ const MENU_ZOOM = 1.26;
 const soundAllowed = (): boolean => navigator.userActivation?.hasBeenActive ?? true;
 
 const TICKER = [
+  '📋 RELEASE NOTES: Large Leakage Model v1.0. Known issues: water.',
   '⚓ HULL TELEMETRY: Three bursts and she is gone. The “Powered by AI” sign remains 100% dry!',
-  '🗳 #incident-room: Majority rules. The losing side gets nothing. Ties go to Engineer.',
   '🤖 #vibe-coding: “It held in the demo.”',
-  '🚁 FLIGHT OPS: The chopper leaves when you resign. Unbanked pay stays with the ship.',
+  '🗳 #incident-room: Majority rules. The losing side gets nothing. Ties go to Engineer.',
+  '🧠 MODEL CARD: Trained on nine rooms. Generalises poorly to icebergs.',
+  '🪟 CONTEXT WINDOW: Every vibe-coded leak goes back in the deck. The model never forgets.',
   '📈 HAZARD PAY: Every burst raises pay 30%. Finance calls this “alignment”.',
+  '🫠 #hullucinations: “The hull is fine,” says the model. Confidently.',
   '🔧 #real-engineering: A third of the bonus, lasts forever, nobody claps.',
+  '🌊 #errors: Buffer overflow in the Data Pipeline. Literally.',
+  '📉 #ml-ops: Gradient descent in progress. Mostly descent.',
+  '📦 #agile: Migrated to waterfall. Not by choice.',
+  '💸 BILLING: Vibe pays $100K now. The invoice arrives as a burst.',
   '📟 #on-call: A vibe-coded leak can never be engineered later. Ask Travis.',
+  '🚁 FLIGHT OPS: The chopper leaves when you resign. Unbanked pay stays with the ship.',
   '💼 RECRUITING: Later voyages pay double. The last team’s vibe code is included at no charge.',
 ];
 
@@ -226,11 +234,11 @@ export class TitleScreen {
         <div class="ts-logo-lockup">
           <span class="ts-rivet tl"></span><span class="ts-rivet tr"></span><span class="ts-rivet bl"></span><span class="ts-rivet br"></span>
           <div class="ts-logo-top-row">
-            <span class="ts-logo-brass">★ VIBE CODE · ENGINEER · RESIGN ★</span>
-            <span class="ts-inclinometer" title="Live hull list telemetry"><span class="ts-inc-needle">🧭</span> 14° LIST</span>
+            <span class="ts-logo-brass">★ VIBE, ENGINEER, RESIGN ★</span>
+            <span class="ts-inclinometer" title="The model insists the hull is fine"><span class="ts-inc-needle">⚠</span> HULLUCINATING</span>
           </div>
-          <h1 class="ts-logo-main">S.S. SYNERGY</h1>
-          <div class="ts-logo-sub"><span class="ts-sub-line"></span><span>LAST ONE DOWN</span><span class="ts-sub-line"></span></div>
+          <h1 class="ts-logo-main" aria-label="Large Leakage Model"><span class="ts-ini">L</span>ARGE <span class="ts-ini">L</span>EAKAGE <span class="ts-ini">M</span>ODEL</h1>
+          <div class="ts-logo-sub"><span class="ts-sub-line"></span><span>NOW SHIPPING</span><span class="ts-sub-line"></span></div>
         </div>
         <div class="ts-roster-box">
           <div class="ts-roster-head"><span>CHOOSE MANAGER</span><span class="ts-roster-hint">${CREW_WORDS[this.crewSize]}</span></div>
@@ -247,9 +255,9 @@ export class TitleScreen {
           ${this.ctaHtml('ts-btn-launch', 'Five voyages • ten minutes • richest wins')}
           <button class="ts-cta ts-cta-tutorial" id="ts-btn-tutorial">
             <span class="ts-cta-ico">📖</span>
-            <div class="ts-cta-txt"><b>TUTORIAL</b><span>Learn to play in two minutes, hands-on</span></div>
+            <div class="ts-cta-txt"><b>TUTORIAL</b><span>Two-minute onboarding. No prompt engineering.</span></div>
           </button>
-          <div class="ts-record">${this.recordLine()} · <a href="?daily">Daily voyage</a></div>
+          <div class="ts-record">${this.recordLine()}</div>
         </div>
       </div></div>`;
     }

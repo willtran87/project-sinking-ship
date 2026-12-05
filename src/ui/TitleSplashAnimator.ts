@@ -81,7 +81,7 @@ const SPLASH_BANTER_LINES: Record<ManagerId, string[]> = {
     'Shipping fast! Literally a ship!',
     'Tag a founder who needs this.',
     'Edge computing. We’re literally on the edge.',
-    'I vote Vibe Code. Always.',
+    'I vote Vibe. Always.',
     'The AI wrote it. Basically engineered.',
     'Burst? I call that a relaunch.',
     'Vibes autoscale. Hulls don’t.',
@@ -663,7 +663,7 @@ const RETORTS: Record<ManagerId, string[]> = {
 /** Rows trimmed off the top of the helicopter sprite before it is drawn. */
 const HELI_CROP_TOP = 20;
 /** Centre and blade length of the tail rotor, in pixels of the cropped helicopter sprite. */
-const TAIL_ROTOR = { x: 422, y: 81 - HELI_CROP_TOP, radius: 26 };
+const TAIL_ROTOR = { x: 423.5, y: 82 - HELI_CROP_TOP, radius: 28 };
 
 export class TitleSplashAnimator {
   private wrapEl: HTMLElement | null = null;
@@ -821,7 +821,6 @@ export class TitleSplashAnimator {
     heliImg.src = 'assets/sprites/helicopter.png';
     heliImg.onload = () => {
       this.heliCanvas = this.cleanTransparentSprite(heliImg, { cropTopPx: HELI_CROP_TOP });
-      this.eraseStaticTailRotor(this.heliCanvas);
     };
 
     for (const id of ALL_MANAGER_IDS) {
@@ -894,78 +893,6 @@ export class TitleSplashAnimator {
     }
     ctx.putImageData(imgData, 0, 0);
     return c;
-  }
-
-  /**
-   * The helicopter sprite has its tail rotor blades painted in, frozen. Paint them out (filling each
-   * blade pixel from whatever sits beside it: tail fin or empty sky) so a spinning rotor can be drawn.
-   */
-  private eraseStaticTailRotor(c: HTMLCanvasElement): void {
-    const ctx = c.getContext('2d', { willReadFrequently: true })!;
-    const r = TAIL_ROTOR.radius + 3;
-    const x0 = Math.max(0, TAIL_ROTOR.x - r);
-    const y0 = Math.max(0, TAIL_ROTOR.y - r);
-    const w = Math.min(c.width, TAIL_ROTOR.x + r + 1) - x0;
-    const h = Math.min(c.height, TAIL_ROTOR.y + r + 1) - y0;
-    const img = ctx.getImageData(x0, y0, w, h);
-    const d = img.data;
-    const blade = new Uint8Array(w * h);
-    let left = 0;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const dx = x + x0 - TAIL_ROTOR.x;
-        const dy = y + y0 - TAIL_ROTOR.y;
-        if (dx * dx + dy * dy > r * r) continue;
-        const i = (y * w + x) * 4;
-        const lo = Math.min(d[i], d[i + 1], d[i + 2]);
-        const hi = Math.max(d[i], d[i + 1], d[i + 2]);
-        // Blades are light, near-neutral grey; the fin behind them is dark navy.
-        if (d[i + 3] > 0 && lo > 125 && hi - lo < 48) {
-          blade[y * w + x] = 1;
-          left++;
-        }
-      }
-    }
-    const near = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    for (let pass = 0; pass < 60 && left > 0; pass++) {
-      const fills: Array<[number, number]> = [];
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          if (!blade[y * w + x]) continue;
-          let solid = -1;
-          let solidCount = 0;
-          let emptyCount = 0;
-          for (const [ox, oy] of near) {
-            const nx = x + ox;
-            const ny = y + oy;
-            if (nx < 0 || ny < 0 || nx >= w || ny >= h) {
-              emptyCount++;
-              continue;
-            }
-            if (blade[ny * w + nx]) continue;
-            if (d[(ny * w + nx) * 4 + 3] > 0) {
-              solid = ny * w + nx;
-              solidCount++;
-            } else emptyCount++;
-          }
-          if (solidCount + emptyCount === 0) continue;
-          fills.push([y * w + x, solidCount >= emptyCount ? solid : -1]);
-        }
-      }
-      if (fills.length === 0) break;
-      // Resolve colours from the state before this pass, then clear the blade marks.
-      const colours = fills.map(([, from]) => (from < 0 ? null : [d[from * 4], d[from * 4 + 1], d[from * 4 + 2]]));
-      fills.forEach(([at], k) => {
-        const col = colours[k];
-        d[at * 4] = col ? col[0] : 0;
-        d[at * 4 + 1] = col ? col[1] : 0;
-        d[at * 4 + 2] = col ? col[2] : 0;
-        d[at * 4 + 3] = col ? 255 : 0;
-        blade[at] = 0;
-        left--;
-      });
-    }
-    ctx.putImageData(img, x0, y0);
   }
 
   private buildCharacterFrameSet(
@@ -2048,31 +1975,48 @@ export class TitleSplashAnimator {
     ctx.fillStyle = '#94a3b8';
     ctx.fillRect(hubX - 3, hubY - 4, 6, 2);
 
-    // Tail rotor, seen face-on: a faint disc with three slim blades turning in it.
+    // Tail rotor, seen face-on: one two-bladed rotor spinning fast, so each blade trails a fading
+    // motion streak. No disc outline; at speed the blades are all you notice.
     const k = drawW / this.heliCanvas.width;
     const tailX = leftX + TAIL_ROTOR.x * k;
     const tailY = topY + TAIL_ROTOR.y * k;
     const tailR = TAIL_ROTOR.radius * k;
-    ctx.fillStyle = 'rgba(203, 213, 225, 0.16)';
-    ctx.beginPath();
-    ctx.arc(tailX, tailY, tailR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.22)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(tailX, tailY, tailR - 0.5, 0, Math.PI * 2);
-    ctx.stroke();
     ctx.save();
     ctx.translate(tailX, tailY);
-    ctx.rotate(t * 17);
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.5)';
-    for (let b = 0; b < 3; b++) {
-      ctx.rotate((Math.PI * 2) / 3);
-      ctx.fillRect(2, -1.5, tailR - 3, 3);
+    // About four turns a second: busier than the main rotor, but under the ~45° a frame at which a
+    // two-bladed rotor starts to look frozen or backwards. The streak spans one frame's travel.
+    const turn = t * 25;
+    const trail = [
+      [0, 0.85],
+      [-0.14, 0.5],
+      [-0.28, 0.3],
+      [-0.42, 0.15],
+      [-0.56, 0.07],
+    ];
+    for (const [lag, alpha] of trail) {
+      ctx.save();
+      ctx.rotate(turn + lag);
+      ctx.fillStyle = `rgba(203, 213, 225, ${alpha})`;
+      for (const side of [1, -1]) {
+        // A blade: wide at the root, tapering towards the tip.
+        ctx.beginPath();
+        ctx.moveTo(side * 2, -1.6);
+        ctx.lineTo(side * tailR, -0.8);
+        ctx.lineTo(side * tailR, 0.8);
+        ctx.lineTo(side * 2, 1.6);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
     }
     ctx.restore();
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(Math.round(tailX) - 2, Math.round(tailY) - 2, 5, 5);
+    // Hub: a small grey cap with a highlight.
+    ctx.fillStyle = '#64748b';
+    ctx.beginPath();
+    ctx.arc(tailX, tailY, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(Math.round(tailX) - 1, Math.round(tailY) - 1, 1, 1);
 
     // Blinking Red / Green Aviation Strobes
     if (Math.floor(t * 5) % 2 === 0) {

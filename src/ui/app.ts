@@ -55,7 +55,7 @@ const ARRIVE_MS = 1250;
 const DEAL_MS = 620;
 
 const VOTE_ICON: Record<Choice, string> = { patch: '🤖', fix: '🔧', leave: '🚁', stay: '⚓' };
-const VOTE_LABEL: Record<Choice, string> = { patch: 'VIBE CODE', fix: 'ENGINEER', leave: 'RESIGN', stay: 'STAY' };
+const VOTE_LABEL: Record<Choice, string> = { patch: 'VIBE', fix: 'ENGINEER', leave: 'RESIGN', stay: 'STAY' };
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
@@ -85,16 +85,10 @@ function loadStats(): Stats {
   }
 }
 
-/** Seed from the URL (?seed=1234 or ?daily), or a fresh random one. */
+/** Seed from the URL (?seed=1234, to replay a career exactly), or a fresh random one. */
 function pickSeed(): { seed: number; label: string } {
-  const q = new URLSearchParams(location.search);
-  const given = q.get('seed');
+  const given = new URLSearchParams(location.search).get('seed');
   if (given && /^\d+$/.test(given)) return { seed: Number(given) >>> 0, label: `Seed ${given}` };
-  if (q.has('daily')) {
-    const d = new Date();
-    const n = d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
-    return { seed: n, label: `Daily voyage ${d.toISOString().slice(0, 10)}` };
-  }
   return { seed: (Math.random() * 0xffffffff) >>> 0, label: '' };
 }
 
@@ -262,7 +256,7 @@ export class App {
     }
     if (!aboard) return `Leak in the ${room}.`;
     const pv = v.preview(this.me);
-    return `Leak in the ${room}. Vibe Code pays ${money(pv.patchK)}, Engineer pays ${money(pv.fixK)}. Burst risk ${Math.round(v.burstOdds * 100)}%. ${this.hintLine().text}`;
+    return `Leak in the ${room}. Vibe pays ${money(pv.patchK)}, Engineer pays ${money(pv.fixK)}. Burst risk ${Math.round(v.burstOdds * 100)}%. ${this.hintLine().text}`;
   }
 
   /** Sounds, reactions and pay changes for the card that has just been flipped. */
@@ -891,7 +885,7 @@ export class App {
       : 'Secret vote. Majority decides; only the winning side is paid. Ties go to Engineer.';
     return `<div class="ptext"><h3>LEAK in the ${room}</h3><p>${rule}</p>${this.coachLine()}</div>
       <div class="choices">
-        <button class="choice patch" data-act="choose" data-c="patch">${this.peek('2')}<kbd>1</kbd><i class="ico">🤖</i><b>VIBE CODE</b>
+        <button class="choice patch" data-act="choose" data-c="patch">${this.peek('2')}<kbd>1</kbd><i class="ico">🤖</i><b>VIBE</b>
           <span>+${money(pv.patchK)} if it wins</span><small>Leak goes back in the deck (next flip ${pct(v.oddsIfCurrent('patched'))} burst)</small></button>
         <button class="choice fix" data-act="choose" data-c="fix">${this.peek('0')}<kbd>2</kbd><i class="ico">🔧</i><b>ENGINEER</b>
           <span>+${money(pv.fixK)} if it wins</span><small>Leak gone for good (next flip ${pct(v.oddsIfCurrent('fixed'))} burst)</small></button>
@@ -945,7 +939,7 @@ export class App {
     const tally =
       rec.kind === 'leak' && patch.length + fix.length > 0
         ? `<div class="tally">
-            <div class="side patch ${rec.result === 'patched' ? 'win' : 'lose'}"><b>${patch.length}</b><span>🤖 VIBE CODE</span><div class="faces">${faces(patch)}</div></div>
+            <div class="side patch ${rec.result === 'patched' ? 'win' : 'lose'}"><b>${patch.length}</b><span>🤖 VIBE</span><div class="faces">${faces(patch)}</div></div>
             <div class="side fix ${rec.result === 'fixed' ? 'win' : 'lose'}"><b>${fix.length}</b><span>🔧 ENGINEER</span><div class="faces">${faces(fix)}</div></div>
           </div>`
         : '';

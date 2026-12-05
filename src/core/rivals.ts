@@ -19,7 +19,7 @@ export interface Temperament {
   contrarian?: number;
   /** Chance, on each vote, to work out how the others will vote and join the side that will be paid. */
   readsRoom?: number;
-  /** When they vote Vibe Code, the chance each other computer manager voting Engineer is talked round. */
+  /** When they vote Vibe, the chance each other computer manager voting Engineer is talked round. */
   hype?: number;  /** Chance to vote Engineer when Engineer looks set to win anyway, so a vote that changes nothing still gets paid. */
   joinsLandslides?: number;
 }
@@ -154,7 +154,7 @@ function readRoom(v: Voyage, id: ManagerId, playLike: ManagerId): Choice {
   return patchWins ? 'patch' : 'fix';
 }
 
-/** Judging the others by their own rules: would Engineer win even with this manager voting Vibe Code? */
+/** Judging the others by their own rules: would Engineer win even with this manager voting Vibe? */
 function engineerWinsAnyway(v: Voyage, id: ManagerId): boolean {
   const others = voters(v, id);
   const fixers = others.filter((o) => wantsFix(v, o)).length;
@@ -186,7 +186,7 @@ export function decideRival(v: Voyage, id: ManagerId, rng: SeededRng, playLike: 
 }
 
 /**
- * Choices for every computer-run manager still aboard. A rival with `hype` who votes Vibe Code may
+ * Choices for every computer-run manager still aboard. A rival with `hype` who votes Vibe may
  * talk some of the other computer managers out of an Engineer vote. The player is never swayed.
  */
 export function decideRivals(v: Voyage, rng: SeededRng, except?: ManagerId): Partial<Record<ManagerId, Choice>> {

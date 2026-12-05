@@ -23,7 +23,7 @@ export const PROFILES: Record<ManagerId, ManagerProfile> = {
     color: '#f472b6',
     portrait: 'assets/characters/brian.webp',
     height: 1.1,
-    pitch: 'Without him at the table, the Vibe Code vote loses its loudest voice.',
+    pitch: 'Without him at the table, the Vibe vote loses its loudest voice.',
   },
   michael: {
     name: 'Michael',
@@ -107,10 +107,12 @@ export const LINES: Record<ManagerId, Record<LineKind, string[]>> = {
       'Not my circus. Not my hull.',
     ],
     burst: [
+      'Not a memory leak. A memory flood.',
       'I said this would happen. In writing.',
       'Git blame says it wasn’t me.',
       'Called it. In the design review.',
       'This is why we engineer things.',
+      'That’s not a stack overflow. That’s a ship overflow.',
     ],
     sunk: [
       'The tests were green…',
@@ -159,6 +161,7 @@ export const LINES: Record<ManagerId, Record<LineKind, string[]>> = {
       'Migrating myself to the chopper region.',
     ],
     burst: [
+      'Retrieval-augmented bailing!',
       'Here’s what flooding taught me:',
       'That’s a learning, not a leak.',
       'That’s just the data lake expanding.',
@@ -205,6 +208,7 @@ export const LINES: Record<ManagerId, Record<LineKind, string[]>> = {
       'I’m renegotiating everything.',
     ],
     leave: [
+      'git stash the cash.',
       'Counter-offer just cleared!',
       'I resign. Good luck with the water.',
       'Deal’s done. I’m gone.',
@@ -315,6 +319,7 @@ export const LINES: Record<ManagerId, Record<LineKind, string[]>> = {
       'Handing the wheel to the sea.',
     ],
     burst: [
+      'Let’s not boil the ocean. Let’s bail it.',
       'Hold your stations!',
       'That’s line one on the risk register.',
       'All hands! Not to the chopper!',
@@ -367,12 +372,15 @@ export const LINES: Record<ManagerId, Record<LineKind, string[]>> = {
       'A rational man knows when to go.',
     ],
     burst: [
+      'We overfit to calm seas.',
       'Predicted. To one decimal place.',
       'As the base rate suggested.',
       'That was always in the deck.',
       'Update your priors, everyone.',
+      'Classic buffer overflow. The buffer is the ocean.',
     ],
     sunk: [
+      'Regression to the mean sea level.',
       'An outlier. A wet one.',
       'My model did not include drowning.',
       'Theory: sound. Hull: not.',
@@ -439,6 +447,7 @@ export const LINES: Record<ManagerId, Record<LineKind, string[]>> = {
   },
   evan: {
     idle: [
+      'Cold start. North Atlantic cold.',
       'Who gave the AI root on the bilge pumps?',
       'This hull isn’t in Terraform.',
       'Click-ops on a cruise ship. Bold.',
@@ -471,10 +480,13 @@ export const LINES: Record<ManagerId, Record<LineKind, string[]>> = {
       'Revoking my own access. Bye.',
     ],
     burst: [
+      'Classic watering hole attack.',
+      'We air-gapped the hull. Water got in anyway.',
       'Unreviewed AI code. Classic outage.',
       'That’s a single point of failure.',
       'Paging on-call. Oh. That’s me.',
       'No rollback plan? Of course not.',
+      'Unchecked input. Now the whole hull is overflowing.',
     ],
     sunk: [
       'Should have had a disaster recovery plan.',
@@ -553,6 +565,7 @@ export type ChatMood = 'calm' | 'tense' | 'doomed' | 'reply';
 export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
   justin: {
     calm: [
+      'The hull is a leaky abstraction.',
       'I never asked to manage this.',
       'Can this meeting be a hotfix?',
       'Who approved vibe coding here?',
@@ -563,6 +576,7 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
       'I would like it minuted that I objected.',
     ],
     tense: [
+      'I don’t have the bandwidth to bail.',
       'Tests pass. The hull does not.',
       'Root cause: leadership.',
       'That tape was load-bearing.',
@@ -580,6 +594,8 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
   },
   brian: {
     calm: [
+      'We fine-tuned the hull on vibes.',
+      'OKR one: stay above water.',
       'Vibes are immaculate today.',
       'The AI says we are fine!',
       'Ship it. Ship ALL of it.',
@@ -590,14 +606,17 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
       'Multi-cloud, multi-vibe, multi-ship.',
     ],
     tense: [
+      'This is a real sea change for the business.',
       'Water is a growth signal.',
       'Just add more nodes to the hull!',
       'We pivot to submarine. Easy.',
       'Still bullish. Extremely bullish.',
       'The prompt needs more confidence.',
+      'Overflow just means demand is high!',
       'Nobody panic, I have a thread on this.',
     ],
     doomed: [
+      'Let’s do a deep dive. Not like that.',
       'Sinking is just scaling downward.',
       'One more prompt will fix it!',
       'Spin up another ship. It is elastic.',
@@ -617,6 +636,7 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
       'I will stay exactly as long as it pays.',
     ],
     tense: [
+      'Runway? We have a helipad.',
       'I am watching that helipad.',
       'My exit is already drafted.',
       'Risk is fine. My risk is not.',
@@ -644,6 +664,7 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
       'Count the tape before you vote.',
     ],
     tense: [
+      'Model drift? The whole ship is drifting.',
       'That is our warning. Heed it.',
       'One more like that and we engineer.',
       'Breathe. Then do the maths.',
@@ -671,6 +692,7 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
       'This crew is priority one.',
     ],
     tense: [
+      'We moved from agile to waterfall. Literally.',
       'Hold your stations.',
       'Nobody panics on my watch.',
       'We planned for this. Roughly.',
@@ -695,6 +717,7 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
   },
   girish: {
     calm: [
+      'Floating point error. Emphasis on floating.',
       'The base rate here is poor.',
       'Has anyone counted the deck?',
       'Let me model that quickly.',
@@ -705,6 +728,7 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
       'Intuition is a rounding error.',
     ],
     tense: [
+      'Gradient descent. Mostly descent.',
       'The odds have moved. Note that.',
       'One in three now. I checked.',
       'This is where intuition fails you.',
@@ -747,6 +771,7 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
       'Debugger open. Bucket in hand.',
     ],
     doomed: [
+      'Let’s rebase onto dry land.',
       'Still one job left. Mine.',
       'Everyone’s leaving. I’m finishing.',
       'I’ll close it out.',
@@ -763,6 +788,7 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
   },
   evan: {
     calm: [
+      'That’s not phishing. That’s a whaling attack.',
       'Every vibe patch is an unreviewed commit.',
       'Who has admin on the lifeboats?',
       'Put the hull in version control.',
@@ -773,6 +799,7 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
       'Infrastructure as code. Not as tape.',
     ],
     tense: [
+      'Attention is all you need. And a bucket.',
       'Assume breach. Assume flood.',
       'Check the blast radius first.',
       'This needs a rollback plan. Now.',
@@ -781,6 +808,7 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
       'Tim will engineer. Michael will bolt.',
     ],
     doomed: [
+      'The whole ship is salted. Like a good hash.',
       'Initiating failover. To the chopper.',
       'There’s no restore point for this.',
       'Declaring an incident. Goodbye.',
