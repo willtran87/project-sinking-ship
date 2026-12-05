@@ -3520,3 +3520,45 @@ tr.me td {
 /* The summary rows slide in from the side; that must never give the sheet a sideways scrollbar. */
 .sheet { overflow-x: hidden; }
 .srows { overflow: hidden; }
+
+/* Eight managers aboard: eight slim crew rows, the habit on up to three short lines. */
+@media (min-width: 901px) {
+  .crew { grid-template-rows: repeat(var(--n, 8), minmax(0, 1fr)); gap: 5px; }
+  .mgr { padding: 4px 9px 4px 4px; border-radius: 10px; gap: 9px; }
+  .mgr > .pic { border-radius: 7px; border-width: 2px; }
+  .minfo { row-gap: 1px; }
+  .mname { font-size: 14.5px; }
+  .mtell { font-size: 10px; line-height: 1.2; -webkit-line-clamp: 3; line-clamp: 3; }
+  .mpay { gap: 1px; }
+  .mpay small { font-size: 8px; }
+  .mpay b { font-size: 15px; }
+  .mpay i { font-size: 11.5px; }
+  .mvote { padding: 5px 6px; font-size: 8px; }
+}
+
+.game.arrive .mgr:nth-child(7) { animation-delay: 1.03s; }
+.game.arrive .mgr:nth-child(8) { animation-delay: 1.11s; }
+
+/* Eight on the podium. */
+.podium { grid-template-columns: repeat(var(--n, 8), minmax(0, 1fr)); }
+.final-bottom .podium { width: min(calc(var(--n, 8) * 166px), 100%); gap: 8px; }
+.stand.p7 .block { min-height: 62px; }
+.stand.p8 .block { min-height: 58px; }
+.block { padding: 7px 4px 8px; }
+.block small { font-size: 9px; }
+@media (min-width: 901px) {
+  .champ { height: calc(140px * var(--h, 1)); }
+  .stand.p1 .champ { height: calc(162px * var(--h, 1)); }
+}
+
+/* Eight rows in the voyage summary: slimmer rows, the quip on one line. */
+@media (min-width: 901px) {
+  .srows { gap: 5px; margin-top: 10px; }
+  .srow { grid-template-columns: 26px 34px minmax(0, 1.4fr) minmax(0, 1.1fr) auto; padding: 4px 10px; border-radius: 10px; }
+  .srow .pic { width: 34px; height: 34px; border-radius: 8px; }
+  .medal { font-size: 17px; }
+  .who { min-width: 0; }
+  .who b { font-size: 14px; }
+  .who q { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tot { display: flex; align-items: baseline; gap: 6px; justify-content: flex-end; }
+}

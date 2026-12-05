@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { MANAGER_IDS } from '../src/core/rules';
 import { STRATEGIES, simulate } from './support/sim';
+import { tableRates } from './support/crews';
 
 /**
- * Monte Carlo guard rails. Each scripted player takes one seat against the five computer rivals for
- * many five-voyage careers. A "fair share" win rate is one in six, about 17%.
+ * Monte Carlo guard rails. Each scripted player takes one seat against the seven computer rivals for
+ * many five-voyage careers. A "fair share" win rate is one in eight, 12.5%.
  * Print the full table with: npx vite-node tests/support/report.ts
  */
 const RUNS = 400;
@@ -33,4 +34,16 @@ describe('balance', () => {
     expect(r.portShare).toBeGreaterThan(0.3);
     expect(r.portShare).toBeLessThan(0.9);
   });
+});
+
+describe('balance at smaller tables', () => {
+  for (const size of [4, 6]) {
+    it(`holds at ${size} players (you plus random rivals)`, () => {
+      const fair = 1 / size;
+      const rates = (name: string) => Object.values(tableRates(name, size, 8, 30).rates);
+      expect(Math.max(...rates('alwaysPatch'))).toBeLessThan(0.05);
+      expect(Math.max(...rates('alwaysFix'))).toBeLessThan(0.55);
+      expect(Math.min(...rates('likeTravis'))).toBeGreaterThan(fair * 0.8);
+    });
+  }
 });

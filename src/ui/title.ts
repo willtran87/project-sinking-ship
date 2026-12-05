@@ -1,7 +1,7 @@
 import './title.css';
 import { PROFILES } from '../content/lines';
 import { TEMPERAMENTS } from '../core/rivals';
-import { MANAGER_IDS, type ManagerId } from '../core/rules';
+import { CREW_SIZES, MANAGER_IDS, type CrewSize, type ManagerId } from '../core/rules';
 import { music } from './music';
 import { waveWipe } from './wipe';
 import { isMuted, sfx, titleAudio, toggleMute } from './sound';
@@ -10,6 +10,14 @@ import { TitleSplashAnimator, titleFrame } from './TitleSplashAnimator';
 
 
 const PICK_KEY = 'ss_pfl_manager';
+const CREW_KEY = 'ss_pfl_crew';
+const CREW_WORDS: Record<CrewSize, string> = { 4: 'You + three rivals, drawn at random', 6: 'You + five rivals, drawn at random', 8: 'The other seven play against you' };
+
+/** The crew size picked last time, or the full table. */
+export function savedCrewSize(): CrewSize {
+  const n = Number(localStorage.getItem(CREW_KEY));
+  return (CREW_SIZES as readonly number[]).includes(n) ? (n as CrewSize) : 8;
+}
 /** Size of the menu on the 1600 x 900 design frame, relative to its natural CSS size. */
 const MENU_ZOOM = 1.26;
 
@@ -32,13 +40,14 @@ export class TitleScreen {
   private rootEl: HTMLElement;
   private animator: TitleSplashAnimator;
   private selectedId: ManagerId;
+  private crewSize: CrewSize = savedCrewSize();
   private artOnly = false;
   private launching = false;
   private intro = false;
 
   constructor(
     parent: HTMLElement,
-    private onStart: (id: ManagerId) => void,
+    private onStart: (id: ManagerId, crewSize: CrewSize) => void,
     private recordLine: () => string,
     private onTutorial: (id: ManagerId) => void = () => undefined,
   ) {
@@ -109,6 +118,14 @@ export class TitleScreen {
     this.render();
   }
 
+  private setCrewSize(n: CrewSize): void {
+    sfx.click();
+    if (n === this.crewSize) return;
+    this.crewSize = n;
+    localStorage.setItem(CREW_KEY, String(n));
+    this.render();
+  }
+
   private launch(): void {
     if (this.launching) return;
     this.launching = true;
@@ -117,7 +134,7 @@ export class TitleScreen {
     const go = () => {
       const id = this.selectedId;
       this.hide();
-      this.onStart(id);
+      this.onStart(id, this.crewSize);
     };
     // A wave rolls up over the screen; the game is swapped in while everything is under water.
     waveWipe(go, 'VOYAGE 1 OF 5', 'A fresh hull. For now.');
@@ -156,23 +173,9 @@ export class TitleScreen {
       }
       return;
     }
-    const idx = MANAGER_IDS.map((_, i) => String(i + 1)).indexOf(e.key);
-    if (idx >= 0) {
-      stop();
-      return this.select(MANAGER_IDS[idx]);
-    }
     if (e.key.toLowerCase() === 'm') {
       stop();
       return this.toggleSound();
-    }
-    if (e.key.toLowerCase() === 't') {
-      stop();
-      return this.openTutorial();
-    }
-    if (e.key === 'Enter' || e.key === ' ') {
-      if (document.activeElement?.tagName === 'BUTTON' || document.activeElement?.tagName === 'A') return;
-      stop();
-      this.launch();
     }
   }
 
@@ -196,7 +199,6 @@ export class TitleScreen {
         <b>START VOYAGE AS ${PROFILES[this.selectedId].name.toUpperCase()}</b>
         <span>${sub}</span>
       </div>
-      <kbd>ENTER</kbd>
     </button>`;
   }
 
@@ -209,12 +211,12 @@ export class TitleScreen {
         <button class="ts-pill-btn">✕ Back</button>
       </div>`;
     } else {
-      const portraits = MANAGER_IDS.map((id, i) => {
+      const portraits = MANAGER_IDS.map((id) => {
         const p = PROFILES[id];
         const on = id === this.selectedId;
         return `<button class="ts-portrait-tile ${on ? 'active' : ''}" data-portrait="${id}"
-            title="Play as ${p.name} [${i + 1}]" style="--mgr-col:${p.color}">
-          <div class="ts-pt-img-wrap"><img src="${p.portrait}" alt="${p.name}" /><span class="ts-pt-badge">${on ? '✓' : i + 1}</span></div>
+            title="Play as ${p.name}" style="--mgr-col:${p.color}">
+          <div class="ts-pt-img-wrap"><img src="${p.portrait}" alt="${p.name}" />${on ? '<span class="ts-pt-badge">✓</span>' : ''}</div>
           <b class="ts-pt-name">${p.name}</b>
           <span class="ts-pt-tag">${TEMPERAMENTS[id].title}</span>
           <span class="ts-pt-sub">${on ? '✓ Selected' : 'Select'}</span>
@@ -231,15 +233,21 @@ export class TitleScreen {
           <div class="ts-logo-sub"><span class="ts-sub-line"></span><span>LAST ONE DOWN</span><span class="ts-sub-line"></span></div>
         </div>
         <div class="ts-roster-box">
-          <div class="ts-roster-head"><span>CHOOSE MANAGER</span><span class="ts-roster-hint">The other five play against you</span></div>
+          <div class="ts-roster-head"><span>CHOOSE MANAGER</span><span class="ts-roster-hint">${CREW_WORDS[this.crewSize]}</span></div>
           <div class="ts-portrait-grid">${portraits}</div>
+          <div class="ts-crew-size" role="radiogroup" aria-label="Players">
+            <span class="ts-crew-label">PLAYERS</span>
+            ${CREW_SIZES.map(
+              (n) => `<button class="ts-crew-opt ${n === this.crewSize ? 'active' : ''}" data-crew="${n}" role="radio"
+                aria-checked="${n === this.crewSize}" title="You plus ${n - 1} ${n === 8 ? '' : 'random '}rivals">${n}</button>`,
+            ).join('')}
+          </div>
         </div>
         <div class="ts-menu-stack">
           ${this.ctaHtml('ts-btn-launch', 'Five voyages • ten minutes • richest wins')}
           <button class="ts-cta ts-cta-tutorial" id="ts-btn-tutorial">
             <span class="ts-cta-ico">📖</span>
             <div class="ts-cta-txt"><b>TUTORIAL</b><span>Learn to play in two minutes, hands-on</span></div>
-            <kbd>T</kbd>
           </button>
           <div class="ts-record">${this.recordLine()} · <a href="?daily">Daily voyage</a></div>
         </div>
@@ -315,6 +323,9 @@ export class TitleScreen {
     on('ts-btn-mute', () => this.toggleSound());
     on('ts-btn-launch', () => this.launch());
     on('ts-btn-tutorial', () => this.openTutorial());
+    this.rootEl.querySelectorAll<HTMLElement>('[data-crew]').forEach((el) => {
+      el.addEventListener('click', () => this.setCrewSize(Number(el.dataset.crew) as CrewSize));
+    });
 
     this.rootEl.querySelectorAll<HTMLElement>('[data-portrait]').forEach((el) => {
       el.addEventListener('mouseenter', () => this.animator.triggerCharacterBark(el.dataset.portrait as ManagerId));

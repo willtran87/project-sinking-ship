@@ -1,7 +1,7 @@
 /**
  * Patch / Fix / Leave: the whole rule set, with no rendering.
  *
- * Six managers sail together and vote on every leak.
+ * Four, six or all eight managers sail together and vote on every leak.
  *
  * One voyage:
  *  - A deck holds one leak card per room. Each turn the top card flips.
@@ -17,9 +17,9 @@
  *  - An empty deck means the ship makes port: everyone aboard banks their pay.
  */
 
-export type ManagerId = 'justin' | 'brian' | 'michael' | 'travis' | 'tim' | 'girish';
+export type ManagerId = 'justin' | 'brian' | 'michael' | 'travis' | 'tim' | 'girish' | 'jj' | 'evan';
 /** Everyone aboard, in seat order. */
-export const MANAGER_IDS: ManagerId[] = ['justin', 'brian', 'michael', 'travis', 'tim', 'girish'];
+export const MANAGER_IDS: ManagerId[] = ['justin', 'brian', 'michael', 'travis', 'tim', 'girish', 'jj', 'evan'];
 
 export type Choice = 'patch' | 'fix' | 'leave' | 'stay';
 export type RoomState = 'dry' | 'leaking' | 'patched' | 'fixed' | 'flooded';
@@ -63,6 +63,16 @@ export const TUNING = {
   /** Leaks the previous team already patched, per voyage (index 0 = first voyage). */
   legacyPatches: [0, 1, 1, 2, 2],
 };
+
+/** How many can sail: the player plus three, five or seven rivals. */
+export const CREW_SIZES = [4, 6, 8] as const;
+export type CrewSize = (typeof CREW_SIZES)[number];
+
+/** The player plus `size - 1` rivals drawn at random, in seat order. */
+export function pickCrew(me: ManagerId, size: number, rng: SeededRng): ManagerId[] {
+  const others = rng.shuffle(MANAGER_IDS.filter((id) => id !== me)).slice(0, Math.max(0, size - 1));
+  return MANAGER_IDS.filter((id) => id === me || others.includes(id));
+}
 
 export class SeededRng {
   private s: number;

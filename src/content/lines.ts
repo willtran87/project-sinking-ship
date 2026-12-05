@@ -1,4 +1,4 @@
-import type { ManagerId } from '../core/rules';
+import { MANAGER_IDS, type ManagerId } from '../core/rules';
 
 export interface ManagerProfile {
   name: string;
@@ -30,7 +30,7 @@ export const PROFILES: Record<ManagerId, ManagerProfile> = {
     color: '#a78bfa',
     portrait: 'assets/characters/michael.webp',
     height: 1,
-    pitch: 'Without him at the table, nobody bolts early and the votes stay six-way for longer.',
+    pitch: 'Without him at the table, one fewer bolts early and the votes stay crowded for longer.',
   },
   travis: {
     name: 'Travis',
@@ -52,6 +52,20 @@ export const PROFILES: Record<ManagerId, ManagerProfile> = {
     portrait: 'assets/characters/girish.webp',
     height: 1,
     pitch: 'Without him at the table, nobody is doing the maths. The rest vote on instinct.',
+  },
+  jj: {
+    name: 'JJ',
+    color: '#f87171',
+    portrait: 'assets/characters/jj.webp',
+    height: 1,
+    pitch: 'Without him at the table, the room votes as one more often.',
+  },
+  evan: {
+    name: 'Evan',
+    color: '#e2e8f0',
+    portrait: 'assets/characters/evan.webp',
+    height: 0.9,
+    pitch: 'Without him at the table, nobody is reading the room. The winning side loses a sure vote.',
   },
 };
 
@@ -371,17 +385,159 @@ export const LINES: Record<ManagerId, Record<LineKind, string[]>> = {
       'A satisfying result. Publishable.',
     ],
   },
+  jj: {
+    idle: [
+      'I don’t do consensus.',
+      'Rules are more like guidelines.',
+      'Everyone’s going left. I’m going right.',
+      'Process? Never heard of her.',
+      'I’ll make my own call, thanks.',
+      'Trust your gut. Mine’s never wrong.',
+    ],
+    paidPatch: [
+      'Went my own way. Got paid.',
+      'Told you the crowd was wrong.',
+      'Nobody saw that coming. Except me.',
+      'Against the grain, into the money.',
+    ],
+    paidFix: [
+      'Even rebels fix things sometimes.',
+      'Engineered it. On my terms.',
+      'Didn’t follow you. You followed me.',
+      'Right call. My call.',
+    ],
+    stiffed: [
+      'Outvoted. Still right.',
+      'The herd won. Shame.',
+      'Being early looks like being wrong.',
+      'I’ll take the loss. Not the memo.',
+    ],
+    leave: [
+      'Nobody tells me when to leave. Bye.',
+      'Going. On my own schedule.',
+      'Exit, stage left. Solo.',
+      'I’m out. Don’t follow me.',
+    ],
+    burst: [
+      'Now we’re flying.',
+      'Hold on. This is the fun bit.',
+      'Water? I’ve seen worse.',
+      'Steady. I’ve got a feeling.',
+    ],
+    sunk: [
+      'Went down doing it my way.',
+      'No regrets. Few lungs.',
+      'Glub. Worth it.',
+      'Last one aboard. By choice.',
+    ],
+    port: [
+      'Made it. Didn’t follow a single rule.',
+      'Told you. Instinct beats process.',
+      'Docked my way.',
+      'Not bad for a rule-breaker.',
+    ],
+  },
+  evan: {
+    idle: [
+      'I’ve modelled all {others} of you.',
+      'Give me a second. Done.',
+      'I already know how this vote goes.',
+      'I skipped a grade for this?',
+      'It’s a simple game, really.',
+      'I ran it in my head. Twice.',
+    ],
+    paidPatch: [
+      'As predicted. {Big} votes to {small}.',
+      'I just follow the majority. Early.',
+      'You are all very readable.',
+      'Paid again. It’s not luck.',
+    ],
+    paidFix: [
+      'Saw the swing coming a flip ago.',
+      'The room turned. So did I.',
+      'Right side, right time.',
+      'Correct. As usual.',
+    ],
+    stiffed: [
+      'That wasn’t in the model.',
+      'Wait. Who changed their vote?',
+      'JJ. It was JJ, wasn’t it.',
+      'An outlier. I’ll allow one.',
+    ],
+    leave: [
+      'I’ve solved it. Leaving now.',
+      'Nothing left worth predicting.',
+      'Optimal exit. Do keep up.',
+      'I’ll be on the chopper. Early.',
+    ],
+    burst: [
+      'I gave that sixty percent.',
+      'Called it. Nobody listened.',
+      'Yes, I’m the youngest. Still right.',
+      'That was on my whiteboard.',
+    ],
+    sunk: [
+      'I knew. I just hoped I was wrong.',
+      'Should have trusted my own maths.',
+      'Glub. Statistically embarrassing.',
+      'Noted for the post-mortem.',
+    ],
+    port: [
+      'Exactly as I calculated.',
+      'Home on schedule. My schedule.',
+      'Told you. Nobody asked, but still.',
+      'Ship floats. Hypothesis confirmed.',
+    ],
+  },
 };
 
-const lastLine: Partial<Record<string, string>> = {};
+const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+const NAME_PATTERNS = (Object.keys(PROFILES) as ManagerId[]).map((id) => [id, new RegExp(`\\b${PROFILES[id].name}\\b`)] as const);
 
-export function pickLine(id: ManagerId, kind: LineKind): string {
-  const pool = LINES[id][kind];
-  const key = `${id}:${kind}`;
-  const choices = pool.length > 1 ? pool.filter((l) => l !== lastLine[key]) : pool;
+/** Lines that name someone who is not on this voyage are left out. */
+const fitsCrew = (line: string, crew: readonly ManagerId[]): boolean =>
+  NAME_PATTERNS.every(([id, re]) => crew.includes(id) || !re.test(line));
+
+/**
+ * Fill in the head counts a line refers to: {others} is everyone else aboard, and {big} / {small}
+ * are the two sides of a typical split vote. A capital first letter capitalises the word.
+ */
+function fillCounts(line: string, crewSize: number): string {
+  const big = Math.floor(crewSize / 2) + 1;
+  const words: Record<string, number> = { others: crewSize - 1, big, small: crewSize - big };
+  return line.replace(/\{(\w+)\}/g, (all, key: string) => {
+    const n = words[key.toLowerCase()];
+    if (n === undefined) return all;
+    const w = NUMBER_WORDS[n] ?? String(n);
+    return key[0] === key[0].toUpperCase() ? w[0].toUpperCase() + w.slice(1) : w;
+  });
+}
+
+/** Lines that count heads only make sense with a few people still aboard. */
+const COUNT_LINE = /\{(others|big|small)\}/i;
+const MIN_FOR_COUNTS = 3;
+
+/** A line that names no manager and counts no heads: it suits any table. */
+export const isNeutral = (line: string): boolean =>
+  !COUNT_LINE.test(line) && NAME_PATTERNS.every(([, re]) => !re.test(line));
+
+/**
+ * A line from `pool` that suits this crew and differs from the one said last time. `aboard` is how
+ * many are still on the ship, which is what the head-count lines count.
+ */
+function pickFrom(pool: string[], key: string, last: Record<string, string>, crew: readonly ManagerId[], aboard: number): string {
+  const fitting = pool.filter((l) => fitsCrew(l, crew) && (aboard >= MIN_FOR_COUNTS || !COUNT_LINE.test(l)));
+  const usable = fitting.length ? fitting : pool.filter(isNeutral);
+  const choices = usable.length > 1 ? usable.filter((l) => l !== last[key]) : usable;
   const line = choices[Math.floor(Math.random() * choices.length)];
-  lastLine[key] = line;
-  return line;
+  last[key] = line;
+  return fillCounts(line, aboard);
+}
+
+const lastLine: Record<string, string> = {};
+
+export function pickLine(id: ManagerId, kind: LineKind, crew: readonly ManagerId[] = MANAGER_IDS, aboard = crew.length): string {
+  return pickFrom(LINES[id][kind], `${id}:${kind}`, lastLine, crew, aboard);
 }
 
 export const COACH = {
@@ -455,7 +611,7 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
       'I close deals, not leaks.',
       'The chopper has one good seat.',
       'Just keep the meter running.',
-      'I only need to beat you three.',
+      'I only need to beat the {others} of you.',
       'Everything is billable.',
       'Nice ship. Shame about the code.',
       'I will stay exactly as long as it pays.',
@@ -571,14 +727,77 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
       'Show your working.',
     ],
   },
+  jj: {
+    calm: [
+      'Whatever you lot vote, I’m voting the other way.',
+      'The crowd is usually late.',
+      'I don’t read memos. I write them, badly.',
+      'Safe is just slow with paperwork.',
+      'I fly by feel.',
+      'Show me a rule and I’ll show you a loophole.',
+      'Everyone agrees? Red flag.',
+      'I came aboard to shake things up.',
+    ],
+    tense: [
+      'Now it gets interesting.',
+      'The herd’s panicking. Good.',
+      'Trust me. Or don’t. I won’t.',
+      'I’ve got a hunch. Hold on.',
+      'Nobody else will make this call. I will.',
+      'Stay frosty.',
+    ],
+    doomed: [
+      'Everyone running? I’m staying.',
+      'Let the chopper fill up. I’m fine.',
+      'Last man on deck. Suits me.',
+      'Going down? Going out loud.',
+    ],
+    reply: [
+      'Says who?',
+      'Hard pass.',
+      'Watch me.',
+      'Not a chance.',
+      'Rules are for other people.',
+      'We’ll see.',
+    ],
+  },
+  evan: {
+    calm: [
+      'I can tell you how you’ll all vote.',
+      'It’s {big} to {small}. Again.',
+      'Brian is going to vibe code. Shocking.',
+      'I only back winners.',
+      'People are just functions with opinions.',
+      'I did this in my head on the gangway.',
+      'Majority is the only metric.',
+      'JJ is the only noise in my data.',
+    ],
+    tense: [
+      'The room is about to swing. Watch.',
+      'Tim will engineer. Michael will bolt.',
+      'I’d fix this one. So will you.',
+      'My model says somebody blinks.',
+      'Two of you are about to leave.',
+      'Don’t look at me. Look at the deck.',
+    ],
+    doomed: [
+      'It’s over. I knew two flips ago.',
+      'Take the money. That’s the answer.',
+      'There is no clever move left.',
+      'First one off wins. Excuse me.',
+    ],
+    reply: [
+      'I knew you’d say that.',
+      'Predictable.',
+      'Already accounted for.',
+      'Wrong, but nicely put.',
+      'Obviously.',
+      'I’m aware. I’m always aware.',
+    ],
+  },
 };
 
 const lastChat: Record<string, string> = {};
-export function pickChatter(id: ManagerId, mood: ChatMood): string {
-  const pool = CHATTER[id][mood];
-  const key = `${id}:${mood}`;
-  const choices = pool.filter((l) => l !== lastChat[key]);
-  const line = choices[Math.floor(Math.random() * choices.length)];
-  lastChat[key] = line;
-  return line;
+export function pickChatter(id: ManagerId, mood: ChatMood, crew: readonly ManagerId[] = MANAGER_IDS, aboard = crew.length): string {
+  return pickFrom(CHATTER[id][mood], `${id}:${mood}`, lastChat, crew, aboard);
 }

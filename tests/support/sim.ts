@@ -51,7 +51,7 @@ export interface SimResult {
 }
 
 /**
- * Play `runs` full careers with `strategy` in `seat` and computer rivals in the other five seats
+ * Play `runs` full careers with `strategy` in `seat` and computer rivals in the other seven seats
  * (or in the rest of `crew`, if a smaller one is named).
  */
 export function simulate(strategy: Strategy, seat: ManagerId, runs: number, seedBase = 1000, crew?: ManagerId[]): SimResult {

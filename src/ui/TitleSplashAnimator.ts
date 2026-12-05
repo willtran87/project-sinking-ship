@@ -250,6 +250,22 @@ const SPLASH_BANTER_LINES: Record<ManagerId, string[]> = {
     'Engineer first. Celebrate after.',
     'The bridge is mine to the end.',
     'Good crews fix. Great crews fix early.',
+    'Captain on deck. That’s me.',
+    'Who owns this leak? I do.',
+    'Stand-up is on the bridge.',
+    'We float on schedule.',
+    'Every leak gets a ticket.',
+    'Hold the line. And the backlog.',
+    'I’ve seen worse sprints.',
+    'No one bails on my watch.',
+    'The sea is a stakeholder.',
+    'Morale is a deliverable.',
+    'I asked for a status. Not a splash.',
+    'We’re listing. We’re also aligned.',
+    'That’s a P0 wave.',
+    'Chart the course. Ship the fix.',
+    'A calm captain, a calm crew.',
+    'She’s my ship. Bugs and all.',
   ],
   girish: [
     'Statistically, this is a mistake.',
@@ -284,6 +300,122 @@ const SPLASH_BANTER_LINES: Record<ManagerId, string[]> = {
     'I’ve read about ships like this.',
     'Quod erat demonstrandum.',
     'Consider the null hypothesis: we sink.',
+    'The base rate is poor.',
+    'Has anyone counted the deck?',
+    'Let me model that.',
+    'Greed is bad arithmetic.',
+    'Gut feeling is not a dataset.',
+    'There’s literature on this.',
+    'The numbers get my vote.',
+    'One in three. I checked.',
+    'Correlation. And also water.',
+    'The evidence is rising. Literally.',
+    'A leak fixed is a variable removed.',
+    'Define “afloat”.',
+    'I’m recalculating. Quietly.',
+    'Peer review would have caught this.',
+    'Sunk cost. In every sense.',
+    'Footnote: we’re sinking.',
+  ],
+  jj: [
+    'I don’t do consensus.',
+    'Rules are guidelines. Loose ones.',
+    'Everyone left? I go right.',
+    'Process? Never met her.',
+    'I fly by feel.',
+    'Trust the gut.',
+    'The crowd is usually late.',
+    'Safe is slow with paperwork.',
+    'Show me a rule. I’ll find the gap.',
+    'Everyone agrees? Red flag.',
+    'I came aboard to shake things up.',
+    'Nobody tells me when to jump.',
+    'I’ll make my own call.',
+    'Against the grain. Always.',
+    'Shades on. Doubts off.',
+    'The memo said no. Noted.',
+    'Who wrote these rules? Not me.',
+    'I’d rather be right alone.',
+    'Leaks? I live dangerously.',
+    'Let them panic. I’ll steer.',
+    'Permission? Overrated.',
+    'I don’t follow. I lead. Sideways.',
+    'Gut says stay.',
+    'The herd vibe codes. I don’t.',
+    'The herd engineers. I don’t.',
+    'Stay frosty, people.',
+    'I’ve got a hunch.',
+    'Lone wolf. Damp wolf.',
+    'Last on deck. By choice.',
+    'Let the chopper wait.',
+    'Hold my aviators.',
+    'Rules were made for this.',
+    'I break things. Then fix them.',
+    'No plan survives me.',
+    'Read the room? I rewrite it.',
+    'Bold beats right.',
+    'Nobody calls my moves.',
+    'Flying solo.',
+    'Out of the box. Into the water.',
+    'Consensus is a sinking ship.',
+    'I ignored the safety briefing.',
+    'That’s a hard pass.',
+    'Watch and learn.',
+    'Not my first storm.',
+    'I trust instinct, not dashboards.',
+    'Different call. Same paycheque.',
+    'Tell me I can’t. Go on.',
+    'Maverick mode: on.',
+  ],
+  evan: [
+    'I’ve modelled all of you.',
+    'It’s a simple game, really.',
+    'I ran it in my head. Twice.',
+    'I skipped a grade for this.',
+    'I know how you’ll vote.',
+    'Majority is the only metric.',
+    'You are all very readable.',
+    'Give me a second. Done.',
+    'Yes, I’m the youngest.',
+    'People are functions with opinions.',
+    'The room is about to swing.',
+    'It’s on my whiteboard.',
+    'I only back winners.',
+    'Brian will vibe code. Shocking.',
+    'I solved it on the gangway.',
+    'JJ is noise in my data.',
+    'Hypothesis: we float.',
+    'I did the reading. All of it.',
+    'Ask me anything. Go on.',
+    'That’s a three-variable problem.',
+    'My notebook agrees with me.',
+    'I’m not short. I’m efficient.',
+    'Fourteen degrees of list. I measured.',
+    'I predicted this conversation.',
+    'Correct. As usual.',
+    'Right side, right time.',
+    'I optimised the buffet queue.',
+    'There is a pattern. There’s always one.',
+    'Seven rivals. Seven models.',
+    'Check my working. You won’t.',
+    'I was told there’d be a lab.',
+    'Do keep up.',
+    'I’ve already finished.',
+    'That’s suboptimal. Sorry.',
+    'I can show my proof.',
+    'It converges. Eventually.',
+    'Statistically, I’m right.',
+    'I built a model of the model.',
+    'Homework? I assign it.',
+    'Three moves ahead. Minimum.',
+    'That’s just game theory.',
+    'I’ve seen this distribution.',
+    'The answer is on page one.',
+    'You’re all within tolerance.',
+    'I brought spare batteries.',
+    'Younger, yes. Wrong, no.',
+    'I pre-read the lifeboat manual.',
+    'My forecast: damp.',
   ],
 };
 
@@ -349,6 +481,9 @@ const PERIMETER_STATIONS = [
   { minX: 1164, maxX: 1226, y: 482, defaultFaceLeft: true },
   { minX: 1098, maxX: 1134, y: 524, defaultFaceLeft: true },
   { minX: 1244, maxX: 1272, y: 452, defaultFaceLeft: true },
+  { minX: 966, maxX: 996, y: 530, defaultFaceLeft: false },
+  // Behind the helipad by the foot of the chopper ladder (the old spot here hung off the deck's front edge).
+  { minX: 962, maxX: 992, y: 430, defaultFaceLeft: false },
 ];
 
 const EYE_COORDS: Record<
@@ -362,6 +497,8 @@ const EYE_COORDS: Record<
   tim: { lx: 43, lw: 7, rx: 56, rw: 7, ey: 27, lid: '#eba77f', lash: '#3b2114' },
   // Girish's eyes sit behind his glasses: the lids stay inside the lenses.
   girish: { lx: 44, lw: 8, rx: 57, rw: 7, ey: 31, lid: '#b0703f', lash: '#2a1810' },
+  jj: { lx: 43, lw: 7, rx: 57, rw: 6, ey: 25, lid: '#f0bb92', lash: '#4a2c1a' },
+  evan: { lx: 43, lw: 7, rx: 57, rw: 6, ey: 31, lid: '#f2c39f', lash: '#3a2418' },
 };
 
 /**
@@ -488,6 +625,38 @@ const RETORTS: Record<ManagerId, string[]> = {
     'Non sequitur.',
     'I’d want a source.',
     'Statistically unlikely.',
+  ],
+  jj: [
+    'Says who?',
+    'Hard pass.',
+    'Watch me.',
+    'Not a chance.',
+    'Rules are for you.',
+    'We’ll see.',
+    'Bold of you.',
+    'Nope.',
+    'I’ll go the other way.',
+    'Your call. Wrong one.',
+    'Mm. No.',
+    'Try me.',
+    'Noted. Ignored.',
+    'Hold my aviators.',
+  ],
+  evan: [
+    'I knew you’d say that.',
+    'Predictable.',
+    'Already accounted for.',
+    'Wrong, but nicely put.',
+    'Obviously.',
+    'I’m aware.',
+    'That’s in the model.',
+    'Statistically, no.',
+    'Called it.',
+    'Trivial.',
+    'I’m younger and right.',
+    'Check the whiteboard.',
+    'Seen it coming.',
+    'As expected.',
   ],
 };
 
@@ -1372,7 +1541,7 @@ export class TitleSplashAnimator {
     } else if (!this.dimmedPanelMode && !this.launchDiveActive) {
       this.banterCooldown -= dt;
       if (this.banterCooldown <= 0) {
-        const order: ManagerId[] = [this.selectedId, 'brian', 'tim', 'michael', 'girish', 'travis', 'justin'];
+        const order: ManagerId[] = [this.selectedId, 'brian', 'jj', 'tim', 'michael', 'evan', 'girish', 'travis', 'justin'];
         const pick = order[this.banterTurnIdx % order.length];
         this.banterTurnIdx++;
         this.triggerCharacterBark(pick);
@@ -1919,7 +2088,7 @@ export class TitleSplashAnimator {
 
   // ------------------------------------------------------------------ weather, light and ship details
 
-  /** Small signs of life: breath in the cold air, a lit phone, steam off a coffee. */
+  /** Small signs of life: breath in the cold air, a lit phone, a flipping notebook page, coffee steam, a paper plane, a whistled note, a glint. */
   private drawManagerLife(ctx: CanvasRenderingContext2D, t: number): void {
     if (this.launchDiveActive) return;
     ALL_MANAGER_IDS.forEach((id, idx) => {
@@ -1961,6 +2130,61 @@ export class TitleSplashAnimator {
           const sy = hb.headY + (50 - u * 22) * unit;
           ctx.fillStyle = `rgba(241, 245, 249, ${(1 - u) * 0.38})`;
           ctx.fillRect(Math.round(sx), Math.round(sy), 2, 3);
+        }
+      }
+      if (id === 'evan') {
+        // The wind catching a page of his notebook and flipping it.
+        const u = (t * 0.33 + 0.5) % 1;
+        if (u < 0.18) {
+          const a = u / 0.18;
+          const gx = hb.headX - dir * 6 * unit;
+          const gy = hb.headY + 58 * unit;
+          const lift = Math.sin(a * Math.PI);
+          ctx.fillStyle = `rgba(250, 240, 214, ${0.85 * lift})`;
+          ctx.fillRect(Math.round(gx + dir * (a * 8 - 4) * unit), Math.round(gy - lift * 6 * unit), Math.max(2, Math.round(4 * unit)), Math.max(2, Math.round(3 * unit)));
+        }
+      }
+      if (id === 'jj') {
+        // A paper plane he has folded from a memo, launched off the deck and gliding away downwind.
+        const u = (t * 0.16 + 0.35) % 1;
+        if (u < 0.55) {
+          const a = u / 0.55;
+          const px = hb.headX + dir * (14 + a * 150) * unit;
+          const py = hb.headY + (30 - Math.sin(a * Math.PI) * 26 + a * a * 40) * unit + Math.sin(a * 14) * 2;
+          const s = Math.max(2, Math.round(2.4 * unit));
+          const tip = dir;
+          ctx.fillStyle = `rgba(248, 250, 252, ${a < 0.85 ? 0.95 : (1 - a) / 0.15})`;
+          ctx.fillRect(Math.round(px), Math.round(py), s * 4, s);
+          ctx.fillRect(Math.round(px + (tip > 0 ? s * 2 : 0)), Math.round(py - s), s * 2, s);
+          ctx.fillStyle = `rgba(148, 163, 184, ${a < 0.85 ? 0.9 : (1 - a) / 0.15})`;
+          ctx.fillRect(Math.round(px + (tip > 0 ? 0 : s * 2)), Math.round(py + s), s * 2, s);
+        }
+      }
+      if (id === 'tim') {
+        // Whistling: a note drifts up from him now and then.
+        const u = (t * 0.22 + 0.6) % 1;
+        if (u < 0.45) {
+          const a = u / 0.45;
+          const nx = Math.round(hb.headX + dir * (16 + a * 10) * unit + Math.sin(a * 6) * 3);
+          const ny = Math.round(hb.headY + (14 - a * 26) * unit);
+          const px = Math.max(2, Math.round(3 * unit));
+          ctx.fillStyle = `rgba(253, 230, 138, ${(1 - a) * 0.9})`;
+          ctx.fillRect(nx, ny + px * 2, px * 2, px);
+          ctx.fillRect(nx + px, ny, px, px * 3);
+          ctx.fillRect(nx + px * 2, ny, px, px);
+        }
+      }
+      if (id === 'girish') {
+        // The deck lights catch his glasses.
+        const u = (t * 0.18 + 0.1) % 1;
+        if (u < 0.12) {
+          const a = Math.sin((u / 0.12) * Math.PI);
+          const gx = Math.round(hb.headX + dir * 4 * unit);
+          const gy = Math.round(hb.headY + 31 * unit);
+          const arm = Math.max(2, Math.round(7 * unit * a));
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.85 * a})`;
+          ctx.fillRect(gx - arm, gy, arm * 2 + 1, 1);
+          ctx.fillRect(gx, gy - arm, 1, arm * 2 + 1);
         }
       }
     });

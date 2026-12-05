@@ -26,7 +26,7 @@ export class EndScene {
   constructor() {
     this.canvas.className = 'end-scene';
     this.canvas.setAttribute('aria-hidden', 'true');
-    this.parallax.showRescueShip = false;
+    this.parallax.showFlare = false;
     // A version of the ship with her whole hull drawn and no painted sea stuck to it, so she can be
     // lifted and tilted clear of the water.
     this.ship.src = 'assets/world/end_ship.png';

@@ -1,6 +1,6 @@
 # S.S. Synergy: Last One Down
 
-A ten-minute push-your-luck game. You are one of six engineering managers on an AI-hyped cruise ship that is taking on water. Vibe coding pays now and comes back worse. Real engineering pays less and lasts. Get rich, then resign before she sinks.
+A ten-minute push-your-luck game. You are one of eight engineering managers on an AI-hyped cruise ship that is taking on water. Vibe coding pays now and comes back worse. Real engineering pays less and lasts. Get rich, then resign before she sinks.
 
 **Play it in your browser:** https://willtran87.github.io/project-sinking-ship/
 
@@ -24,18 +24,20 @@ A career is five voyages. The richest manager at the end wins.
 - **Later voyages pay more** (up to double on the fifth) and start with leaks the last team already vibe-coded.
 - **The deck is open information:** the top bar shows how many cards are left, how many are vibe-coded leaks, and the chance the next flip is a burst.
 
-### The six managers
+### The eight managers
 
-All six sail on every voyage. You play one; the computer plays the other five. Each rival has a tell:
+You play one; the computer plays the rest. Pick the table size on the title screen: **4 players** (you plus three rivals drawn at random), **6 players** (you plus five), or **8** (everyone). A smaller table is redrawn for every career, and the daily voyage draws the same rivals for everyone who picks the same manager and size. Each rival has a tell:
 
 | Manager | Tell |
 | --- | --- |
 | **Justin**, the Reluctant | Votes Engineer early, well before the ship is in danger. |
 | **Brian**, the Hype Man | Votes Vibe Code almost every time, even when it dooms the ship. Stays too long. |
 | **Michael**, the Closer | Engineers only to save his own skin. Resigns at the first burst. |
-| **Travis**, the Steady Hand | Vibe codes while there is room, engineers when one more would doom the ship. Last to resign. |
+| **Travis**, the Steady Hand | Vibe codes while it is safe; engineers when one more would doom her. Last to resign. |
 | **Tim**, the Captain | Engineers early to keep her afloat and never leaves her. If she sinks, he sinks with her. |
-| **Girish**, the Intellectual | Does the maths and never wavers. Engineers only when one more would doom her; resigns once the odds turn. |
+| **Girish**, the Intellectual | Does the maths. Engineers only when one more would doom her; resigns once the odds turn. |
+| **JJ**, the Maverick | Often votes against the crowd. Stays aboard long after others bolt. |
+| **Evan**, the Brain | Works out how everyone will vote and joins the winning side. Cautious: resigns early. |
 
 ### Controls
 
@@ -62,6 +64,12 @@ Print the full balance table (each scripted strategy in each seat, 1,500 careers
 npx vite-node tests/support/report.ts
 ```
 
+Print the same summary at 4, 6 and 8 players, with rivals drawn at random:
+
+```bash
+npx vite-node tests/support/crew-report.ts
+```
+
 ### Project layout
 
 ```
@@ -83,22 +91,24 @@ tests/
   balance.test.ts    Monte Carlo guard rails
   support/sim.ts     scripted players used by the balance tests
   support/report.ts  prints the balance table
+  support/crews.ts   win rates at a smaller table, with rivals drawn at random
+  support/crew-report.ts  prints them for 4, 6 and 8 players
 docs/
   game-mechanics-research.md   the research behind this design
 ```
 
 ### Balance at a glance
 
-From `tests/support/report.ts`, against the five computer rivals (a fair share is one in six, about 17%):
+Career win rates for a scripted player, across every seat. The 8-player column is from `tests/support/report.ts`; the 4- and 6-player columns are from `tests/support/crew-report.ts`, with rivals drawn at random. A fair share is one in four, one in six or one in eight.
 
-| How you play | Career win rate |
-| --- | --- |
-| Always vibe code, never resign | 0% |
-| Always vibe code, resign at the last moment | 0% |
-| Always engineer | 21 to 43% |
-| Vote the way Travis does | 26 to 38% |
+| How you play | 4 players | 6 players | 8 players |
+| --- | --- | --- | --- |
+| Always vibe code, never resign | 0% | 0% | 0% |
+| Always vibe code, resign at the last moment | — | — | 0% |
+| Always engineer | 37 to 47% | 21 to 33% | 33 to 38% (18% in Tim's seat) |
+| Vote the way Travis does | 29 to 43% | 27 to 33% | 22 to 37% |
 
-About five in six voyages make port with someone aboard, a voyage lasts about ten flips, and the average voyage sees two bursts. The computer managers are not evenly matched with each other: Travis wins the most all-computer careers, then Girish and Tim, and Brian almost none.
+At the full table about four in five voyages make port with someone aboard, a voyage lasts about ten flips, and the average voyage sees two bursts. Smaller tables sink more often: an all-computer voyage makes port about two times in three with four players. The computer managers are not evenly matched with each other: Travis wins the most all-computer careers (37% at eight), then Evan (23%), and Brian and JJ almost none.
 
 ## The earlier tactical game
 

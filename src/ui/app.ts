@@ -6,7 +6,10 @@ import {
   ROOM_BY_ID,
   SeededRng,
   TUNING,
+  CREW_SIZES,
+  pickCrew,
   type Choice,
+  type CrewSize,
   type ManagerId,
   type TurnRecord,
   type Voyage,
@@ -20,7 +23,7 @@ import { roomArt } from './assets';
 import { Tutorial } from './tutorial';
 import { isWiping, waveWipe } from './wipe';
 import { isMuted, sfx, toggleMute } from './sound';
-import { TitleScreen } from './title';
+import { TitleScreen, savedCrewSize } from './title';
 
 type Phase = 'title' | 'tutorial' | 'choose' | 'reveal' | 'watch' | 'summary' | 'final';
 
@@ -40,7 +43,7 @@ const money = (k: number): string => {
   return a >= 1000 ? `${sign}$${(a / 1000).toFixed(a % 1000 === 0 ? 1 : 2)}M` : `${sign}$${a}K`;
 };
 /** Height in pixels of each manager's seated sprite, which sets their size in the chopper door. */
-const SEAT_HEIGHT: Record<ManagerId, number> = { justin: 435, brian: 435, michael: 414, travis: 417, tim: 419, girish: 414 };
+const SEAT_HEIGHT: Record<ManagerId, number> = { justin: 435, brian: 435, michael: 414, travis: 417, tim: 419, girish: 414, jj: 408, evan: 382 };
 
 /** A line for the caption in the water before each voyage. */
 const VOYAGE_LINE = ['A fresh hull. For now.', 'The pay goes up. So does the water.', 'Half way. Mind the tape.', 'Big money. Old leaks.', 'Last voyage. Richest off the ship wins.'];
@@ -62,6 +65,15 @@ const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'
  */
 const breathDelay = (seat: number): string =>
   `animation-delay:-${(performance.now() / 1000 + seat * 0.8).toFixed(2)}s`;
+/**
+ * Where seat `i` of `n` stands on the top deck, as a percentage across. A full table of eight fills
+ * the deck at 8% spacing; a smaller crew spreads out a little and stays centred on the same span.
+ */
+const deckLeft = (i: number, n: number): number => {
+  const span = 56;
+  const step = n > 1 ? Math.min(14, span / (n - 1)) : 0;
+  return 2 + (span - step * (n - 1)) / 2 + i * step;
+};
 const names = (ids: ManagerId[], me: ManagerId): string =>
   ids.map((id) => (id === me ? 'You' : PROFILES[id].name)).join(', ').replace(/, ([^,]*)$/, ' and $1');
 
@@ -89,6 +101,8 @@ function pickSeed(): { seed: number; label: string } {
 export class App {
   private phase: Phase = 'title';
   private me: ManagerId = 'justin';
+  /** How many sail each career: the player plus random rivals, or the full table of eight. */
+  private crewSize: CrewSize = savedCrewSize();
   private career!: Career;
   /** The managers sailing this career, in seat order. */
   private get crew(): ManagerId[] {
@@ -129,7 +143,10 @@ export class App {
     window.addEventListener('keydown', (e) => this.onKey(e));
     this.title = new TitleScreen(
       document.body,
-      (id) => this.startCareer(id),
+      (id, size) => {
+        this.crewSize = size;
+        this.startCareer(id);
+      },
       () => {
         const s = this.stats;
         return s.careers ? `Careers ${s.careers} · Wins ${s.wins} · Best ${money(s.bestK)}` : 'No careers played yet';
@@ -156,7 +173,9 @@ export class App {
     const who = q.get('as') as ManagerId | null;
     if ((kind !== 'victory' && kind !== 'defeat') || !who || !MANAGER_IDS.includes(who)) return false;
     this.me = who;
-    this.career = new Career(20261204);
+    const asked = Number(q.get('crew'));
+    const size = (CREW_SIZES as readonly number[]).includes(asked) ? asked : MANAGER_IDS.length;
+    this.career = new Career(20261204, pickCrew(who, size, new SeededRng(size)));
     this.rng = new SeededRng(7);
     while (!this.career.finished) {
       const v = this.career.nextVoyage();
@@ -195,7 +214,7 @@ export class App {
     const { seed, label } = pickSeed();
     this.me = me;
     this.seedLabel = label;
-    this.career = new Career(seed);
+    this.career = new Career(seed, pickCrew(me, this.crewSize, new SeededRng(seed ^ 0x2c1b3c6d)));
     this.rng = new SeededRng(seed ^ 0x5bd1e995);
     sfx.click();
     this.startVoyage();
@@ -231,7 +250,12 @@ export class App {
   }
 
   private say(id: ManagerId, kind: LineKind): void {
-    this.speech[id] = pickLine(id, kind);
+    this.speech[id] = pickLine(id, kind, this.crew, this.aboardCount());
+  }
+
+  /** How many are still on the ship, for lines that count heads. */
+  private aboardCount(): number {
+    return this.v ? this.v.aboard.length : this.crew.length;
   }
 
   private choose(c: Choice): void {
@@ -453,14 +477,14 @@ export class App {
     const id = hand.dataset.id as ManagerId;
     this.lastTalker = id;
     const mood = isDoomed(this.v) ? 'doomed' : this.v.bursts > 0 ? 'tense' : 'calm';
-    this.speak(hand, pickChatter(id, mood), 2900);
+    this.speak(hand, pickChatter(id, mood, this.crew, this.aboardCount()), 2900);
     const others = hands.filter((h) => h !== hand);
     if (others.length && Math.random() < 0.45) {
       const other = others[Math.floor(Math.random() * others.length)];
       // The answer waits until the first bubble has gone, so only one is ever on screen.
       window.setTimeout(() => {
         if (other.isConnected && !this.root.querySelector('.dsay')) {
-          this.speak(other, pickChatter(other.dataset.id as ManagerId, 'reply'), 2000);
+          this.speak(other, pickChatter(other.dataset.id as ManagerId, 'reply', this.crew, this.aboardCount()), 2000);
         }
       }, 3150);
     }
@@ -664,7 +688,7 @@ export class App {
       const lost = (voted && this.rec?.paidK[id] === 0) || this.rec?.kind === 'burst' || v.current?.kind === 'burst';
       const mood = voted && this.rec?.paidK[id] ? 'cheer' : lost ? 'slump' : '';
       const pose = mood === 'cheer' ? 'win' : mood === 'slump' ? 'sad' : '0';
-      return `<div class="deckhand ${id === this.me ? 'me' : ''} ${mood}" data-id="${id}" style="--c:${PROFILES[id].color};--h:${PROFILES[id].height};--i:${i};left:${3 + i * 10.6}%">
+      return `<div class="deckhand ${id === this.me ? 'me' : ''} ${mood}" data-id="${id}" style="--c:${PROFILES[id].color};--h:${PROFILES[id].height};--i:${i};left:${deckLeft(i, this.crew.length)}%">
         ${voted ? `<i class="vb v-${voted}" style="animation-delay:${i * 0.16}s">${VOTE_ICON[voted]}</i>` : ''}
         <img src="assets/sprites/${id}_${pose}.png" alt="" /><span>${id === this.me ? 'YOU' : PROFILES[id].name}</span></div>`;
     }).join('');
@@ -679,7 +703,7 @@ export class App {
     const leaving = (this.rec?.leavers ?? [])
       .map((id) => {
         const i = this.crew.indexOf(id);
-        return `<div class="deckhand leaving ${id === this.me ? 'me' : ''}" style="--c:${PROFILES[id].color};--h:${PROFILES[id].height};left:${3 + i * 10.6}%">
+        return `<div class="deckhand leaving ${id === this.me ? 'me' : ''}" style="--c:${PROFILES[id].color};--h:${PROFILES[id].height};left:${deckLeft(i, this.crew.length)}%">
           <img src="assets/sprites/${id}_1.png" alt="" /><span>${id === this.me ? 'YOU' : PROFILES[id].name}</span></div>`;
       })
       .join('');
@@ -711,7 +735,7 @@ export class App {
           ${jolt ? '<i class="hullsplash l"></i><i class="hullsplash r"></i><i class="groan"></i>' : ''}
         </section>
         ${v.outcome === 'sunk' ? '<div class="sunkspot"><i></i><i></i></div>' : ''}
-        <aside class="crew">${crew}</aside>
+        <aside class="crew" style="--n:${this.crew.length}">${crew}</aside>
       </main>
       <footer class="prompt">${this.promptHtml(meState.payK)}</footer>
       ${this.phase === 'summary' ? this.summaryHtml() : ''}
@@ -953,7 +977,7 @@ export class App {
     const place = rank.indexOf(this.me) + 1;
     const total = this.career.totals[this.me];
     const won = this.wonLast;
-    const ord = ['1st', '2nd', '3rd', '4th', '5th', '6th'][place - 1];
+    const ord = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'][place - 1];
     const leader = rank[0];
     // Podium order on screen: second, first, third, then the rest. The winner celebrates; the rest are beaten.
     const stand = [1, 0, ...rank.map((_, r) => r).slice(2)]
@@ -981,7 +1005,7 @@ export class App {
         <em>${line}</em>
       </div>
       <div class="final-bottom">
-        <div class="podium">${stand}</div>
+        <div class="podium" style="--n:${this.crew.length}">${stand}</div>
         <div class="final-actions">
           <button class="choice go" data-act="again"><kbd>Space</kbd><b>PLAY AGAIN</b><span>Same manager, new voyages</span></button>
           <button class="choice leave" data-act="title"><b>CHANGE MANAGER</b><span>Back to the title</span></button>
