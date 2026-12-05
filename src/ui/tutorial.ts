@@ -183,7 +183,7 @@ export class Tutorial {
     const haz = TUNING.hazardPerBurst;
     const hl = TUNING.maxHull;
     const name = (id: ManagerId) => `<b style="color:${PROFILES[id].color}">${PROFILES[id].name}</b>`;
-    const VC = '<b class="c-patch">Vibe Code</b>';
+    const VC = '<b class="c-patch">Vibe</b>';
     const EN = '<b class="c-fix">Engineer</b>';
     const RS = '<b class="c-leave">Resign</b>';
 
@@ -234,7 +234,7 @@ export class Tutorial {
           `Here is the catch: <b>only the winning side gets paid</b>. Vote with the losers and you earn nothing this turn. A <b>tie goes to Engineer</b>.`,
         ],
         points: [
-          `Try both buttons. ${listOf(patchRivals, name)} will vote Vibe Code; ${listOf(fixRivals, name)} will Engineer.`,
+          `Try both buttons. ${listOf(patchRivals, name)} will vote Vibe; ${listOf(fixRivals, name)} will Engineer.`,
           `Winning matters more than being right: vote where the room is going.`,
         ],
         stage: () => {
@@ -258,27 +258,27 @@ export class Tutorial {
             .join('');
           const result = v
             ? `<div class="tally">
-                <div class="side patch ${fixWins ? 'lose' : 'win'}"><b>${patchers.length}</b><span>🤖 VIBE CODE</span><div class="faces">${faces(patchers)}</div></div>
+                <div class="side patch ${fixWins ? 'lose' : 'win'}"><b>${patchers.length}</b><span>🤖 VIBE</span><div class="faces">${faces(patchers)}</div></div>
                 <div class="side fix ${fixWins ? 'win' : 'lose'}"><b>${fixers.length}</b><span>🔧 ENGINEER</span><div class="faces">${faces(fixers)}</div></div>
               </div>
               <p class="tverdict ${fixWins ? 'fix' : 'patch'}">${
                 fixWins
-                  ? `<b>Tied ${half}–${half}, so Engineer wins.</b> ${listOf([me, ...fixRivals], (id) => (id === me ? 'You' : PROFILES[id].name))} get +${money(F)}. The ${patchRivals.length === 1 ? 'one' : word(patchRivals.length)} who voted Vibe Code get${patchRivals.length === 1 ? 's' : ''} nothing.`
-                  : `<b>Vibe Code wins ${half + 1}–${half - 1}.</b> You and ${word(patchRivals.length)} other${patchRivals.length === 1 ? '' : 's'} get +${money(P)}. ${fixNames} voted Engineer and get${fixRivals.length === 1 ? 's' : ''} nothing.`
+                  ? `<b>Tied ${half}–${half}, so Engineer wins.</b> ${listOf([me, ...fixRivals], (id) => (id === me ? 'You' : PROFILES[id].name))} get +${money(F)}. The ${patchRivals.length === 1 ? 'one' : word(patchRivals.length)} who voted Vibe get${patchRivals.length === 1 ? 's' : ''} nothing.`
+                  : `<b>Vibe wins ${half + 1}–${half - 1}.</b> You and ${word(patchRivals.length)} other${patchRivals.length === 1 ? '' : 's'} get +${money(P)}. ${fixNames} voted Engineer and get${fixRivals.length === 1 ? 's' : ''} nothing.`
               }</p>`
             : `<p class="tverdict wait">Pick a vote to see how it plays out.</p>`;
           return `<div class="tscene s-vote" data-k="${this.replay}">
             <div class="tcrew">${figures}</div><div class="tplanks"></div>
             ${result}
             <div class="tbtns">
-              <button class="choice patch ${v === 'patch' ? 'picked' : ''}" data-t="vote" data-v="patch"><i class="ico">🤖</i><b>VIBE CODE</b><span>+${money(P)} if it wins</span></button>
+              <button class="choice patch ${v === 'patch' ? 'picked' : ''}" data-t="vote" data-v="patch"><i class="ico">🤖</i><b>VIBE</b><span>+${money(P)} if it wins</span></button>
               <button class="choice fix ${v === 'fix' ? 'picked' : ''}" data-t="vote" data-v="fix"><i class="ico">🔧</i><b>ENGINEER</b><span>+${money(F)} if it wins</span></button>
             </div>
           </div>`;
         },
       },
       {
-        kicker: 'LESSON 3 · VIBE CODE',
+        kicker: 'LESSON 3 · VIBE',
         title: 'Fast money on borrowed time.',
         body: [
           `If ${VC} wins, the AI slaps a patch on the leak and everyone who voted for it is paid <b>${money(P)}</b>, twice what a real fix pays.`,
@@ -414,7 +414,7 @@ export class Tutorial {
           `Each voyage pays more than the last, and each starts in worse shape: the previous crew's vibe-coded leaks are <b>already in the deck</b>, amber from the first card.`,
           `Money you bank carries over. Money you lose with a sunk ship does not. After voyage ${TUNING.voyages}, the richest manager wins.`,
         ],
-        points: [`Keys: <kbd>1</kbd> Vibe Code · <kbd>2</kbd> Engineer · <kbd>3</kbd> Resign · <kbd>Space</kbd> next card · <kbd>M</kbd> sound.`, `That is everything. Good luck out there.`],
+        points: [`Keys: <kbd>1</kbd> Vibe · <kbd>2</kbd> Engineer · <kbd>3</kbd> Resign · <kbd>Space</kbd> next card · <kbd>M</kbd> sound.`, `That is everything. Good luck out there.`],
         stage: () => `<div class="tscene s-career">
           <div class="tvoy head"><span>VOYAGE</span><span>PAY</span><span>LEAKS ALREADY VIBE-CODED</span></div>
           ${Array.from({ length: TUNING.voyages }, (_, i) => {

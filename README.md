@@ -1,14 +1,14 @@
-# S.S. Synergy: Last One Down
+# Large Leakage Model
 
-A ten-minute push-your-luck game. You are one of eight engineering managers on an AI-hyped cruise ship that is taking on water. Vibe coding pays now and comes back worse. Real engineering pays less and lasts. Get rich, then resign before she sinks.
+A ten-minute push-your-luck game. You are one of eight engineering managers on the S.S. Synergy, an AI-hyped cruise ship that is taking on water. Vibe coding pays now and comes back worse. Real engineering pays less and lasts. Get rich, then resign before she sinks.
 
 **Play it in your browser:** https://willtran87.github.io/project-sinking-ship/
 
 ## How to play
 
-1. Each turn a leak appears in one of the nine rooms. Everyone secretly votes **Vibe Code**, **Engineer** or **Resign**.
+1. Each turn a leak appears in one of the nine rooms. Everyone secretly votes **Vibe**, **Engineer** or **Resign**.
 2. **The majority decides, and only the winning side is paid.** Ties go to Engineer.
-   - **Vibe Code** pays `$100K`. The leak goes back in the deck.
+   - **Vibe** pays `$100K`. The leak goes back in the deck.
    - **Engineer** pays `$35K`. The leak is gone for good.
    - **Resign** banks everything you have earned this voyage and takes you off the ship.
 3. A vibe-coded leak that comes back **bursts**: the room floods, the hull loses a point, and everyone aboard loses 40% of their unbanked pay. Then everyone picks **Stay** or **Resign**.
@@ -26,7 +26,7 @@ A career is five voyages. The richest manager at the end wins.
 
 ### The eight managers
 
-You play one; the computer plays the rest. Pick the table size on the title screen: **4 players** (you plus three rivals drawn at random), **6 players** (you plus five), or **8** (everyone). A smaller table is redrawn for every career, and the daily voyage draws the same rivals for everyone who picks the same manager and size. Each rival has a tell:
+You play one; the computer plays the rest. Pick the table size on the title screen: **4 players** (you plus three rivals drawn at random), **6 players** (you plus five), or **8** (everyone). A smaller table is redrawn for every career. Each rival has a tell:
 
 | Manager | Tell |
 | --- | --- |
@@ -41,13 +41,13 @@ You play one; the computer plays the rest. Pick the table size on the title scre
 
 ### Controls
 
-- **`1` / `V`** Vibe Code (or Stay after a burst) · **`2` / `E`** Engineer · **`3` / `R`** Resign
+- **`1` / `V`** Vibe (or Stay after a burst) · **`2` / `E`** Engineer · **`3` / `R`** Resign
 - **`Space`** next card, skip the rest of a voyage you have resigned from, continue · **`M`** sound on/off
 - Everything is also clickable.
 
-### Seeded voyages
+### Replaying a career
 
-Add `?daily` to the URL for the day's shared seed, or `?seed=1234` to replay a specific career. Your career count, wins and best total are kept in this browser's `localStorage` only.
+Add `?seed=1234` to the URL to replay a specific career exactly. Your career count, wins and best total are kept in this browser's `localStorage` only.
 
 ## Development
 
