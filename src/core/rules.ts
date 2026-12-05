@@ -56,7 +56,7 @@ export const TUNING = {
   voyages: 5,
   maxHull: 3,
   patchPayK: 100,
-  fixPayK: 35,
+  fixPayK: 45,
   /** Hazard Pay: everything pays this much more per burst so far. */
   hazardPerBurst: 0.3,
   /** Share of unbanked voyage pay everyone aboard loses when a patch bursts. */
@@ -64,7 +64,7 @@ export const TUNING = {
   /** Later voyages pay more. */
   voyagePayStep: 0.25,
   /** Leaks the previous team already patched, per voyage (index 0 = first voyage). */
-  legacyPatches: [0, 1, 1, 2, 2],
+  legacyPatches: [0, 0, 1, 1, 1],
 };
 
 /** How many can sail: the player plus three, five or seven rivals. */

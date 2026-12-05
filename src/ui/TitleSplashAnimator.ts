@@ -520,17 +520,25 @@ export const FRAME_H = 900;
 /** Scene pixels per design pixel: how tightly the camera sits on the ship. */
 const CAMERA_ZOOM = 1.0;
 
+/** Most of the frame's width that may be cropped to fill a window taller than 16:9. */
+const MAX_SIDE_CROP = 0.1;
+
 /**
- * Where the design frame sits in a window of this size, and how much it is scaled. Centred across,
- * but anchored to the bottom: in a window taller than 16:9 the extra height goes to the sky (which
- * extends upwards with more stars) rather than leaving an empty band under the waves.
+ * Where the design frame sits in a window of this size, and how much it is scaled. Anchored to the
+ * bottom, so the waves always meet the ship feed. In a window taller than 16:9 the frame is scaled up
+ * to fill more of the height, cropping up to a tenth of its width off the left (behind the menu, so
+ * the helicopter on the right is never cut); any height still left over goes to the sky.
+ * `x` is negative when the left is cropped.
  */
 export function titleFrame(cssW: number, cssH: number): { fixed: boolean; scale: number; x: number; y: number } {
-  const scale = Math.min(cssW / FRAME_W, cssH / FRAME_H);
+  const byWidth = cssW / FRAME_W;
+  const byHeight = cssH / FRAME_H;
+  const tall = byHeight > byWidth;
+  const scale = tall ? Math.min(byHeight, byWidth / (1 - MAX_SIDE_CROP)) : byHeight;
   return {
     fixed: cssW >= 820 && cssW >= cssH,
     scale,
-    x: (cssW - FRAME_W * scale) / 2,
+    x: tall ? cssW - FRAME_W * scale : (cssW - FRAME_W * scale) / 2,
     y: cssH - FRAME_H * scale,
   };
 }

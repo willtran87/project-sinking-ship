@@ -131,8 +131,10 @@ describe('a voyage', () => {
 
   it('starts later voyages with leaks the last team already patched', () => {
     expect(new Voyage(3, 1).patched.size).toBe(0);
-    expect(new Voyage(3, 2).patched.size).toBe(1);
-    expect(new Voyage(3, 5).patched.size).toBe(2);
+    for (let n = 1; n <= TUNING.voyages; n++) {
+      expect(new Voyage(3, n).patched.size).toBe(TUNING.legacyPatches[n - 1]);
+    }
+    expect(new Voyage(3, TUNING.voyages).patched.size).toBeGreaterThan(0);
   });
 
   it('reports the burst odds from the deck', () => {

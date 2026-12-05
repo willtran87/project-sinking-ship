@@ -20,8 +20,14 @@ export interface Temperament {
   /** Chance, on each vote, to work out how the others will vote and join the side that will be paid. */
   readsRoom?: number;
   /** When they vote Vibe, the chance each other computer manager voting Engineer is talked round. */
-  hype?: number;  /** Chance to vote Engineer when Engineer looks set to win anyway, so a vote that changes nothing still gets paid. */
+  hype?: number;
+  /** Chance to vote Engineer when Engineer looks set to win anyway, so a vote that changes nothing still gets paid. */
   joinsLandslides?: number;
+  /**
+   * "Doom and dash": while holding pay, the chance to vote Vibe on the leak that would doom the ship,
+   * meaning to resign before it bursts (their nerve decides when). One attempt a voyage.
+   */
+  dashes?: number;
 }
 
 export const TEMPERAMENTS: Record<ManagerId, Temperament> = {
@@ -42,6 +48,7 @@ export const TEMPERAMENTS: Record<ManagerId, Temperament> = {
     wobble: 0.6,
     hype: 0.2,
     joinsLandslides: 0.75,
+    dashes: 1,
   },
   michael: {
     title: 'The Closer',
@@ -77,12 +84,13 @@ export const TEMPERAMENTS: Record<ManagerId, Temperament> = {
   },
   jj: {
     title: 'The Maverick',
-    tell: 'Now and then votes against the crowd to get things moving. Stays aboard to finish the job.',
+    tell: 'Now and then votes against the crowd, even to doom her for the payout. Stays to finish the job.',
     nerve: 1.3,
     fixSlack: 0,
     habitFix: 0,
     wobble: 0,
     contrarian: 0.1,
+    dashes: 1,
   },
   evan: {
     title: 'The Brain',
@@ -175,8 +183,15 @@ export function decideRival(v: Voyage, id: ManagerId, rng: SeededRng, playLike: 
 
   const jitter = 0.8 + rng.next() * 0.4;
   if (wouldLeave(v, id, playLike, jitter)) return 'leave';
+  const holding = v.managers[id].payK > 0;
   if (kind === 'burst') return 'stay';
 
+  // Doom and dash: take the money on the leak that seals the ship's fate, and be gone before it bursts.
+  // One attempt a voyage: once outvoted on a Vibe vote here, they stop trying.
+  if (t.dashes && holding && !isDoomed(v) && slackOf(v) - 1 <= 0) {
+    const triedAlready = v.log.some((r) => r.choices[id] === 'patch' && r.result === 'fixed');
+    if (!triedAlready && rng.next() < t.dashes) return 'patch';
+  }
   if (t.joinsLandslides && engineerWinsAnyway(v, id) && rng.next() < t.joinsLandslides) return 'fix';
   if (t.contrarian && rng.next() < t.contrarian) return againstRoom(v, id);
   if (t.readsRoom && rng.next() < t.readsRoom) return readRoom(v, id, playLike);

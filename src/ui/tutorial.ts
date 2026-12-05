@@ -299,13 +299,13 @@ export class Tutorial {
       },
       {
         kicker: 'LESSON 4 · ENGINEER',
-        title: 'A third of the pay. Gone for good.',
+        title: 'Under half the pay. Gone for good.',
         body: [
           `If ${EN} wins, the leak is properly fixed. Everyone who voted for it is paid <b>${money(F)}</b>, and the card leaves the deck for the rest of the voyage.`,
           `It is the less exciting vote, and it is the only one that makes the ship safer. One fewer card that can ever hurt you.`,
         ],
         points: [
-          `Engineering pays about <b>a third</b> as much.`,
+          `Engineering pays a bit <b>under half</b> as much.`,
           `The room is <b>sealed</b> and the card never returns.`,
           `Fewer cards left means the amber ones come up <b>sooner</b>.`,
         ],
