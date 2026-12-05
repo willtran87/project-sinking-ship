@@ -1,11 +1,14 @@
 /**
  * Background music, synthesised in the browser: no audio files.
  *
- * Four pieces in a chiptune style, each a short chord loop played by a step sequencer:
- *  - title    slow and moody
- *  - voyage   a tense minor groove that adds layers as the ship gets into trouble (tension 0 to 3)
- *  - victory  fast and bright
- *  - defeat   slow and falling
+ * Four pieces, each played by a step sequencer. Together they tell one story about the ship's band:
+ *  - title    corporate hold music on a sinking ship: a moody minor lounge tune coming through a
+ *             waterlogged speaker (muffled, warbling, with broken notes and dropouts)
+ *  - voyage   the cruise lounge band: a sunny calypso that warps, drags and finally sounds as if heard
+ *             from underwater as the ship gets into trouble (tension 0 to 3)
+ *  - victory  a brass fanfare over the beat of helicopter rotors: you got out with the money
+ *  - defeat   the band's last song: the hymn "Nearer, My God, to Thee" (Lowell Mason's 1856 tune
+ *             Bethany, public domain) on the band's steel drum, over soft organ chords
  */
 import { audioContext, isMuted } from './sound';
 
@@ -15,20 +18,39 @@ interface Chord {
   /** Root as a MIDI note number. */
   root: number;
   minor?: boolean;
+  /** Adds a seventh: a major seventh, or the flat seventh of a dominant or minor-seventh chord. */
+  seventh?: 'major' | 'flat';
 }
 
 const hz = (midi: number): number => 440 * Math.pow(2, (midi - 69) / 12);
 const triad = (c: Chord): number[] => [c.root, c.root + (c.minor ? 3 : 4), c.root + 7];
+/** The chord's notes, with its seventh on top when it has one. */
+const voicing = (c: Chord): number[] =>
+  c.seventh ? [...triad(c), c.root + (c.seventh === 'major' ? 11 : 10)] : triad(c);
 
 const SONGS: Record<Track, { bpm: number; chords: Chord[] }> = {
-  // A minor, F, C, G
-  title: { bpm: 66, chords: [{ root: 45, minor: true }, { root: 41 }, { root: 48 }, { root: 43 }] },
-  // D minor, B flat, F, C
-  voyage: { bpm: 100, chords: [{ root: 38, minor: true }, { root: 34 }, { root: 41 }, { root: 36 }] },
-  // C, G, A minor, F
-  victory: { bpm: 138, chords: [{ root: 48 }, { root: 43 }, { root: 45, minor: true }, { root: 41 }] },
-  // A minor, F, D minor, E
-  defeat: { bpm: 56, chords: [{ root: 45, minor: true }, { root: 41 }, { root: 38, minor: true }, { root: 40 }] },
+  // Hold music, late at night: A minor 7, F major 7, D minor 7, E7 (which leans back into A minor)
+  title: {
+    bpm: 84,
+    chords: [
+      { root: 45, minor: true, seventh: 'flat' },
+      { root: 41, seventh: 'major' },
+      { root: 50, minor: true, seventh: 'flat' },
+      { root: 52, seventh: 'flat' },
+    ],
+  },
+  // A calypso in F: F, B flat, C, F, then F, D minor, G minor, C
+  voyage: {
+    bpm: 112,
+    chords: [
+      { root: 41 }, { root: 46 }, { root: 48 }, { root: 41 },
+      { root: 41 }, { root: 38, minor: true }, { root: 43, minor: true }, { root: 48 },
+    ],
+  },
+  // Fanfare: C, F, G, C
+  victory: { bpm: 126, chords: [{ root: 48 }, { root: 41 }, { root: 43 }, { root: 48 }] },
+  // The hymn sets its own harmony (see HYMN); the tempo is a slow walk.
+  defeat: { bpm: 66, chords: [{ root: 41 }] },
 };
 
 let wanted: Track | null = null;
@@ -36,11 +58,22 @@ let tension = 0;
 let playing: { track: Track; out: GainNode; timer: number } | null = null;
 let waitingForGesture = false;
 
-function tone(a: AudioContext, out: AudioNode, freq: number, at: number, dur: number, type: OscillatorType, peak: number, attack = 0.01): void {
+function tone(
+  a: AudioContext,
+  out: AudioNode,
+  freq: number,
+  at: number,
+  dur: number,
+  type: OscillatorType,
+  peak: number,
+  attack = 0.01,
+  cents = 0,
+): void {
   const osc = a.createOscillator();
   const g = a.createGain();
   osc.type = type;
   osc.frequency.value = freq;
+  osc.detune.value = cents;
   g.gain.setValueAtTime(0.0001, at);
   g.gain.linearRampToValueAtTime(peak, at + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
@@ -80,6 +113,142 @@ function kick(a: AudioContext, out: AudioNode, at: number, peak: number): void {
   osc.stop(at + 0.2);
 }
 
+/** A steel drum: a bright struck tone whose overtones fade fast, with a tiny pitch dip on the strike. */
+function pan(a: AudioContext, out: AudioNode, freq: number, at: number, peak: number, cents: number): void {
+  for (const [ratio, level, decay] of [
+    [1, 1, 0.55],
+    [2, 0.42, 0.3],
+    [3.02, 0.14, 0.16],
+  ] as const) {
+    const osc = a.createOscillator();
+    const g = a.createGain();
+    osc.type = 'sine';
+    osc.detune.value = cents;
+    osc.frequency.setValueAtTime(freq * ratio * 1.012, at);
+    osc.frequency.exponentialRampToValueAtTime(freq * ratio, at + 0.04);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(peak * level, at + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + decay);
+    osc.connect(g).connect(out);
+    osc.start(at);
+    osc.stop(at + decay + 0.03);
+  }
+}
+
+/** A soft electric piano: a round tone with a faint bell an octave up, fading slowly. */
+function epiano(a: AudioContext, out: AudioNode, freq: number, at: number, dur: number, peak: number, cents = 0): void {
+  tone(a, out, freq, at, dur, 'sine', peak, 0.008, cents);
+  tone(a, out, freq * 2, at, dur * 0.45, 'sine', peak * 0.22, 0.004, cents);
+  tone(a, out, freq * 1.003, at, dur, 'sine', peak * 0.4, 0.008, cents);
+}
+
+/** The title's speaker is taking on water: a slow warble in the pitch, as if the tape is wet. */
+function speakerWarble(at: number): number {
+  return Math.sin(at * Math.PI * 2 * 0.27) * 20 + Math.sin(at * Math.PI * 2 * 1.3) * 5 + (Math.random() * 2 - 1) * 9;
+}
+
+/** A note that sags flat as it rings, like a tape slowing on a wet capstan. */
+function saggingTone(a: AudioContext, out: AudioNode, freq: number, at: number, dur: number, peak: number, cents: number): void {
+  const osc = a.createOscillator();
+  const g = a.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = freq;
+  osc.detune.setValueAtTime(cents, at);
+  osc.detune.linearRampToValueAtTime(cents - 70 - Math.random() * 50, at + dur);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.linearRampToValueAtTime(peak, at + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  osc.connect(g).connect(out);
+  osc.start(at);
+  osc.stop(at + dur + 0.03);
+}
+
+/** A brass note: a buzzy tone whose filter opens as it is blown, so it swells into the note. */
+function brass(a: AudioContext, out: AudioNode, freq: number, at: number, dur: number, peak: number): void {
+  const f = a.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(700, at);
+  f.frequency.linearRampToValueAtTime(2600, at + 0.06);
+  f.frequency.exponentialRampToValueAtTime(1400, at + dur);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.linearRampToValueAtTime(peak, at + 0.03);
+  g.gain.setValueAtTime(peak * 0.8, at + Math.max(0.05, dur - 0.08));
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  for (const [type, cents] of [
+    ['sawtooth', -6],
+    ['square', 6],
+  ] as const) {
+    const osc = a.createOscillator();
+    osc.type = type;
+    osc.frequency.value = freq;
+    osc.detune.value = cents;
+    osc.connect(f);
+    osc.start(at);
+    osc.stop(at + dur + 0.03);
+  }
+  f.connect(g).connect(out);
+}
+
+/** A soft organ chord tone: a steady sine with a quieter octave, slow to swell and slow to fade. */
+function organ(a: AudioContext, out: AudioNode, freq: number, at: number, dur: number, peak: number): void {
+  tone(a, out, freq, at, dur, 'sine', peak, 0.25);
+  tone(a, out, freq * 2, at, dur, 'triangle', peak * 0.25, 0.3);
+}
+
+/**
+ * The hymn, a beat at a time: "Nearer, My God, to Thee" (Bethany, Lowell Mason, 1856, public
+ * domain), in F. Each note is [MIDI note, beats]; each line's harmony is one chord root per three
+ * beats, matching its 24 beats. Two lines, each sung twice, make the loop.
+ */
+const HYMN: { melody: [number, number][]; harmony: { root: number; minor?: boolean }[] }[] = [
+  {
+    // "Nearer, my God, to Thee, nearer to Thee"
+    melody: [[69, 2], [69, 1], [67, 2], [65, 1], [65, 3], [62, 3], [60, 2], [65, 1], [69, 3], [67, 6]],
+    harmony: [{ root: 53 }, { root: 48 }, { root: 53 }, { root: 50, minor: true }, { root: 53 }, { root: 53 }, { root: 48 }, { root: 48 }],
+  },
+  {
+    // "E'en though it be a cross that raiseth me"
+    melody: [[69, 2], [69, 1], [67, 2], [65, 1], [65, 3], [62, 3], [60, 2], [65, 1], [67, 3], [65, 6]],
+    harmony: [{ root: 53 }, { root: 48 }, { root: 53 }, { root: 50, minor: true }, { root: 53 }, { root: 48 }, { root: 53 }, { root: 53 }],
+  },
+];
+/** The loop: line one, line two, line one, line two. */
+const HYMN_ORDER = [0, 1, 0, 1];
+const HYMN_LINE_BEATS = 24;
+
+/** A bubble rising through the water: a short sine that sweeps upwards. */
+function bubble(a: AudioContext, out: AudioNode, at: number): void {
+  const osc = a.createOscillator();
+  const g = a.createGain();
+  const from = 260 + Math.random() * 220;
+  osc.frequency.setValueAtTime(from, at);
+  osc.frequency.exponentialRampToValueAtTime(from * 2.6, at + 0.09);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.linearRampToValueAtTime(0.035, at + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.1);
+  osc.connect(g).connect(out);
+  osc.start(at);
+  osc.stop(at + 0.12);
+}
+
+/**
+ * How far out of tune the lounge band has drifted, in cents, at a given moment: a slow seasick wobble
+ * plus a little random wavering, both growing with each burst.
+ */
+function bandDrift(at: number): number {
+  const depth = [0, 9, 22, 38][tension];
+  const wobble = Math.sin(at * Math.PI * 2 * 0.33) * depth;
+  const waver = (Math.random() * 2 - 1) * depth * 0.4;
+  return wobble + waver;
+}
+
+/** The voyage band's tempo: it drags as the ship takes on water. */
+const VOYAGE_DRAG = [0, 4, 10, 20];
+
+/** How open the band's sound is: full, then dulling, then muffled as if heard from underwater. */
+const VOYAGE_CUTOFF = [5200, 4200, 2400, 650];
+
 /** Play one sixteenth-note step of a piece. `sixteenth` is that step's length in seconds. */
 function playStep(a: AudioContext, out: AudioNode, track: Track, step: number, at: number, sixteenth: number): void {
   const song = SONGS[track];
@@ -89,60 +258,129 @@ function playStep(a: AudioContext, out: AudioNode, track: Track, step: number, a
   const notes = triad(chord);
 
   if (track === 'title') {
-    if (pos === 0) {
-      for (const n of notes) {
-        tone(a, out, hz(n), at, sixteenth * 17, 'triangle', 0.028, 0.6);
-        tone(a, out, hz(n) * 1.004, at, sixteenth * 17, 'sine', 0.018, 0.6);
+    // Corporate hold music on a sinking ship: a moody lounge tune through a waterlogged speaker (the
+    // muffling is the piece's filter, set in begin(); the warble is here). Soft electric piano: the
+    // full chord on the bar, a syncopated stab later.
+    const chord7 = voicing(chord);
+    const cents = speakerWarble(at);
+    // The recording is damaged: some notes never sound, some come out wrong, sag or stutter.
+    const lost = () => Math.random() < 0.14;
+    if (pos === 0) for (const n of chord7) if (!lost()) epiano(a, out, hz(n + 12), at, sixteenth * 12, 0.026, cents);
+    if (pos === 10) for (const n of chord7) if (!lost()) epiano(a, out, hz(n + 12), at, sixteenth * 5, 0.015, cents);
+    // Speaker crackle.
+    if (Math.random() < 0.07) hiss(a, out, at + Math.random() * sixteenth, 0.02, 0.03, 3200, 'highpass');
+    // Walking bass: root, fifth, then a step leading into the next chord.
+    if (pos === 0) tone(a, out, hz(chord.root - 12), at, sixteenth * 5, 'triangle', 0.09, 0.01, cents);
+    if (pos === 6) tone(a, out, hz(chord.root - 5), at, sixteenth * 3, 'triangle', 0.07, 0.01, cents);
+    if (pos === 12) tone(a, out, hz(chord.root - 10), at, sixteenth * 3, 'triangle', 0.06, 0.01, cents);
+    // Brushes: a soft swish on the off-beats.
+    if (pos % 4 === 2) hiss(a, out, at, 0.09, 0.012, 2600, 'bandpass');
+    // The vibraphone tune: a wistful figure falling through the chord.
+    const tune =
+      bar % 2 === 0
+        ? [[0, 3, 3], [4, 2, 2], [6, 1, 2], [8, 0, 6]]
+        : [[0, 1, 2], [2, 2, 2], [4, 3, 4], [10, 2, 4]];
+    for (const [at16, which, len] of tune) {
+      if (pos !== at16 || lost()) continue;
+      // Now and then the note comes out a semitone off.
+      const wrong = Math.random() < 0.08 ? (Math.random() < 0.5 ? 1 : -1) : 0;
+      const f = hz(chord7[which] + 24 + wrong);
+      const roll = Math.random();
+      if (roll < 0.1) {
+        // A stutter: the note catches and repeats, like a skipping disc.
+        for (let k = 0; k < 3; k++) tone(a, out, f, at + k * sixteenth * 0.33, sixteenth * 0.3, 'sine', 0.03, 0.003, cents);
+      } else if (roll < 0.28) {
+        saggingTone(a, out, f, at, sixteenth * len, 0.036, cents);
+      } else {
+        tone(a, out, f, at, sixteenth * len, 'sine', 0.036, 0.005, cents);
       }
-      tone(a, out, hz(chord.root - 12), at, sixteenth * 14, 'triangle', 0.05, 0.05);
-    }
-    if (pos % 4 === 0) tone(a, out, hz(notes[[2, 1, 0, 1][pos / 4]] + 12), at + 0.02, sixteenth * 5, 'sine', 0.03);
-    // A little answering phrase every fourth bar.
-    if (bar % 4 === 3 && (pos === 8 || pos === 11 || pos === 14)) {
-      tone(a, out, hz(notes[(pos - 8) / 3] + 24), at, sixteenth * 3, 'triangle', 0.022);
     }
     return;
   }
 
   if (track === 'defeat') {
-    if (pos === 0) {
-      for (const n of notes) tone(a, out, hz(n), at, sixteenth * 17, 'triangle', 0.03, 0.8);
-      tone(a, out, hz(chord.root - 12), at, sixteenth * 16, 'sine', 0.07, 0.2);
+    // The band's last song: the hymn on its steel drum, slightly unsteady, over organ and bass.
+    if (pos % 4 !== 0) return;
+    const beat = step / 4;
+    const loopBeats = HYMN_ORDER.length * HYMN_LINE_BEATS;
+    const inLoop = beat % loopBeats;
+    const line = HYMN[HYMN_ORDER[Math.floor(inLoop / HYMN_LINE_BEATS)]];
+    const inLine = inLoop % HYMN_LINE_BEATS;
+    const beatLen = sixteenth * 4;
+    const cents = (Math.random() * 2 - 1) * 6;
+    // Melody: start any note that falls on this beat.
+    let t = 0;
+    for (const [note, beats] of line.melody) {
+      if (t === inLine) {
+        pan(a, out, hz(note), at, 0.06, cents);
+        // A held note rings on: strike it again softly, as a steel drum roll would.
+        for (let k = 1; k < beats; k++) pan(a, out, hz(note), at + k * beatLen, 0.025, cents);
+      }
+      t += beats;
     }
-    // A slow line that steps downward through the chord.
-    if (pos === 0 || pos === 6 || pos === 12) {
-      tone(a, out, hz(notes[2 - pos / 6] + 12), at, sixteenth * 6, 'sine', 0.045, 0.04);
+    // Harmony: a new organ chord and bass note every three beats.
+    if (inLine % 3 === 0) {
+      const h = line.harmony[inLine / 3];
+      for (const n of triad(h)) organ(a, out, hz(n), at, beatLen * 3.2, 0.016);
+      tone(a, out, hz(h.root - 12), at, beatLen * 3, 'sine', 0.07, 0.08);
     }
     return;
   }
 
   if (track === 'victory') {
-    if (pos % 2 === 0) tone(a, out, hz(chord.root - 12), at, sixteenth * 1.6, 'triangle', 0.09);
-    tone(a, out, hz(notes[[0, 1, 2, 1][pos % 4]] + 12), at, sixteenth * 0.9, 'square', 0.02);
-    if (pos % 4 === 0) kick(a, out, at, 0.22);
-    if (pos % 4 === 2) hiss(a, out, at, 0.04, 0.035, 7000, 'highpass');
-    if (pos === 4 || pos === 12) hiss(a, out, at, 0.11, 0.07, 1800, 'bandpass');
-    // Fanfare: a rising figure, then held.
-    const lead = [0, -1, 1, -1, 2, -1, 1, 2, 3, -1, -1, -1, 2, -1, 1, -1][pos];
-    if (lead >= 0) tone(a, out, hz([notes[0], notes[1], notes[2], notes[0] + 12][lead] + 24), at, sixteenth * 2.4, 'square', 0.035);
+    // A brass fanfare over helicopter rotors: you got out with the money.
+    // Rotors: a low "whup" every eighth note, pulsing like blades cutting the air.
+    if (pos % 2 === 0) hiss(a, out, at, 0.08, pos % 4 === 0 ? 0.11 : 0.07, 320, 'lowpass');
+    // Timpani on the beat, a snare on the backbeat.
+    if (pos === 0 || pos === 8) kick(a, out, at, 0.24);
+    if (pos === 4 || pos === 12) hiss(a, out, at, 0.12, 0.06, 1900, 'bandpass');
+    // Bass brass: the root, pushing ahead.
+    if (pos === 0 || pos === 6 || pos === 8) brass(a, out, hz(chord.root - 12), at, sixteenth * 1.8, 0.05);
+    // The fanfare: a rising call on even bars, a held answer on odd ones.
+    const call =
+      bar % 2 === 0
+        ? [[0, 0, 2], [2, 1, 2], [4, 2, 2], [6, 3, 6], [12, 2, 2], [14, 3, 2]]
+        : [[0, 3, 8], [8, 2, 4], [12, 3, 4]];
+    const tones = [notes[0], notes[1], notes[2], notes[0] + 12];
+    for (const [at16, which, len] of call) {
+      if (pos === at16) brass(a, out, hz(tones[which] + 24), at, sixteenth * len, 0.04);
+    }
     return;
   }
 
-  // Voyage: layers come in as tension rises.
-  if ([0, 3, 6, 8, 11, 14].includes(pos)) tone(a, out, hz(chord.root - 12), at, sixteenth * 1.8, 'triangle', 0.1);
-  if (pos === 0) for (const n of notes) tone(a, out, hz(n + 12), at, sixteenth * 15, 'triangle', 0.018, 0.3);
-  if (tension >= 1 && pos % 2 === 0) {
-    tone(a, out, hz(notes[[0, 1, 2, 1, 2, 1, 0, 1][pos / 2]] + 24), at, sixteenth * 1.1, 'square', 0.02);
+  // Voyage: the cruise lounge band, playing on. It starts sunny and in tune; every burst knocks it a
+  // little further out of tune and off its notes, and once the ship is doomed it is heard as if from
+  // underwater (the muffling itself is the band's filter, set in begin()).
+  const cents = bandDrift(at);
+  // Missed notes: the band loses its place more often as the water rises.
+  const misses = [0, 0.08, 0.18, 0.3][tension];
+  const plays = () => Math.random() >= misses;
+
+  // Calypso bass: root on the beat, fifth pushing ahead, root again.
+  if (pos === 0 || pos === 6 || pos === 8 || pos === 14) {
+    const n = pos === 6 || pos === 14 ? chord.root - 12 + 7 : chord.root - 12;
+    tone(a, out, hz(n), at, sixteenth * 2.2, 'triangle', 0.11, 0.008, cents);
   }
-  if (tension >= 2) {
-    if (pos === 0 || pos === 8 || (tension >= 3 && pos % 4 === 0)) kick(a, out, at, 0.2);
-    if (pos % 4 === 2) hiss(a, out, at, 0.035, 0.03, 7000, 'highpass');
-    if (pos === 4 || pos === 12) hiss(a, out, at, 0.1, 0.055, 1700, 'bandpass');
+  // Off-beat chord stabs, like a strummed guitar.
+  if (pos % 4 === 2 && plays()) {
+    for (const n of notes) tone(a, out, hz(n + 12), at, sixteenth * 1.2, 'triangle', 0.016, 0.004, cents);
   }
-  // Doomed: a two-note alarm over the top.
-  if (tension >= 3 && (pos === 0 || pos === 2 || pos === 8 || pos === 10)) {
-    tone(a, out, hz(chord.root + 36 + (pos % 4 === 0 ? 0 : 1)), at, sixteenth * 1.6, 'square', 0.026);
+  // Steel-drum melody: a sunny figure through the chord, with a different answer every other bar.
+  const tune =
+    bar % 2 === 0
+      ? [0, -1, 2, -1, 1, 2, -1, 0, -1, 2, 1, -1, 0, -1, 1, -1]
+      : [2, -1, 1, 0, -1, 1, -1, 2, 3, -1, 2, -1, 1, -1, -1, -1];
+  const which = tune[pos];
+  if (which >= 0 && plays()) {
+    const n = [notes[0], notes[1], notes[2], notes[0] + 12][which] + 24;
+    pan(a, out, hz(n), at, 0.05, cents);
   }
+  // Light percussion: shaker on the off-sixteenths, a soft kick, and a conga answering it.
+  if (pos % 2 === 1 && tension < 3) hiss(a, out, at, 0.03, 0.02, 8000, 'highpass');
+  if (pos === 0 || pos === 8) kick(a, out, at, 0.12);
+  if ((pos === 6 || pos === 7) && plays()) tone(a, out, hz(chord.root + 7), at, sixteenth * 0.9, 'sine', 0.05, 0.003, cents);
+  // Doomed: bubbles rise through the music.
+  if (tension >= 3 && Math.random() < 0.22) bubble(a, out, at + Math.random() * sixteenth);
 }
 
 function stopPlaying(): void {
@@ -163,17 +401,37 @@ function begin(track: Track): void {
   const out = a.createGain();
   out.gain.setValueAtTime(0, a.currentTime);
   out.gain.linearRampToValueAtTime(0.8, a.currentTime + 1.2);
-  // A gentle low-pass keeps the square waves from sounding harsh.
+  // A gentle low-pass keeps the square waves from sounding harsh. On a voyage it is also the water:
+  // it closes as the ship takes on water, until the band sounds as if heard from underwater.
   const soften = a.createBiquadFilter();
   soften.type = 'lowpass';
-  soften.frequency.value = 5200;
+  // The title's hold music comes through a waterlogged speaker: heavily muffled, with a boxy ring.
+  soften.frequency.value = track === 'voyage' ? VOYAGE_CUTOFF[tension] : track === 'title' ? 1050 : 5200;
+  soften.Q.value = track === 'voyage' && tension >= 3 ? 4 : track === 'title' ? 2.6 : 0.7;
+  const startedAt = a.currentTime;
   out.connect(soften).connect(a.destination);
 
   let step = 0;
   let next = a.currentTime + 0.1;
   const tick = () => {
-    // Doomed voyages speed up.
-    const bpm = SONGS[track].bpm + (track === 'voyage' && tension >= 3 ? 16 : 0);
+    if (track === 'voyage') {
+      // Ease towards the current level's sound rather than jumping.
+      soften.frequency.setTargetAtTime(VOYAGE_CUTOFF[tension], a.currentTime, 0.8);
+      soften.Q.setTargetAtTime(tension >= 3 ? 4 : 0.7, a.currentTime, 0.8);
+    }
+    // The title's speaker now and then cuts out for a moment (once the fade-in is done). This runs
+    // about twelve times a second, so this works out at roughly one dropout every 12 to 15 seconds.
+    if (track === 'title' && a.currentTime > startedAt + 2 && Math.random() < 0.006) {
+      const t0 = a.currentTime + 0.05;
+      const dip = 0.15 + Math.random() * 0.25;
+      out.gain.cancelScheduledValues(t0);
+      out.gain.setValueAtTime(0.8, t0);
+      out.gain.linearRampToValueAtTime(0.08, t0 + 0.03);
+      out.gain.setValueAtTime(0.08, t0 + dip);
+      out.gain.linearRampToValueAtTime(0.8, t0 + dip + 0.05);
+    }
+    // The voyage band drags as the ship takes on water.
+    const bpm = SONGS[track].bpm - (track === 'voyage' ? VOYAGE_DRAG[tension] : 0);
     const sixteenth = 60 / bpm / 4;
     while (next < a.currentTime + 0.3) {
       playStep(a, out, track, step, next, sixteenth);
