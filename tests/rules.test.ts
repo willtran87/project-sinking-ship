@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { Career, MANAGER_IDS, ROOMS, SeededRng, TUNING, Voyage, type Choice, type ManagerId } from '../src/core/rules';
+import {
+  Career,
+  MANAGER_IDS,
+  ROOMS,
+  SeededRng,
+  TUNING,
+  Voyage,
+  pickCrew,
+  type Choice,
+  type ManagerId,
+} from '../src/core/rules';
 import { decideRivals, isDoomed, slackOf } from '../src/core/rivals';
+import { CHATTER, LINES, PROFILES, isNeutral, pickChatter, pickLine } from '../src/content/lines';
 
-const all = (c: Choice): Record<ManagerId, Choice> => ({ justin: c, brian: c, michael: c, travis: c });
+const all = (c: Choice): Partial<Record<ManagerId, Choice>> => Object.fromEntries(MANAGER_IDS.map((id) => [id, c]));
 
 /** Play fresh leaks with `choice` (staying through bursts) until `done` says stop or the voyage ends. */
 function playUntil(v: Voyage, choice: Choice, done: (v: Voyage) => boolean): void {
@@ -29,9 +40,9 @@ describe('a voyage', () => {
   it('pays only the patchers and returns the card to the deck when the patch vote wins', () => {
     const v = new Voyage(7, 1);
     const room = v.current!.roomId;
-    const rec = v.resolve({ justin: 'fix', brian: 'patch', michael: 'patch', travis: 'patch' });
+    const rec = v.resolve({ justin: 'fix', brian: 'patch', michael: 'patch', travis: 'patch', tim: 'fix', girish: 'patch', jj: 'patch', evan: 'fix' });
     expect(rec.result).toBe('patched');
-    expect(rec.paidK).toEqual({ justin: 0, brian: 100, michael: 100, travis: 100 });
+    expect(rec.paidK).toEqual({ justin: 0, brian: 100, michael: 100, travis: 100, tim: 0, girish: 100, jj: 100, evan: 0 });
     expect(v.drawPile).toContain(room);
     expect(v.patched.has(room)).toBe(true);
     expect(v.rooms[room]).toBe('patched');
@@ -40,16 +51,17 @@ describe('a voyage', () => {
   it('pays only the fixers and removes the card when the fix vote wins', () => {
     const v = new Voyage(7, 1);
     const room = v.current!.roomId;
-    const rec = v.resolve({ justin: 'fix', brian: 'fix', michael: 'fix', travis: 'patch' });
+    const rec = v.resolve({ justin: 'fix', brian: 'fix', michael: 'fix', travis: 'patch', tim: 'fix', girish: 'patch', jj: 'fix', evan: 'patch' });
     expect(rec.result).toBe('fixed');
-    expect(rec.paidK).toEqual({ justin: 50, brian: 50, michael: 50, travis: 0 });
+    const F = TUNING.fixPayK;
+    expect(rec.paidK).toEqual({ justin: F, brian: F, michael: F, travis: 0, tim: F, girish: 0, jj: F, evan: 0 });
     expect(v.drawPile).not.toContain(room);
     expect(v.rooms[room]).toBe('fixed');
   });
 
   it('gives a tied vote to the fix', () => {
     const v = new Voyage(7, 1);
-    const rec = v.resolve({ justin: 'fix', brian: 'fix', michael: 'patch', travis: 'patch' });
+    const rec = v.resolve({ justin: 'fix', brian: 'fix', michael: 'patch', travis: 'patch', tim: 'fix', girish: 'patch', jj: 'fix', evan: 'patch' });
     expect(rec.result).toBe('fixed');
     expect(v.managers.michael.payK).toBe(0);
   });
@@ -83,7 +95,7 @@ describe('a voyage', () => {
     playUntil(v, 'patch', () => false);
     expect(v.outcome).toBe('sunk');
     expect(v.bursts).toBe(TUNING.maxHull);
-    for (const id of MANAGER_IDS) {
+    for (const id of v.crew) {
       expect(v.managers[id].status).toBe('sunk');
       expect(v.managers[id].bankedK).toBe(0);
     }
@@ -94,9 +106,9 @@ describe('a voyage', () => {
     playUntil(v, 'fix', () => false);
     expect(v.outcome).toBe('port');
     expect(v.turn).toBe(ROOMS.length);
-    for (const id of MANAGER_IDS) {
+    for (const id of v.crew) {
       expect(v.managers[id].status).toBe('port');
-      expect(v.managers[id].bankedK).toBe(ROOMS.length * 50);
+      expect(v.managers[id].bankedK).toBe(ROOMS.length * TUNING.fixPayK);
     }
   });
 
@@ -170,10 +182,76 @@ describe('a career', () => {
       career.record(v);
     }
     expect(career.history.length).toBe(TUNING.voyages);
-    for (const id of MANAGER_IDS) {
+    for (const id of career.crew) {
       expect(career.totals[id]).toBe(career.history.reduce((a, h) => a + h.bankedK[id], 0));
     }
     const rank = career.ranking();
-    expect(career.totals[rank[0]]).toBeGreaterThanOrEqual(career.totals[rank[3]]);
+    expect(rank.length).toBe(MANAGER_IDS.length);
+    expect(career.totals[rank[0]]).toBeGreaterThanOrEqual(career.totals[rank[rank.length - 1]]);
+  });
+});
+
+describe('a crew', () => {
+  it('is all eight managers unless a smaller one is named', () => {
+    const v = new Voyage(3, 1);
+    expect(v.crew).toEqual(MANAGER_IDS);
+    expect(Object.keys(v.managers).length).toBe(8);
+    const small: ManagerId[] = ['brian', 'tim', 'girish'];
+    const career = new Career(7, small);
+    const w = career.nextVoyage();
+    expect(w.aboard).toEqual(small);
+    expect(Object.keys(career.totals).sort()).toEqual([...small].sort());
+  });
+});
+
+describe('picking a crew', () => {
+  it('seats you plus random rivals, in seat order, the same way for the same seed', () => {
+    for (const size of [4, 6, 8]) {
+      const crew = pickCrew('evan', size, new SeededRng(42));
+      expect(crew).toHaveLength(size);
+      expect(crew).toContain('evan');
+      expect(new Set(crew).size).toBe(size);
+      expect(crew).toEqual(MANAGER_IDS.filter((id) => crew.includes(id)));
+      expect(pickCrew('evan', size, new SeededRng(42))).toEqual(crew);
+    }
+    const seen = new Set<string>();
+    for (let s = 0; s < 40; s++) seen.add(pickCrew('tim', 4, new SeededRng(s)).join());
+    expect(seen.size).toBeGreaterThan(10);
+  });
+});
+
+describe('lines at a smaller table', () => {
+  it('never name a manager who is not aboard, and count the right number of people', () => {
+    const crew: ManagerId[] = ['justin', 'girish', 'travis', 'evan'];
+    const absent = MANAGER_IDS.filter((id) => !crew.includes(id)).map((id) => PROFILES[id].name);
+    for (let i = 0; i < 300; i++) {
+      for (const id of crew) {
+        for (const line of [pickLine(id, 'idle', crew), pickLine(id, 'paidPatch', crew), pickChatter(id, 'calm', crew), pickChatter(id, 'tense', crew)]) {
+          for (const name of absent) expect(line).not.toMatch(new RegExp(`\\b${name}\\b`));
+          expect(line).not.toMatch(/[{}]/);
+          expect(line).not.toMatch(/\bseven\b/);
+        }
+      }
+    }
+  });
+
+  it('count only the people still aboard, and skip head counts when almost everyone has gone', () => {
+    const counts = new Set<string>();
+    for (let i = 0; i < 400; i++) counts.add(pickChatter('evan', 'calm', MANAGER_IDS, 4));
+    expect([...counts].some((l) => l.includes('three to one'))).toBe(true);
+    expect([...counts].some((l) => /seven|five to three/.test(l))).toBe(false);
+    for (let i = 0; i < 400; i++) {
+      for (const line of [pickChatter('evan', 'calm', MANAGER_IDS, 2), pickChatter('michael', 'calm', MANAGER_IDS, 2)]) {
+        expect(line).not.toMatch(/\b(zero|one|two) (of you|to)\b/);
+      }
+    }
+  });
+
+  it('every pool has a line that suits any table', () => {
+    for (const id of MANAGER_IDS) {
+      for (const pool of [...Object.values(LINES[id]), ...Object.values(CHATTER[id])]) {
+        expect(pool.some(isNeutral)).toBe(true);
+      }
+    }
   });
 });

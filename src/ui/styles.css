@@ -1310,7 +1310,7 @@ tr.me td {
 
 .tot i {
   font-style: normal;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--dim);
   text-transform: uppercase;
   letter-spacing: 0.6px;
@@ -1434,7 +1434,7 @@ tr.me td {
   margin-bottom: -4px;
 }
 
-.stand.p4 .champ {
+.stand.last .champ {
   transform: rotate(5deg);
 }
 
@@ -1475,7 +1475,7 @@ tr.me td {
 .block strong.up { color: #fde047; }
 
 .block small {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--dim);
   line-height: 1.35;
 }
@@ -1690,7 +1690,7 @@ tr.me td {
 }
 
 /* Losers stand beaten but in full colour; only the tilt marks last place. */
-.stand.p4 .champ {
+.stand.last .champ {
   filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.6));
 }
 
@@ -1721,7 +1721,7 @@ tr.me td {
 
 .stand .champ { animation-duration: 2.4s; }
 .stand.p1 .champ { animation: hop 0.6s ease-out 1.2s 3, breathe 2.1s ease-in-out 3.1s infinite alternate; }
-.stand.p4 .champ { animation: slumpBreathe 2.9s ease-in-out infinite alternate; }
+.stand.last .champ { animation: slumpBreathe 2.9s ease-in-out infinite alternate; }
 
 /* Managers are not all the same height: --h comes from each manager's profile. */
 
@@ -1748,7 +1748,7 @@ tr.me td {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
-.risk span { color: var(--dim); font-size: 10px; letter-spacing: 0.6px; }
+.risk span { color: var(--dim); font-size: 11px; letter-spacing: 0.6px; }
 
 .riskbar {
   width: 120px;
@@ -1911,7 +1911,7 @@ tr.me td {
   color: var(--k);
 }
 
-.tally span { font-size: 10px; font-weight: 800; letter-spacing: 0.5px; color: var(--k); }
+.tally span { font-size: 11px; font-weight: 800; letter-spacing: 0.5px; color: var(--k); }
 
 .tally .faces { display: flex; gap: 3px; min-height: 22px; }
 
@@ -2113,7 +2113,7 @@ tr.me td {
 }
 
 .mpay .stat { display: flex; flex-direction: column; line-height: 1.1; }
-.mpay small { font-size: 9px; font-weight: 800; letter-spacing: 0.8px; color: var(--dim); }
+.mpay small { font-size: 11px; font-weight: 800; letter-spacing: 0.8px; color: var(--dim); }
 .mpay b { font-size: 21px; }
 .mpay i { font-style: normal; font-size: 15px; font-weight: 700; color: #cbd5e1; }
 
@@ -2529,15 +2529,15 @@ tr.me td {
   .deckhand { width: 40px; }
   .deckhand img { height: calc(78px * var(--h, 1)); }
   .deckhand.cheer img { height: calc(83px * var(--h, 1)); }
-  .deckhand span { font-size: 9px; top: -13px; }
+  .deckhand span { font-size: 11px; top: -13px; }
   .pad { right: 1%; }
   .pad .chopper { height: 40px; }
   .trotor { width: 16px; height: 16px; left: calc(95.5% - 8px); top: calc(43% - 8px); }
   .seats .seat { width: 20px; height: 20px; }
   .vb { width: 20px; height: 20px; font-size: 11px; right: -12px; }
-  .dsay { max-width: 120px; font-size: 10px; }
-  .rname { font-size: 10px; padding: 1px 5px; }
-  .rtag { top: auto; bottom: 5px; right: 5px; font-size: 7px; padding: 4px 5px; }
+  .dsay { max-width: 120px; font-size: 11px; }
+  .rname { font-size: 11px; padding: 1px 5px; }
+  .rtag { top: auto; bottom: 5px; right: 5px; font-size: 9px; padding: 4px 5px; }
   .actor { font-size: 30px; }
   .mtell { display: none; }
   .mgr { padding: 8px 10px; }
@@ -2716,7 +2716,7 @@ tr.me td {
 }
 
 @media (max-width: 900px) {
-  .room.s-fixed .weld::before { font-size: 7px; }
+  .room.s-fixed .weld::before { font-size: 9px; }
 }
 
 /* A flooded room: you can still see it down there, under shafts of light. */
@@ -3449,6 +3449,131 @@ tr.me td {
   .modal, .final .final-banner, .final .final-bottom { animation: none; }
 }
 
+/* Six managers aboard: the crew panel is six compact rows. Name and habit on the left, pay stacked
+   on the right, so each card needs only the height of its portrait. */
+@media (min-width: 901px) {
+  .crew { grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 6px; }
+
+  .mgr {
+    gap: 10px;
+    padding: 5px 10px 5px 5px;
+    border-radius: 12px;
+  }
+
+  .mgr > .pic { border-radius: 9px; }
+
+  .minfo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-content: center;
+    column-gap: 10px;
+    row-gap: 2px;
+  }
+
+  .mname { grid-column: 1; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mname em { font-size: 11px; }
+
+  .mtell {
+    grid-column: 1;
+    font-size: 11px;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+  }
+
+  .mpay {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+    margin-top: 0;
+    text-align: right;
+  }
+
+  .mpay .stat { align-items: flex-end; }
+  .mpay b { font-size: 18px; }
+  .mpay i { font-size: 13px; }
+  .mvote { padding: 6px 7px; }
+}
+
+.game.arrive .mgr:nth-child(5) { animation-delay: 0.87s; }
+.game.arrive .mgr:nth-child(6) { animation-delay: 0.95s; }
+
+/* Six on the podium. */
+.podium { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.final-bottom .podium { width: min(1280px, 100%); gap: 10px; }
+.stand.p5 .block { min-height: 74px; }
+.stand.p6 .block { min-height: 66px; }
+.stand.p4 { animation-delay: 0.1s; }
+.stand.p5 { animation-delay: 0.05s; }
+@media (min-width: 901px) {
+  .champ { height: calc(150px * var(--h, 1)); }
+  .stand.p1 .champ { height: calc(172px * var(--h, 1)); }
+}
+
 /* The summary rows slide in from the side; that must never give the sheet a sideways scrollbar. */
 .sheet { overflow-x: hidden; }
 .srows { overflow: hidden; }
+
+/* Eight managers aboard: eight slim crew rows, the habit on up to three short lines. */
+@media (min-width: 901px) {
+  .crew { grid-template-rows: repeat(var(--n, 8), minmax(0, 1fr)); gap: 5px; }
+  .mgr { padding: 4px 9px 4px 4px; border-radius: 10px; gap: 9px; }
+  .mgr > .pic { border-radius: 7px; border-width: 2px; }
+  .minfo { row-gap: 0; }
+  .mname { font-size: 14px; line-height: 1.1; }
+  .mtell { font-size: 11px; line-height: 1.12; -webkit-line-clamp: 4; line-clamp: 4; }
+  /* Fewer at the table means taller cards, so the habit can run longer. */
+  .crew[data-n='4'] .mtell, .crew[data-n='6'] .mtell { -webkit-line-clamp: 7; line-clamp: 7; }
+  .mpay { gap: 1px; }
+  .mpay small { font-size: 10px; }
+  .mpay b { font-size: 15px; }
+  .mpay i { font-size: 11.5px; }
+  .mvote { padding: 5px 6px; font-size: 10px; }
+}
+
+.game.arrive .mgr:nth-child(7) { animation-delay: 1.03s; }
+.game.arrive .mgr:nth-child(8) { animation-delay: 1.11s; }
+
+/* Eight on the podium. */
+.podium { grid-template-columns: repeat(var(--n, 8), minmax(0, 1fr)); }
+.final-bottom .podium { width: min(calc(var(--n, 8) * 166px), 100%); gap: 8px; }
+.stand.p7 .block { min-height: 62px; }
+.stand.p8 .block { min-height: 58px; }
+.block { padding: 7px 4px 8px; }
+.block small { font-size: 11px; }
+@media (min-width: 901px) {
+  .champ { height: calc(140px * var(--h, 1)); }
+  .stand.p1 .champ { height: calc(162px * var(--h, 1)); }
+}
+
+/* Eight rows in the voyage summary: slimmer rows, the quip on one line. */
+@media (min-width: 901px) {
+  .srows { gap: 5px; margin-top: 10px; }
+  .srow { grid-template-columns: 26px 34px minmax(0, 1.4fr) minmax(0, 1.1fr) auto; padding: 4px 10px; border-radius: 10px; }
+  .srow .pic { width: 34px; height: 34px; border-radius: 8px; }
+  .medal { font-size: 17px; }
+  .who { min-width: 0; }
+  .who b { font-size: 14px; }
+  .who q { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tot { display: flex; align-items: baseline; gap: 6px; justify-content: flex-end; }
+}
+
+/* Text for screen readers only: announcements of what just happened on the ship. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

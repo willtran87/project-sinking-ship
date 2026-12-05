@@ -334,8 +334,44 @@
   letter-spacing: 0.02em;
   color: #38bdf8;
 }
+/* Players: 4, 6 or 8 at the table. */
+.ts-crew-size {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ts-crew-label {
+  flex: 1;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #cbd5e1;
+}
+.ts-crew-opt {
+  width: 38px;
+  height: 24px;
+  border: 1.5px solid #2b3b59;
+  border-radius: 6px;
+  background: #0d1830;
+  color: #94a3b8;
+  font-weight: 900;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.ts-crew-opt:hover {
+  border-color: #38bdf8;
+  color: #e2e8f0;
+}
+.ts-crew-opt.active {
+  border-color: #fde047;
+  background: rgba(113, 63, 18, 0.55);
+  color: #fef9c3;
+  box-shadow: 0 0 12px rgba(253, 224, 71, 0.3);
+}
 .ts-portrait-grid {
   display: grid;
+  /* Six managers: two rows of three. */
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
 }
@@ -437,7 +473,8 @@
 .ts-pt-img-wrap {
   position: relative;
   width: 100%;
-  aspect-ratio: 1;
+  /* Wider than tall, so two rows of tiles fit the panel; the face stays in frame. */
+  aspect-ratio: 3 / 2;
   border-radius: 6px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -446,6 +483,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: 50% 22%;
   image-rendering: auto;
   display: block;
   transform-origin: 50% 100%;
@@ -454,6 +492,8 @@
 .ts-portrait-tile:nth-child(2) img { animation-delay: -0.8s; }
 .ts-portrait-tile:nth-child(3) img { animation-delay: -1.6s; }
 .ts-portrait-tile:nth-child(4) img { animation-delay: -2.4s; }
+.ts-portrait-tile:nth-child(5) img { animation-delay: -0.4s; }
+.ts-portrait-tile:nth-child(6) img { animation-delay: -2s; }
 .ts-portrait-tile:hover img,
 .ts-portrait-tile.deck-hover img,
 .ts-portrait-tile.active img {
@@ -578,12 +618,6 @@
   box-shadow:
     0 12px 30px rgba(2, 132, 199, 0.42),
     inset 0 1px 0 rgba(254, 249, 195, 0.45);
-}
-.ts-cta-primary kbd {
-  padding-left: 10px;
-  border-left: 1.5px dashed rgba(254, 249, 195, 0.55);
-  color: #fef08a;
-  font-weight: 900;
 }
 .ts-cta-primary::after {
   content: '';
@@ -761,11 +795,7 @@
 }
 .ts-cta-tutorial .ts-cta-txt b { color: #e0f2fe; }
 .ts-cta-tutorial .ts-cta-txt span { color: #93c5fd; font-size: 10.5px; }
-.ts-cta-tutorial kbd {
-  font: 700 10px 'JetBrains Mono', monospace;
-  padding: 2px 7px;
-  border-radius: 5px;
-  border: 1px solid rgba(186, 230, 253, 0.5);
-  color: #bae6fd;
-}
 .ts-cta-tutorial:hover { box-shadow: 0 4px 0 rgba(4, 16, 40, 0.9), 0 0 22px rgba(125, 211, 252, 0.45); }
+
+.ts-portrait-tile:nth-child(7) img { animation-delay: -0.6s; }
+.ts-portrait-tile:nth-child(8) img { animation-delay: -1.6s; }

@@ -15,6 +15,13 @@ export interface Temperament {
   habitFix: number;
   /** Chance to ignore their own rule and just take the patch money. */
   wobble: number;
+  /** Chance to vote against whichever way the rest of the room is leaning. */
+  contrarian?: number;
+  /** Chance, on each vote, to work out how the others will vote and join the side that will be paid. */
+  readsRoom?: number;
+  /** When they vote Vibe Code, the chance each other computer manager voting Engineer is talked round. */
+  hype?: number;  /** Chance to vote Engineer when Engineer looks set to win anyway, so a vote that changes nothing still gets paid. */
+  joinsLandslides?: number;
 }
 
 export const TEMPERAMENTS: Record<ManagerId, Temperament> = {
@@ -23,16 +30,18 @@ export const TEMPERAMENTS: Record<ManagerId, Temperament> = {
     tell: 'Votes Engineer early, well before the ship is in danger.',
     nerve: 0.9,
     fixSlack: 1,
-    habitFix: 0.1,
-    wobble: 0.05,
+    habitFix: 0.05,
+    wobble: 0,
   },
   brian: {
     title: 'The Hype Man',
-    tell: 'Votes Vibe Code almost every time, even when it dooms the ship. Stays too long.',
+    tell: 'Vibe codes and talks others into it, even when it dooms the ship. Engineers only when it can’t lose.',
     nerve: 1.3,
     fixSlack: 0,
     habitFix: 0.04,
     wobble: 0.6,
+    hype: 0.2,
+    joinsLandslides: 0.75,
   },
   michael: {
     title: 'The Closer',
@@ -40,15 +49,49 @@ export const TEMPERAMENTS: Record<ManagerId, Temperament> = {
     nerve: 0.6,
     fixSlack: 0,
     habitFix: 0.02,
-    wobble: 0.2,
+    wobble: 0.1,
   },
   travis: {
     title: 'The Steady Hand',
-    tell: 'Vibe codes while there is room, engineers when one more would doom the ship. Last to resign.',
+    tell: 'Vibe codes while it is safe; engineers when one more would doom her. Last to resign.',
     nerve: 0.9,
     fixSlack: 0,
     habitFix: 0.05,
     wobble: 0.08,
+  },
+  tim: {
+    title: 'The Captain',
+    tell: 'Engineers early to keep her afloat and never leaves her. If she sinks, he sinks with her.',
+    nerve: 4,
+    fixSlack: 1,
+    habitFix: 0.08,
+    wobble: 0.03,
+  },
+  girish: {
+    title: 'The Intellectual',
+    tell: 'Does the maths. Engineers only when one more would doom her; resigns once the odds turn.',
+    nerve: 0.5,
+    fixSlack: 0,
+    habitFix: 0,
+    wobble: 0,
+  },
+  jj: {
+    title: 'The Maverick',
+    tell: 'Now and then votes against the crowd to get things moving. Stays aboard to finish the job.',
+    nerve: 1.3,
+    fixSlack: 0,
+    habitFix: 0,
+    wobble: 0,
+    contrarian: 0.1,
+  },
+  evan: {
+    title: 'The Brain',
+    tell: 'Joins whichever side the vote is trending towards. Treats a burst like an outage: resigns early.',
+    nerve: 0.53,
+    fixSlack: 0,
+    habitFix: 0,
+    wobble: 0,
+    readsRoom: 1,
   },
 };
 
@@ -76,31 +119,85 @@ export function wantsFix(v: Voyage, playLike: ManagerId): boolean {
   return slackOf(v) - 1 <= TEMPERAMENTS[playLike].fixSlack;
 }
 
-/** One rival's secret choice for the card now showing. */
-export function decideRival(v: Voyage, id: ManagerId, rng: SeededRng, playLike: ManagerId = id): Choice {
-  const t = TEMPERAMENTS[playLike];
+/**
+ * Would this manager get off now? Weighs what the next flip could cost against one more payout.
+ * `jitter` scales their nerve; 1 is how they would usually feel.
+ */
+function wouldLeave(v: Voyage, id: ManagerId, playLike: ManagerId, jitter: number): boolean {
   const kind = v.current?.kind ?? 'leak';
   const stack = v.managers[id].payK;
-
-  // Should I get off? Weigh what the next flip could cost against one more payout.
   const oddsNext =
     kind === 'leak' ? 0.5 * v.oddsIfCurrent('patched') + 0.5 * v.oddsIfCurrent('fixed') : v.burstOdds;
   const lossIfBurst = v.hull <= 1 ? stack : stack * TUNING.burstLossShare;
   const fresh = v.drawPile.filter((r) => !v.patched.has(r)).length + (kind === 'leak' ? 1 : 0);
   const upside = fresh > 0 ? v.preview(id).patchK : 0;
+  if (fresh === 0 && isDoomed(v)) return true;
+  return stack > 0 && oddsNext * lossIfBurst > TEMPERAMENTS[playLike].nerve * jitter * upside;
+}
+
+/** The others who will actually vote on this leak: anyone about to resign is left out. */
+function voters(v: Voyage, id: ManagerId): ManagerId[] {
+  return v.aboard.filter((o) => o !== id && !wouldLeave(v, o, o, 1));
+}
+
+/**
+ * Vote with the side that is going to be paid, judging the others by their own rules. Prefers the
+ * patch money when either vote would win, unless that patch is the one that dooms the ship.
+ */
+function readRoom(v: Voyage, id: ManagerId, playLike: ManagerId): Choice {
+  const others = voters(v, id);
+  const fixers = others.filter((o) => wantsFix(v, o)).length;
+  const patchers = others.length - fixers;
+  const fixWins = fixers + 1 >= patchers;
+  const patchWins = patchers + 1 > fixers;
+  if (fixWins && (!patchWins || wantsFix(v, playLike))) return 'fix';
+  return patchWins ? 'patch' : 'fix';
+}
+
+/** Judging the others by their own rules: would Engineer win even with this manager voting Vibe Code? */
+function engineerWinsAnyway(v: Voyage, id: ManagerId): boolean {
+  const others = voters(v, id);
+  const fixers = others.filter((o) => wantsFix(v, o)).length;
+  return fixers >= others.length - fixers + 1;
+}
+
+/** Vote the other way from the side most of the others are leaning towards. */
+function againstRoom(v: Voyage, id: ManagerId): Choice {
+  const others = voters(v, id);
+  const fixers = others.filter((o) => wantsFix(v, o)).length;
+  return fixers * 2 >= others.length ? 'patch' : 'fix';
+}
+
+/** One rival's secret choice for the card now showing. */
+export function decideRival(v: Voyage, id: ManagerId, rng: SeededRng, playLike: ManagerId = id): Choice {
+  const t = TEMPERAMENTS[playLike];
+  const kind = v.current?.kind ?? 'leak';
+
   const jitter = 0.8 + rng.next() * 0.4;
-  if (fresh === 0 && isDoomed(v)) return 'leave';
-  if (stack > 0 && oddsNext * lossIfBurst > t.nerve * jitter * upside) return 'leave';
+  if (wouldLeave(v, id, playLike, jitter)) return 'leave';
   if (kind === 'burst') return 'stay';
 
+  if (t.joinsLandslides && engineerWinsAnyway(v, id) && rng.next() < t.joinsLandslides) return 'fix';
+  if (t.contrarian && rng.next() < t.contrarian) return againstRoom(v, id);
+  if (t.readsRoom && rng.next() < t.readsRoom) return readRoom(v, id, playLike);
   if (rng.next() < t.habitFix) return 'fix';
   if (wantsFix(v, playLike)) return rng.next() < t.wobble ? 'patch' : 'fix';
   return 'patch';
 }
 
-/** Choices for every computer-run manager still aboard. */
+/**
+ * Choices for every computer-run manager still aboard. A rival with `hype` who votes Vibe Code may
+ * talk some of the other computer managers out of an Engineer vote. The player is never swayed.
+ */
 export function decideRivals(v: Voyage, rng: SeededRng, except?: ManagerId): Partial<Record<ManagerId, Choice>> {
   const out: Partial<Record<ManagerId, Choice>> = {};
   for (const id of v.aboard) if (id !== except) out[id] = decideRival(v, id, rng);
+  for (const id of Object.keys(out) as ManagerId[]) {
+    const hype = TEMPERAMENTS[id].hype;
+    if (!hype || out[id] !== 'patch') continue;
+    for (const other of Object.keys(out) as ManagerId[]) {
+      if (other !== id && out[other] === 'fix' && rng.next() < hype) out[other] = 'patch';
+    }
+  }
   return out;
 }

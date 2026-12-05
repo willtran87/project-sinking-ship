@@ -80,40 +80,40 @@ const SPLASH_BANTER_LINES: Record<ManagerId, string[]> = {
     'Hot take: water is just wet debt.',
     'Shipping fast! Literally a ship!',
     'Tag a founder who needs this.',
-    'Day 1 mindset. Deck 1 problems.',
+    'Edge computing. We’re literally on the edge.',
     'I vote Vibe Code. Always.',
     'The AI wrote it. Basically engineered.',
     'Burst? I call that a relaunch.',
-    'Vibes scale. Engineering doesn’t.',
+    'Vibes autoscale. Hulls don’t.',
     'Selfie with the iceberg. Iconic.',
-    'We’re 10x wetter than competitors.',
+    'Our data lake is now the ocean.',
     'Sinking is just negative altitude.',
-    'The demo worked on my deck.',
+    'Works on my cluster!',
     'Leaks are user-generated water.',
     'Smash that lifeboat button!',
     'I asked the AI. It said we’re fine.',
-    'Big news dropping at midnight!',
+    'Big news: we’re going serverless. And hull-less.',
     'Monetise the iceberg. Think about it.',
-    'This deck has incredible energy.',
+    'Kubernetes for the lifeboats. Think about it.',
     'We’re disrupting buoyancy.',
-    'Water-first strategy. Bold.',
+    'Cloud-first. Water a close second.',
     'Leak velocity is up and to the right!',
     'I call this “immersive onboarding”.',
-    'Grateful for this challenging tide.',
+    'Hot take: uptime is a mindset.',
     'Vibe code now, apologise in Q4.',
     'AI will un-sink us. Any day now.',
     'Failing fast! Sinking faster!',
     'Manifesting a dry quarter.',
     'Storytime: I once sank a startup.',
-    'Thought leadership is waterproof.',
+    'Microservices! Every leak its own service.',
     'Ship it! We’re on one!',
-    'Engagement’s through the hull!',
+    'Our cloud bill is through the hull!',
     'Who needs engineers? We have prompts.',
     'I prompted the hull to hold.',
     'It’s not a leak. It’s a feature flag.',
     'We’re pre-rescue. Huge upside.',
-    'Let’s align on drowning later.',
-    'Optics are great from the helipad.',
+    'Just add more nodes. To the hull.',
+    'Infra as vibes. IaV. Coining it.',
     'Rebrand: S.S. Submersible.',
     'Like and subscribe before we sink!',
   ],
@@ -217,6 +217,206 @@ const SPLASH_BANTER_LINES: Record<ManagerId, string[]> = {
     'Hold fast. This is the dull part.',
     'Mind the gauges, not the noise.',
   ],
+  tim: [
+    'This is your captain speaking.',
+    'Steady as she goes, team.',
+    'All hands to the backlog.',
+    'The roadmap says we float.',
+    'North star: the surface.',
+    'I own the outcome. And the ship.',
+    'We prioritise. Then we panic.',
+    'Every leak gets an owner.',
+    'I don’t abandon a roadmap.',
+    'Stand-up is on the bridge today.',
+    'Fourteen degrees. Still on plan.',
+    'Hold your stations.',
+    'A captain stays with her ship.',
+    'Fix it early. Sleep at night.',
+    'Scope is a hull. Don’t breach it.',
+    'We ship on time. We float on time.',
+    'Let’s align on a heading.',
+    'Chopper’s for the crew. Not me.',
+    'Who’s the owner of that leak?',
+    'Captain’s log: morale is damp.',
+    'I’ll take the last watch.',
+    'Milestone one: don’t sink.',
+    'Bring me options, not opinions.',
+    'She’s my ship. All of her.',
+    'Eyes on the hull count.',
+    'No one left behind. Except me.',
+    'That’s on the risk register.',
+    'Course set. Questions later.',
+    'I’ve steered worse launches.',
+    'Engineer first. Celebrate after.',
+    'The bridge is mine to the end.',
+    'Good crews fix. Great crews fix early.',
+    'Captain on deck. That’s me.',
+    'Who owns this leak? I do.',
+    'Stand-up is on the bridge.',
+    'We float on schedule.',
+    'Every leak gets a ticket.',
+    'Hold the line. And the backlog.',
+    'I’ve seen worse sprints.',
+    'No one bails on my watch.',
+    'The sea is a stakeholder.',
+    'Morale is a deliverable.',
+    'I asked for a status. Not a splash.',
+    'We’re listing. We’re also aligned.',
+    'That’s a P0 wave.',
+    'Chart the course. Ship the fix.',
+    'A calm captain, a calm crew.',
+    'She’s my ship. Bugs and all.',
+  ],
+  girish: [
+    'Statistically, this is a mistake.',
+    'I ran the numbers. Twice.',
+    'Expected value says: not yet.',
+    'There’s a paper on exactly this.',
+    'Interesting. Wrong, but interesting.',
+    'The deck doesn’t lie. People do.',
+    'Has anyone counted the cards?',
+    'Greed is just bad arithmetic.',
+    'I vote with the numbers.',
+    'Let me model that quickly.',
+    'Fourteen degrees. Precisely.',
+    'There’s literature on sunk costs.',
+    'Intuition is a rounding error.',
+    'A fixed leak is a variable removed.',
+    'The base rate here is poor.',
+    'Three bursts. A small sample. Fatal.',
+    'I’ll leave at the optimum.',
+    'Correlation? No. Causation.',
+    'Define “fine”.',
+    'Show me your working.',
+    'The chopper is a dominant strategy.',
+    'One more vibe shifts the odds.',
+    'I don’t gamble. I calculate.',
+    'Probability is not an opinion.',
+    'Update your priors.',
+    'It’s all in chapter four.',
+    'Hope is not a variable.',
+    'The sea is indifferent to hype.',
+    'Rational. Not wise. Rational.',
+    'I’ve read about ships like this.',
+    'Quod erat demonstrandum.',
+    'Consider the null hypothesis: we sink.',
+    'The base rate is poor.',
+    'Has anyone counted the deck?',
+    'Let me model that.',
+    'Greed is bad arithmetic.',
+    'Gut feeling is not a dataset.',
+    'There’s literature on this.',
+    'The numbers get my vote.',
+    'One in three. I checked.',
+    'Correlation. And also water.',
+    'The evidence is rising. Literally.',
+    'A leak fixed is a variable removed.',
+    'Define “afloat”.',
+    'I’m recalculating. Quietly.',
+    'Peer review would have caught this.',
+    'Sunk cost. In every sense.',
+    'Footnote: we’re sinking.',
+  ],
+  jj: [
+    'Less talk. More fixing.',
+    'Bias for action, people.',
+    'Skip the meeting. Open the editor.',
+    'Working code beats perfect slides.',
+    'Decide. Then do.',
+    'I don’t wait for sign-off.',
+    'Who’s blocking? I’ll unblock it.',
+    'Too many approvers on this ship.',
+    'The crowd waits. I don’t.',
+    'I came aboard to ship.',
+    'Momentum keeps her afloat.',
+    'Spec’s fine. Start coding.',
+    'Assign me the leak.',
+    'Feature by lunch. Tests by brunch.',
+    'Shades on. Editor open.',
+    'Work the problem.',
+    'Red tape floats. Ships don’t.',
+    'Ship it, then iterate.',
+    'Ask forgiveness. Bail water.',
+    'Fix first. Commit message later.',
+    'Give me the gnarly bug.',
+    'No committee ever bailed a boat.',
+    'Meeting adjourned. Grab a bucket.',
+    'I read the plan. Now I’m doing it.',
+    'Delete code. Fewer leaks.',
+    'Talk is cheap. Water isn’t.',
+    'I’ll own it.',
+    'Unblocked. Next.',
+    'Ticket closed. Next ticket.',
+    'Nobody else moving? Fine.',
+    'Pair with me. We’ll fix it live.',
+    'Refactor the hull. Later.',
+    'The fastest fix is the one you start.',
+    'Let’s get it done.',
+    'My calendar: code, code, chopper.',
+    'Against the grain. On schedule.',
+    'Process is optional. Results aren’t.',
+    'Stop polishing the diagram.',
+    'Hold my aviators. I’m going in.',
+    'I commit. You comment.',
+    'Less consensus, more progress.',
+    'Debate later. Bail now.',
+    'Hotfix branch is up.',
+    'Someone has to move first.',
+    'Ship the MVP. Then the lifeboat.',
+    'Gets done or goes down.',
+    'Promised it. Did it.',
+    'Pushed. Done.',
+  ],
+  evan: [
+    'Who gave the AI root on the bilge pumps?',
+    'This hull isn’t in Terraform.',
+    'Click-ops on a cruise ship. Bold.',
+    'Is the lifeboat in a second region?',
+    'No tests, no merge.',
+    'Least privilege. Even at the buffet.',
+    'Is the lifeboat behind MFA?',
+    'Don’t click that lifeboat link. Phishing.',
+    'Zero trust. Especially in tape.',
+    'Rotate the chopper keys. Now.',
+    'Backups are in the lifeboat. Encrypted.',
+    'That prompt looks injected to me.',
+    'I pre-read the incident runbook.',
+    'Every vibe patch is an unreviewed commit.',
+    'Put the hull in version control.',
+    'Plan before apply. Always.',
+    'Ran a plan. It says: sinking.',
+    'Who has admin on the lifeboats?',
+    'Infrastructure as code. Not as tape.',
+    'Tag your resources, people.',
+    'That bucket is public. Literally.',
+    'Our state file is underwater.',
+    'Pin your dependencies.',
+    'Write the test first.',
+    'Code review is a lifejacket.',
+    'Secrets don’t belong in the bilge.',
+    'Multi-region? Multi-lifeboat.',
+    'The hull needs a health check.',
+    'Autoscaling the bailing buckets.',
+    'Alert fatigue is how ships sink.',
+    'Read-only access. For everyone.',
+    'Did anyone check the logs?',
+    'Blast radius: whole ship.',
+    'Roll back the last deploy.',
+    'This is config drift. Wet config drift.',
+    'Keep it simple. Keep it typed.',
+    'Immutable infrastructure. Mutable hull.',
+    'Least privilege, most lifejackets.',
+    'Lint your prompts.',
+    'Main is protected. The ship isn’t.',
+    'Monitoring says: wet.',
+    'One change at a time.',
+    'Who wrote this without a test?',
+    'Small PRs sink fewer ships.',
+    'Encrypt everything. Including me.',
+    'I’m on call. For the ocean.',
+    'Patch the CVE, not the vibe.',
+    'I’m not short. I’m efficient.',
+  ],
 };
 
 type CharAnimFrameKey =
@@ -279,6 +479,11 @@ const PERIMETER_STATIONS = [
   { minX: 786, maxX: 848, y: 522, defaultFaceLeft: false },
   { minX: 900, maxX: 952, y: 458, defaultFaceLeft: false },
   { minX: 1164, maxX: 1226, y: 482, defaultFaceLeft: true },
+  { minX: 1098, maxX: 1134, y: 524, defaultFaceLeft: true },
+  { minX: 1244, maxX: 1272, y: 452, defaultFaceLeft: true },
+  { minX: 966, maxX: 996, y: 530, defaultFaceLeft: false },
+  // Behind the helipad by the foot of the chopper ladder (the old spot here hung off the deck's front edge).
+  { minX: 962, maxX: 992, y: 430, defaultFaceLeft: false },
 ];
 
 const EYE_COORDS: Record<
@@ -289,6 +494,11 @@ const EYE_COORDS: Record<
   brian: { lx: 42, lw: 6, rx: 55, rw: 6, ey: 33, lid: '#c88d65', lash: '#27272a' },
   michael: { lx: 56, lw: 7, rx: 71, rw: 7, ey: 36, lid: '#c27d4f', lash: '#18181b' },
   travis: { lx: 46, lw: 6, rx: 60, rw: 6, ey: 30, lid: '#df9f78', lash: '#291811' },
+  tim: { lx: 43, lw: 7, rx: 56, rw: 7, ey: 27, lid: '#eba77f', lash: '#3b2114' },
+  // Girish's eyes sit behind his glasses: the lids stay inside the lenses.
+  girish: { lx: 44, lw: 8, rx: 57, rw: 7, ey: 31, lid: '#b0703f', lash: '#2a1810' },
+  jj: { lx: 43, lw: 7, rx: 57, rw: 6, ey: 25, lid: '#f0bb92', lash: '#4a2c1a' },
+  evan: { lx: 43, lw: 7, rx: 57, rw: 6, ey: 31, lid: '#f2c39f', lash: '#3a2418' },
 };
 
 /**
@@ -342,15 +552,15 @@ const RETORTS: Record<ManagerId, string[]> = {
     'Let’s take that viral.',
     'Big if true!',
     'Hard agree. I think.',
-    'That’s a thread.',
+    'Let’s containerise that.',
     'So inspiring. Anyway.',
     'Say more. On camera.',
     'That’s content!',
     'Ooh, quotable.',
     'Circling back with vibes.',
     'Yes, and… vibe code.',
-    'Bookmarking that.',
-    'Trending already.',
+    'Ship it to prod!',
+    'Put it in the cloud!',
   ],
   michael: [
     'Bold.',
@@ -383,6 +593,70 @@ const RETORTS: Record<ManagerId, string[]> = {
     'Hold that thought.',
     'After the pump.',
     'Calmly, now.',
+  ],
+  tim: [
+    'Noted, sailor.',
+    'Take it offline.',
+    'Is that on the roadmap?',
+    'Hold that course.',
+    'Bring me options.',
+    'Aye. Next item.',
+    'Not on my bridge.',
+    'Log it.',
+    'Park that.',
+    'Course set.',
+    'I’ll own that.',
+    'After the stand-up.',
+    'That’s an order. Sort of.',
+    'Aligned. Mostly.',
+  ],
+  girish: [
+    'Citation needed.',
+    'That doesn’t follow.',
+    'Define “fine”.',
+    'Technically, no.',
+    'Interesting hypothesis.',
+    'Show your working.',
+    'Unfalsifiable.',
+    'Have you counted?',
+    'Hm. Doubtful.',
+    'In theory.',
+    'The data disagree.',
+    'Non sequitur.',
+    'I’d want a source.',
+    'Statistically unlikely.',
+  ],
+  jj: [
+    'Already on it.',
+    'Then let’s go.',
+    'Do it, then.',
+    'Less talk.',
+    'Done.',
+    'Ship it.',
+    'PR’s up.',
+    'Merged.',
+    'Show me, don’t tell me.',
+    'Coding it now.',
+    'Skip to the code.',
+    'Noted. Moving on.',
+    'Fine. I’ll do it.',
+    'Clock’s running.',
+  ],
+  evan: [
+    'Did you verify that?',
+    'Show me the diff.',
+    'Where’s the test?',
+    'Sounds like phishing.',
+    'Access denied.',
+    'Needs a review.',
+    'Is that in code?',
+    'Not in prod.',
+    'Revert that.',
+    'Check the logs.',
+    'That’s drift.',
+    'Plan first.',
+    'Rejected. Add tests.',
+    'Not without MFA.',
   ],
 };
 
@@ -1124,7 +1398,7 @@ export class TitleSplashAnimator {
       }
     }
 
-    // 1. Step all 4 autonomous Pixel Managers on the Helipad Deck
+    // 1. Step all the autonomous Pixel Managers on the Helipad Deck
     for (const id of ALL_MANAGER_IDS) {
       const a = this.actors[id];
       const dx = a.targetX - a.x;
@@ -1267,7 +1541,7 @@ export class TitleSplashAnimator {
     } else if (!this.dimmedPanelMode && !this.launchDiveActive) {
       this.banterCooldown -= dt;
       if (this.banterCooldown <= 0) {
-        const order: ManagerId[] = [this.selectedId, 'brian', 'michael', 'travis', 'justin'];
+        const order: ManagerId[] = [this.selectedId, 'brian', 'jj', 'tim', 'michael', 'evan', 'girish', 'travis', 'justin'];
         const pick = order[this.banterTurnIdx % order.length];
         this.banterTurnIdx++;
         this.triggerCharacterBark(pick);
@@ -1814,7 +2088,7 @@ export class TitleSplashAnimator {
 
   // ------------------------------------------------------------------ weather, light and ship details
 
-  /** Small signs of life: breath in the cold air, a lit phone, steam off a coffee. */
+  /** Small signs of life: breath in the cold air, a lit phone, a flipping notebook page, coffee steam, a paper plane, a whistled note, a glint. */
   private drawManagerLife(ctx: CanvasRenderingContext2D, t: number): void {
     if (this.launchDiveActive) return;
     ALL_MANAGER_IDS.forEach((id, idx) => {
@@ -1856,6 +2130,61 @@ export class TitleSplashAnimator {
           const sy = hb.headY + (50 - u * 22) * unit;
           ctx.fillStyle = `rgba(241, 245, 249, ${(1 - u) * 0.38})`;
           ctx.fillRect(Math.round(sx), Math.round(sy), 2, 3);
+        }
+      }
+      if (id === 'evan') {
+        // The wind catching a page of his notebook and flipping it.
+        const u = (t * 0.33 + 0.5) % 1;
+        if (u < 0.18) {
+          const a = u / 0.18;
+          const gx = hb.headX - dir * 6 * unit;
+          const gy = hb.headY + 58 * unit;
+          const lift = Math.sin(a * Math.PI);
+          ctx.fillStyle = `rgba(250, 240, 214, ${0.85 * lift})`;
+          ctx.fillRect(Math.round(gx + dir * (a * 8 - 4) * unit), Math.round(gy - lift * 6 * unit), Math.max(2, Math.round(4 * unit)), Math.max(2, Math.round(3 * unit)));
+        }
+      }
+      if (id === 'jj') {
+        // A paper plane he has folded from a memo, launched off the deck and gliding away downwind.
+        const u = (t * 0.16 + 0.35) % 1;
+        if (u < 0.55) {
+          const a = u / 0.55;
+          const px = hb.headX + dir * (14 + a * 150) * unit;
+          const py = hb.headY + (30 - Math.sin(a * Math.PI) * 26 + a * a * 40) * unit + Math.sin(a * 14) * 2;
+          const s = Math.max(2, Math.round(2.4 * unit));
+          const tip = dir;
+          ctx.fillStyle = `rgba(248, 250, 252, ${a < 0.85 ? 0.95 : (1 - a) / 0.15})`;
+          ctx.fillRect(Math.round(px), Math.round(py), s * 4, s);
+          ctx.fillRect(Math.round(px + (tip > 0 ? s * 2 : 0)), Math.round(py - s), s * 2, s);
+          ctx.fillStyle = `rgba(148, 163, 184, ${a < 0.85 ? 0.9 : (1 - a) / 0.15})`;
+          ctx.fillRect(Math.round(px + (tip > 0 ? 0 : s * 2)), Math.round(py + s), s * 2, s);
+        }
+      }
+      if (id === 'tim') {
+        // Whistling: a note drifts up from him now and then.
+        const u = (t * 0.22 + 0.6) % 1;
+        if (u < 0.45) {
+          const a = u / 0.45;
+          const nx = Math.round(hb.headX + dir * (16 + a * 10) * unit + Math.sin(a * 6) * 3);
+          const ny = Math.round(hb.headY + (14 - a * 26) * unit);
+          const px = Math.max(2, Math.round(3 * unit));
+          ctx.fillStyle = `rgba(253, 230, 138, ${(1 - a) * 0.9})`;
+          ctx.fillRect(nx, ny + px * 2, px * 2, px);
+          ctx.fillRect(nx + px, ny, px, px * 3);
+          ctx.fillRect(nx + px * 2, ny, px, px);
+        }
+      }
+      if (id === 'girish') {
+        // The deck lights catch his glasses.
+        const u = (t * 0.18 + 0.1) % 1;
+        if (u < 0.12) {
+          const a = Math.sin((u / 0.12) * Math.PI);
+          const gx = Math.round(hb.headX + dir * 4 * unit);
+          const gy = Math.round(hb.headY + 31 * unit);
+          const arm = Math.max(2, Math.round(7 * unit * a));
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.85 * a})`;
+          ctx.fillRect(gx - arm, gy, arm * 2 + 1, 1);
+          ctx.fillRect(gx, gy - arm, 1, arm * 2 + 1);
         }
       }
     });

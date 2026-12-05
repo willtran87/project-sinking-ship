@@ -3,7 +3,8 @@
  * own rooms, cards, crew and instruments. Two of them are hands-on.
  */
 import { PROFILES } from '../content/lines';
-import { MANAGER_IDS, TUNING, type ManagerId } from '../core/rules';
+import { MANAGER_IDS, SeededRng, TUNING, pickCrew, type ManagerId } from '../core/rules';
+import { savedCrewSize } from './title';
 import { TEMPERAMENTS } from '../core/rivals';
 import { roomArt } from './assets';
 import { sfx } from './sound';
@@ -157,15 +158,25 @@ export class Tutorial {
       <img src="assets/sprites/${id}_${pose}.png" alt="" /><span class="${opts.you ? 'you' : ''}">${opts.you ? 'YOU' : p.name}</span></div>`;
   }
 
-  /** The four managers in order, with the player first. */
+  /** The table picked on the title screen (4, 6 or all 8), with the player first. Fixed, so lessons agree. */
   private crew(): ManagerId[] {
     const me = this.me();
-    return [me, ...MANAGER_IDS.filter((id) => id !== me)];
+    const table = pickCrew(me, savedCrewSize(), new SeededRng(7));
+    return [me, ...table.filter((id) => id !== me)];
   }
 
   private lessons(): Lesson[] {
     const me = this.me();
-    const [, r1, r2, r3] = this.crew();
+    const table = this.crew();
+    const half = table.length / 2;
+    // The scripted vote: one more Vibe Coder than Engineer among the rivals, so your vote decides it.
+    const patchRivals = table.slice(1, half + 1);
+    const fixRivals = table.slice(half + 1);
+    /** Everyone you could sail against: smaller tables draw from all of them. */
+    const rivals = MANAGER_IDS.filter((id) => id !== me);
+    const listOf = (ids: ManagerId[], fmt: (id: ManagerId) => string) =>
+      ids.map(fmt).join(', ').replace(/, ([^,]*)$/, ' and $1');
+    const word = (n: number) => ['no one', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][n] ?? String(n);
     const P = TUNING.patchPayK;
     const F = TUNING.fixPayK;
     const loss = TUNING.burstLossShare;
@@ -181,10 +192,11 @@ export class Tutorial {
         kicker: 'WELCOME ABOARD',
         title: 'Get rich. Get out. In that order.',
         body: [
-          `You are one of four engineering managers on the <b>S.S. Synergy</b>, a cruise ship held together by AI hype and hazard tape.`,
-          `The ship keeps springing leaks. Every leak is a chance to get paid, and every shortcut brings her closer to sinking. Your job is to end up <b>richer than the other three</b>.`,
+          `You are one of eight engineering managers on the <b>S.S. Synergy</b>, a cruise ship held together by AI hype and hazard tape.`,
+          `The ship keeps springing leaks. Every leak is a chance to get paid, and every shortcut brings her closer to sinking. Your job is to end up <b>richer than everyone else aboard</b>.`,
         ],
         points: [
+          `Sail with <b>4, 6 or all 8</b>. This tutorial uses the table you picked on the title screen: <b>${table.length} players</b>.`,
           `A career is <b>${TUNING.voyages} voyages</b>, about ten minutes in all.`,
           `Each voyage is a deck of <b>9 leak cards</b>, one for each room.`,
           `After the last voyage, the manager with the <b>most money banked</b> wins.`,
@@ -201,7 +213,7 @@ export class Tutorial {
         title: 'A card flips. A room leaks.',
         body: [
           `Every turn, the top card of the deck is flipped. It names a room, and that room <b>springs a leak</b>.`,
-          `Nothing happens to the ship yet. A leak is a decision waiting to be made: all four managers now vote on what to do about it.`,
+          `Nothing happens to the ship yet. A leak is a decision waiting to be made: every manager aboard now votes on what to do about it.`,
         ],
         points: [
           `The <b>deck</b> at the top of the screen shows how many cards are left.`,
@@ -218,17 +230,20 @@ export class Tutorial {
         kicker: 'LESSON 2 · THE VOTE · TRY IT',
         title: 'Everyone votes in secret.',
         body: [
-          `All four managers choose at the same time, without seeing each other: ${VC} or ${EN}. The <b>majority decides</b> what happens to the leak.`,
+          `Everyone aboard chooses at the same time, without seeing each other: ${VC} or ${EN}. The <b>majority decides</b> what happens to the leak.`,
           `Here is the catch: <b>only the winning side gets paid</b>. Vote with the losers and you earn nothing this turn. A <b>tie goes to Engineer</b>.`,
         ],
         points: [
-          `Try both buttons. ${name(r1)} and ${name(r2)} will vote Vibe Code; ${name(r3)} will Engineer.`,
+          `Try both buttons. ${listOf(patchRivals, name)} will vote Vibe Code; ${listOf(fixRivals, name)} will Engineer.`,
           `Winning matters more than being right: vote where the room is going.`,
         ],
         stage: () => {
           const v = this.vote;
-          const votes: Record<string, Vote> = { [me]: v ?? 'patch', [r1]: 'patch', [r2]: 'patch', [r3]: 'fix' };
-          const ids = this.crew();
+          const votes: Record<string, Vote> = { [me]: v ?? 'patch' };
+          for (const id of patchRivals) votes[id] = 'patch';
+          for (const id of fixRivals) votes[id] = 'fix';
+          const ids = table;
+          const fixNames = listOf(fixRivals, (id) => PROFILES[id].name);
           const patchers = ids.filter((id) => votes[id] === 'patch');
           const fixers = ids.filter((id) => votes[id] === 'fix');
           const fixWins = fixers.length >= patchers.length;
@@ -248,8 +263,8 @@ export class Tutorial {
               </div>
               <p class="tverdict ${fixWins ? 'fix' : 'patch'}">${
                 fixWins
-                  ? `<b>Tied 2–2, so Engineer wins.</b> You and ${PROFILES[r3].name} get +${money(F)}. The two who voted Vibe Code get nothing.`
-                  : `<b>Vibe Code wins 3–1.</b> You, ${PROFILES[r1].name} and ${PROFILES[r2].name} get +${money(P)}. ${PROFILES[r3].name} voted Engineer and gets nothing.`
+                  ? `<b>Tied ${half}–${half}, so Engineer wins.</b> ${listOf([me, ...fixRivals], (id) => (id === me ? 'You' : PROFILES[id].name))} get +${money(F)}. The ${patchRivals.length === 1 ? 'one' : word(patchRivals.length)} who voted Vibe Code get${patchRivals.length === 1 ? 's' : ''} nothing.`
+                  : `<b>Vibe Code wins ${half + 1}–${half - 1}.</b> You and ${word(patchRivals.length)} other${patchRivals.length === 1 ? '' : 's'} get +${money(P)}. ${fixNames} voted Engineer and get${fixRivals.length === 1 ? 's' : ''} nothing.`
               }</p>`
             : `<p class="tverdict wait">Pick a vote to see how it plays out.</p>`;
           return `<div class="tscene s-vote" data-k="${this.replay}">
@@ -284,19 +299,19 @@ export class Tutorial {
       },
       {
         kicker: 'LESSON 4 · ENGINEER',
-        title: 'Half the pay. Gone for good.',
+        title: 'A third of the pay. Gone for good.',
         body: [
           `If ${EN} wins, the leak is properly fixed. Everyone who voted for it is paid <b>${money(F)}</b>, and the card leaves the deck for the rest of the voyage.`,
           `It is the less exciting vote, and it is the only one that makes the ship safer. One fewer card that can ever hurt you.`,
         ],
         points: [
-          `Engineering pays <b>half</b> as much.`,
+          `Engineering pays about <b>a third</b> as much.`,
           `The room is <b>sealed</b> and the card never returns.`,
           `Fewer cards left means the amber ones come up <b>sooner</b>.`,
         ],
         stage: () => `<div class="tscene s-fix">
           <div class="tbar">${deck(7, 0)}</div>
-          <div class="troom">${room('comms', 'Comms Room', 'fixed', 'ENGINEERED', 'fx-fixed')}</div>
+          <div class="troom">${room('comms', 'Networking Room', 'fixed', 'ENGINEERED', 'fx-fixed')}</div>
           <div class="tpay plus fixc">+${money(F)} each</div>
           <div class="tcaption">Sealed. This card is out of the voyage.</div>
         </div>`,
@@ -375,16 +390,16 @@ export class Tutorial {
       },
       {
         kicker: 'LESSON 8 · YOUR RIVALS',
-        title: 'Three managers, three habits.',
+        title: 'Every manager has a habit.',
         body: [
-          `The other three are not random. Each has a temperament, and each crew card in the game tells you what it is.`,
+          `Smaller tables draw your rivals at random, but how they play is not random. Each has a temperament, and each crew card in the game tells you what it is.`,
           `Since only the winning side is paid, the real skill is predicting them: knowing when the room will vibe code, when it will swing to engineering, and who will bolt for the chopper first.`,
         ],
         points: [`Their habits are printed on their cards all game.`, `On deck they cheer when they win a vote and slump when they lose.`],
         stage: () => `<div class="tscene s-rivals">
-          ${[r1, r2, r3]
+          ${rivals
             .map(
-              (id, i) => `<div class="trival in" style="--c:${PROFILES[id].color};--d:${i * 0.16}s">
+              (id, i) => `<div class="trival in" style="--c:${PROFILES[id].color};--d:${i * 0.09}s">
               <img src="${PROFILES[id].portrait}" alt="" />
               <div><b>${PROFILES[id].name}</b><em>${TEMPERAMENTS[id].title}</em><p>${TEMPERAMENTS[id].tell}</p></div>
             </div>`,

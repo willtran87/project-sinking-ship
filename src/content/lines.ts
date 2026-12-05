@@ -1,4 +1,4 @@
-import type { ManagerId } from '../core/rules';
+import { MANAGER_IDS, type ManagerId } from '../core/rules';
 
 export interface ManagerProfile {
   name: string;
@@ -16,7 +16,7 @@ export const PROFILES: Record<ManagerId, ManagerProfile> = {
     color: '#38bdf8',
     portrait: 'assets/characters/justin.webp',
     height: 1,
-    pitch: 'Without him at the table, nobody votes Engineer until it is nearly too late.',
+    pitch: 'Without him at the table, only Tim votes Engineer before it is nearly too late.',
   },
   brian: {
     name: 'Brian',
@@ -30,7 +30,7 @@ export const PROFILES: Record<ManagerId, ManagerProfile> = {
     color: '#a78bfa',
     portrait: 'assets/characters/michael.webp',
     height: 1,
-    pitch: 'Without him at the table, nobody bolts early and the votes stay four-way for longer.',
+    pitch: 'Without him at the table, one fewer bolts early and the votes stay crowded for longer.',
   },
   travis: {
     name: 'Travis',
@@ -38,6 +38,34 @@ export const PROFILES: Record<ManagerId, ManagerProfile> = {
     portrait: 'assets/characters/travis.webp',
     height: 1,
     pitch: 'Without him at the table, the ship loses its steadiest engineer. The hardest seat to win from.',
+  },
+  tim: {
+    name: 'Tim',
+    color: '#34d399',
+    portrait: 'assets/characters/tim.webp',
+    height: 1,
+    pitch: 'Without him at the table, nobody is certain to stay to the end.',
+  },
+  girish: {
+    name: 'Girish',
+    color: '#a3e635',
+    portrait: 'assets/characters/girish.webp',
+    height: 1,
+    pitch: 'Without him at the table, nobody is doing the maths. The rest vote on instinct.',
+  },
+  jj: {
+    name: 'JJ',
+    color: '#f87171',
+    portrait: 'assets/characters/jj.webp',
+    height: 1,
+    pitch: 'Without him at the table, the room votes as one more often.',
+  },
+  evan: {
+    name: 'Evan',
+    color: '#e2e8f0',
+    portrait: 'assets/characters/evan.webp',
+    height: 0.9,
+    pitch: 'Without him at the table, nobody is reading the room. The winning side loses a sure vote.',
   },
 };
 
@@ -102,38 +130,38 @@ export const LINES: Record<ManagerId, Record<LineKind, string[]>> = {
       'We’re not sinking, we’re pivoting!',
       'This leak? It’s a growth story.',
       'Powered by AI. Mostly vibes.',
-      'Hot take: water is just wet debt.',
+      'We went serverless. No servers. No hull.',
       'Shipping fast! Literally a ship!',
-      'Day 1 mindset. Deck 1 problems.',
+      'Kubernetes for the lifeboats. Huge.',
     ],
     paidPatch: [
       'Thrilled to announce: vibe coded!',
       'AI fixed it. Repost for reach!',
-      'Vibes delivered. Invoice sent.',
+      'Autoscaled that fix. To one.',
       'Shipped in one prompt!',
     ],
     paidFix: [
       'I’ve always been an engineering guy.',
       'Quality. That’s my brand now.',
       'Engineering is so underrated. By me.',
-      'Posting about craft tomorrow.',
+      'Infra is my passion now. Since today.',
     ],
     stiffed: [
       'You people hate velocity.',
       'Unfollowing all of you.',
       'The algorithm will remember this.',
-      'Engineers. No sense of momentum.',
+      'You people are scared of the cloud.',
     ],
     leave: [
       'Humbled. Blessed. Boarding.',
       'Open to work. And to lifeboats.',
       'Exit announcement thread incoming!',
-      'Leaving on a high. Literally.',
+      'Migrating myself to the chopper region.',
     ],
     burst: [
       'Here’s what flooding taught me:',
       'That’s a learning, not a leak.',
-      'Unexpected feature: indoor pool.',
+      'That’s just the data lake expanding.',
       'Totally on roadmap.',
     ],
     sunk: [
@@ -146,7 +174,7 @@ export const LINES: Record<ManagerId, Record<LineKind, string[]>> = {
       'We shipped! Tag a founder.',
       '12-part thread on how I saved us.',
       'Vibes carried us. Mostly.',
-      'Case study incoming!',
+      'Zero downtime! Mostly zero.',
     ],
   },
   michael: {
@@ -253,17 +281,263 @@ export const LINES: Record<ManagerId, Record<LineKind, string[]>> = {
       'Tie her off. Good work.',
     ],
   },
+  tim: {
+    idle: [
+      'This is your captain. Stay aligned.',
+      'The roadmap says we float.',
+      'All hands to the backlog.',
+      'North star: the surface.',
+      'I own the outcome. And the ship.',
+      'We prioritise. Then we panic.',
+    ],
+    paidPatch: [
+      'Shipped. I’ll own the follow-up.',
+      'A tactical vibe. Just this once.',
+      'Logged as debt. My debt.',
+      'Scope cut. The leak stays in scope.',
+    ],
+    paidFix: [
+      'Done properly. That’s the bar.',
+      'That’s what the roadmap called for.',
+      'Fixed on my watch.',
+      'One less risk on the register.',
+    ],
+    stiffed: [
+      'The crew has spoken. I disagree.',
+      'Noted. I still own the outcome.',
+      'Overruled on my own bridge.',
+      'Captain’s log: I warned you.',
+    ],
+    leave: [
+      'Captain’s last order: I resign.',
+      'Nothing left to steer. Stepping off.',
+      'I held the bridge to the end.',
+      'Handing the wheel to the sea.',
+    ],
+    burst: [
+      'Hold your stations!',
+      'That’s line one on the risk register.',
+      'All hands! Not to the chopper!',
+      'I’m not leaving this bridge.',
+    ],
+    sunk: [
+      'A captain goes down with the roadmap.',
+      'Last one aboard. As it should be.',
+      'I’d ship her again.',
+      'Log it: we held course.',
+    ],
+    port: [
+      'Docked. On time, on scope.',
+      'All hands accounted for. Good work.',
+      'Captain’s log: we delivered.',
+      'Told you she’d make it.',
+    ],
+  },
+  girish: {
+    idle: [
+      'Statistically, this is a mistake.',
+      'I ran the numbers. Twice.',
+      'Expected value says: not yet.',
+      'There is a paper on exactly this.',
+      'Interesting. Wrong, but interesting.',
+      'The deck does not lie. People do.',
+    ],
+    paidPatch: [
+      'Positive expected value. For now.',
+      'A calculated vibe.',
+      'The odds allowed it.',
+      'Rational. Not wise. Rational.',
+    ],
+    paidFix: [
+      'As the maths required.',
+      'Variance reduced.',
+      'One fewer bad card. Elegant.',
+      'Quod erat demonstrandum.',
+    ],
+    stiffed: [
+      'You voted against arithmetic.',
+      'The numbers were on my side.',
+      'Fascinating. And wrong.',
+      'I shall cite this later.',
+    ],
+    leave: [
+      'The odds have turned. So have I.',
+      'My model says leave. I trust it.',
+      'Exiting at the optimum.',
+      'A rational man knows when to go.',
+    ],
+    burst: [
+      'Predicted. To one decimal place.',
+      'As the base rate suggested.',
+      'That was always in the deck.',
+      'Update your priors, everyone.',
+    ],
+    sunk: [
+      'An outlier. A wet one.',
+      'My model did not include drowning.',
+      'Theory: sound. Hull: not.',
+      'I regret nothing. Well. Some things.',
+    ],
+    port: [
+      'Within the confidence interval.',
+      'As forecast.',
+      'The maths held. So did the hull.',
+      'A satisfying result. Publishable.',
+    ],
+  },
+  jj: {
+    idle: [
+      'Less talk. More fixing.',
+      'Give me the repo. Done by lunch.',
+      'Skip the meeting. Grab a wrench.',
+      'I’ll just write the function myself.',
+      'I don’t need sign-off to bail water.',
+      'Plan’s fine. Start already.',
+    ],
+    paidPatch: [
+      'Shipped. Moving on.',
+      'Done beats debated.',
+      'Unblocked. Next.',
+      'Quick hack. Refactor later. Probably.',
+    ],
+    paidFix: [
+      'Fixed it while you were voting.',
+      'Done right, done once.',
+      'Refactored. Fewer lines, fewer leaks.',
+      'That’s how you get it done.',
+    ],
+    stiffed: [
+      'Overruled. I’ll make it work anyway.',
+      'Fine. I’ll pick up the next ticket.',
+      'Lost the vote. Not the job.',
+      'You debated. I’d have shipped.',
+    ],
+    leave: [
+      'My part’s done. Heading out.',
+      'Job finished. Clocking off.',
+      'Merged my last PR. Signing out.',
+      'Nothing left for me to fix. Bye.',
+    ],
+    burst: [
+      'Right. Hands on it.',
+      'On it. Where’s the bucket?',
+      'No panic. Just work.',
+      'Stack trace says: water. On it.',
+    ],
+    sunk: [
+      'Went down mid-commit.',
+      'Should’ve moved faster.',
+      'Glub. Ticket still open.',
+      'Last one bailing. Figures.',
+    ],
+    port: [
+      'Delivered. Told you.',
+      'Shipped and docked.',
+      'Shipped. Closing the epic.',
+      'Promised it. Did it.',
+    ],
+  },
+  evan: {
+    idle: [
+      'Who gave the AI root on the bilge pumps?',
+      'This hull isn’t in Terraform.',
+      'Click-ops on a cruise ship. Bold.',
+      'Is the lifeboat in a second region?',
+      'No tests, no merge. No exceptions.',
+      'Least privilege. Even for the captain.',
+    ],
+    paidPatch: [
+      'Hotfix applied. Opening a ticket.',
+      'Merged without review. I feel sick.',
+      'Shipped. The drift is your problem.',
+      'Paid. Filing a CVE for that patch.',
+    ],
+    paidFix: [
+      'Reviewed, tested, merged.',
+      'Fixed in code, not in the console.',
+      'Root cause fixed. Not the symptom.',
+      'Idempotent. Run it twice, still dry.',
+    ],
+    stiffed: [
+      'Overruled by the vibe pipeline.',
+      'Logged. The audit trail remembers.',
+      'Nobody reads the runbook.',
+      'Unreviewed. Unpaid. Unsurprised.',
+    ],
+    leave: [
+      'Evacuating per the incident runbook.',
+      'Failing over to the chopper.',
+      'Draining traffic. That’s me.',
+      'Revoking my own access. Bye.',
+    ],
+    burst: [
+      'Unreviewed AI code. Classic outage.',
+      'That’s a single point of failure.',
+      'Paging on-call. Oh. That’s me.',
+      'No rollback plan? Of course not.',
+    ],
+    sunk: [
+      'Should have had a disaster recovery plan.',
+      'Filing the incident report. Wetly.',
+      'No backups. No hull. No surprise.',
+      'Region down. Permanently.',
+    ],
+    port: [
+      'No incidents. Well. Fewer incidents.',
+      'Uptime held. Barely.',
+      'Green across the board.',
+      'Deployed and docked. Clean apply.',
+    ],
+  },
 };
 
-const lastLine: Partial<Record<string, string>> = {};
+const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+const NAME_PATTERNS = (Object.keys(PROFILES) as ManagerId[]).map((id) => [id, new RegExp(`\\b${PROFILES[id].name}\\b`)] as const);
 
-export function pickLine(id: ManagerId, kind: LineKind): string {
-  const pool = LINES[id][kind];
-  const key = `${id}:${kind}`;
-  const choices = pool.length > 1 ? pool.filter((l) => l !== lastLine[key]) : pool;
+/** Lines that name someone who is not on this voyage are left out. */
+const fitsCrew = (line: string, crew: readonly ManagerId[]): boolean =>
+  NAME_PATTERNS.every(([id, re]) => crew.includes(id) || !re.test(line));
+
+/**
+ * Fill in the head counts a line refers to: {others} is everyone else aboard, and {big} / {small}
+ * are the two sides of a typical split vote. A capital first letter capitalises the word.
+ */
+function fillCounts(line: string, crewSize: number): string {
+  const big = Math.floor(crewSize / 2) + 1;
+  const words: Record<string, number> = { others: crewSize - 1, big, small: crewSize - big };
+  return line.replace(/\{(\w+)\}/g, (all, key: string) => {
+    const n = words[key.toLowerCase()];
+    if (n === undefined) return all;
+    const w = NUMBER_WORDS[n] ?? String(n);
+    return key[0] === key[0].toUpperCase() ? w[0].toUpperCase() + w.slice(1) : w;
+  });
+}
+
+/** Lines that count heads only make sense with a few people still aboard. */
+const COUNT_LINE = /\{(others|big|small)\}/i;
+const MIN_FOR_COUNTS = 3;
+
+/** A line that names no manager and counts no heads: it suits any table. */
+export const isNeutral = (line: string): boolean =>
+  !COUNT_LINE.test(line) && NAME_PATTERNS.every(([, re]) => !re.test(line));
+
+/**
+ * A line from `pool` that suits this crew and differs from the one said last time. `aboard` is how
+ * many are still on the ship, which is what the head-count lines count.
+ */
+function pickFrom(pool: string[], key: string, last: Record<string, string>, crew: readonly ManagerId[], aboard: number): string {
+  const fitting = pool.filter((l) => fitsCrew(l, crew) && (aboard >= MIN_FOR_COUNTS || !COUNT_LINE.test(l)));
+  const usable = fitting.length ? fitting : pool.filter(isNeutral);
+  const choices = usable.length > 1 ? usable.filter((l) => l !== last[key]) : usable;
   const line = choices[Math.floor(Math.random() * choices.length)];
-  lastLine[key] = line;
-  return line;
+  last[key] = line;
+  return fillCounts(line, aboard);
+}
+
+const lastLine: Record<string, string> = {};
+
+export function pickLine(id: ManagerId, kind: LineKind, crew: readonly ManagerId[] = MANAGER_IDS, aboard = crew.length): string {
+  return pickFrom(LINES[id][kind], `${id}:${kind}`, lastLine, crew, aboard);
 }
 
 export const COACH = {
@@ -312,12 +586,12 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
       'This is a 10x voyage, team.',
       'Leaks are just user feedback.',
       'I asked the model. It said yes.',
-      'Posting this to my followers.',
-      'Engineering is so last quarter.',
+      'We are cloud-native now. Very cloud.',
+      'Multi-cloud, multi-vibe, multi-ship.',
     ],
     tense: [
       'Water is a growth signal.',
-      'That burst was off-roadmap.',
+      'Just add more nodes to the hull!',
       'We pivot to submarine. Easy.',
       'Still bullish. Extremely bullish.',
       'The prompt needs more confidence.',
@@ -326,10 +600,10 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
     doomed: [
       'Sinking is just scaling downward.',
       'One more prompt will fix it!',
-      'We are early. Very, very early.',
+      'Spin up another ship. It is elastic.',
       'This is fine. Great, even.',
     ],
-    reply: ['Love the energy!', 'Big if true.', 'Have you tried prompting harder?', 'That sounds like a you problem.', 'Let us circle back. Never.', 'Disagree and commit!'],
+    reply: ['Love the energy!', 'Have you tried Kubernetes?', 'Have you tried prompting harder?', 'That sounds like a you problem.', 'Let us circle back. Never.', 'Disagree and commit!'],
   },
   michael: {
     calm: [
@@ -337,7 +611,7 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
       'I close deals, not leaks.',
       'The chopper has one good seat.',
       'Just keep the meter running.',
-      'I only need to beat you three.',
+      'I only need to beat the {others} of you.',
       'Everything is billable.',
       'Nice ship. Shame about the code.',
       'I will stay exactly as long as it pays.',
@@ -385,14 +659,145 @@ export const CHATTER: Record<ManagerId, Record<ChatMood, string[]>> = {
     ],
     reply: ['Easy now.', 'Aye, maybe.', 'Do the maths first.', 'Heard that before.', 'We will see.', 'Steady.'],
   },
+  tim: {
+    calm: [
+      'Steady as she goes, team.',
+      'Let us align on the heading.',
+      'Every leak gets an owner.',
+      'I do not abandon a roadmap.',
+      'Stand-up is on the bridge today.',
+      'We ship on time. We float on time.',
+      'Fix it early and sleep at night.',
+      'This crew is priority one.',
+    ],
+    tense: [
+      'Hold your stations.',
+      'Nobody panics on my watch.',
+      'We planned for this. Roughly.',
+      'Eyes on the hull count.',
+      'One burst is a risk. Two is a trend.',
+      'I am staying. That is not a debate.',
+    ],
+    doomed: [
+      'I will see her down myself.',
+      'Go if you must. I am the captain.',
+      'It has been an honour. Mostly.',
+      'The bridge is mine to the end.',
+    ],
+    reply: [
+      'Noted, sailor.',
+      'Take it offline.',
+      'Is that on the roadmap?',
+      'Hold that course.',
+      'Bring me options.',
+      'Aye. Next item.',
+    ],
+  },
+  girish: {
+    calm: [
+      'The base rate here is poor.',
+      'Has anyone counted the deck?',
+      'Let me model that quickly.',
+      'Greed is just bad arithmetic.',
+      'I vote with the numbers.',
+      'There is literature on sunk costs.',
+      'A leak fixed is a variable removed.',
+      'Intuition is a rounding error.',
+    ],
+    tense: [
+      'The odds have moved. Note that.',
+      'One in three now. I checked.',
+      'This is where intuition fails you.',
+      'I am recalculating. Quietly.',
+      'Expected loss now exceeds my fee.',
+      'The chopper is the dominant strategy.',
+    ],
+    doomed: [
+      'It is certain now. Mathematically.',
+      'Nothing left to optimise.',
+      'A solved problem. Unfortunately.',
+      'I shall be leaving. It is only logical.',
+    ],
+    reply: [
+      'Citation needed.',
+      'That does not follow.',
+      'Define "fine".',
+      'Technically, no.',
+      'Interesting hypothesis.',
+      'Show your working.',
+    ],
+  },
+  jj: {
+    calm: [
+      'Who’s blocking? I’ll unblock it.',
+      'Stop drawing diagrams. Open the editor.',
+      'I’d rather fix than vote.',
+      'Pair with me. We’ll fix it live.',
+      'Too many approvers on this ship.',
+      'Decide. Then do.',
+      'The crowd waits. I don’t.',
+      'I came aboard to ship code.',
+    ],
+    tense: [
+      'Now we move.',
+      'Less debate. More bailing.',
+      'Give me the gnarly bug.',
+      'Everyone’s frozen. I’m not.',
+      'I’ll own this one.',
+      'Debugger open. Bucket in hand.',
+    ],
+    doomed: [
+      'Still one job left. Mine.',
+      'Everyone’s leaving. I’m finishing.',
+      'I’ll close it out.',
+      'Last commit: don’t panic.',
+    ],
+    reply: [
+      'Already on it.',
+      'Then let’s go.',
+      'Do it, then.',
+      'Just code it.',
+      'PR’s already up.',
+      'Done.',
+    ],
+  },
+  evan: {
+    calm: [
+      'Every vibe patch is an unreviewed commit.',
+      'Who has admin on the lifeboats?',
+      'Put the hull in version control.',
+      'Tag your resources. Even the buckets.',
+      'Vote’s trending {big} to {small}. I deploy with the majority.',
+      'Brian’s pushing straight to main again.',
+      'Did anyone pin the AI’s dependencies?',
+      'Infrastructure as code. Not as tape.',
+    ],
+    tense: [
+      'Assume breach. Assume flood.',
+      'Check the blast radius first.',
+      'This needs a rollback plan. Now.',
+      'We’re over the error budget.',
+      'Who changed prod without a plan?',
+      'Tim will engineer. Michael will bolt.',
+    ],
+    doomed: [
+      'Initiating failover. To the chopper.',
+      'There’s no restore point for this.',
+      'Declaring an incident. Goodbye.',
+      'Rebuilding from scratch. Elsewhere.',
+    ],
+    reply: [
+      'Did you verify that?',
+      'Is that in code?',
+      'Show me the diff.',
+      'Where’s the test?',
+      'That’s config drift.',
+      'Needs a review.',
+    ],
+  },
 };
 
 const lastChat: Record<string, string> = {};
-export function pickChatter(id: ManagerId, mood: ChatMood): string {
-  const pool = CHATTER[id][mood];
-  const key = `${id}:${mood}`;
-  const choices = pool.filter((l) => l !== lastChat[key]);
-  const line = choices[Math.floor(Math.random() * choices.length)];
-  lastChat[key] = line;
-  return line;
+export function pickChatter(id: ManagerId, mood: ChatMood, crew: readonly ManagerId[] = MANAGER_IDS, aboard = crew.length): string {
+  return pickFrom(CHATTER[id][mood], `${id}:${mood}`, lastChat, crew, aboard);
 }

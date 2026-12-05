@@ -13,7 +13,7 @@ export class SeaBackdrop {
   private last = performance.now();
 
   constructor() {
-    this.parallax.showRescueShip = false;
+    this.parallax.showFlare = false;
     this.canvas.className = 'sea-backdrop';
     this.canvas.setAttribute('aria-hidden', 'true');
     window.addEventListener('pointermove', (e) => {

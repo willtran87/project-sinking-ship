@@ -65,8 +65,8 @@ export class TitleParallaxBackdrop {
     };
   }
 
-  /** The far-off rescue ship and its flare. On for the title; the voyage screen turns it off. */
-  public showRescueShip = true;
+  /** The distress flare. On for the title; the voyage and end screens turn it off. */
+  public showFlare = true;
 
   /** How far the backdrop must paint, in scene pixels (the painted scene is 1376 x 768). */
   private minX = -100;
@@ -280,7 +280,7 @@ export class TitleParallaxBackdrop {
       -48 - t * 2.5 + pxBase * 0.45,
     );
 
-    if (this.showRescueShip) this.drawDistantRescue(ctx, t, horizonY, pxBase);
+    if (this.showFlare) this.drawDistressFlare(ctx, t, horizonY, pxBase);
     this.drawSeaMist(ctx, t, horizonY, pxBase);
 
     // 6. Painterly Atlantic Mid-Ocean Swells Behind the Sinking Ship (0.56x & 0.72x Parallax)
@@ -313,30 +313,13 @@ export class TitleParallaxBackdrop {
   }
 
   /**
-   * A rescue ship far out on the horizon that never gets any closer, off the sinking ship's stern.
-   * Every half minute a red flare goes up beyond the deck, hangs, drifts and fades. (The flare is
+   * Every half minute a red distress flare goes up beyond the deck, hangs, drifts and fades. (It is
    * placed where the sky is open; the horizon itself is hidden by the deck on that side.)
    */
-  private drawDistantRescue(ctx: CanvasRenderingContext2D, t: number, horizonY: number, pxBase: number): void {
-    const x = Math.round(46 + pxBase * 0.36);
+  private drawDistressFlare(ctx: CanvasRenderingContext2D, t: number, horizonY: number, pxBase: number): void {
     const flareX = Math.round(902 + pxBase * 0.36);
     const y = horizonY - 2 + Math.round(Math.sin(t * 0.9) * 1.5);
     ctx.save();
-    ctx.fillStyle = '#060b1a';
-    ctx.fillRect(x - 20, y - 4, 40, 5);
-    ctx.fillRect(x - 16, y + 1, 32, 2);
-    ctx.fillRect(x - 8, y - 10, 16, 6);
-    ctx.fillRect(x - 1, y - 20, 2, 10);
-    ctx.fillStyle = '#fcd34d';
-    for (let i = 0; i < 4; i++) ctx.fillRect(x - 6 + i * 4, y - 8, 2, 2);
-    if (Math.floor(t * 1.6) % 2 === 0) {
-      ctx.fillStyle = '#f87171';
-      ctx.fillRect(x - 1, y - 22, 2, 2);
-    }
-    // Its lights on the water.
-    ctx.fillStyle = `rgba(252, 211, 77, ${0.22 + 0.1 * Math.sin(t * 3)})`;
-    ctx.fillRect(x - 8, y + 5, 16, 2);
-    ctx.fillRect(x - 5, y + 9, 10, 2);
 
     const life = (t % 31) / 31;
     if (life < 0.34) {
