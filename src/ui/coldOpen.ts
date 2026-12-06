@@ -10,9 +10,10 @@ const SCENE_H = 768;
 
 /** Unhurried cinematic scene durations across all 4 exhibits so captions, art, and gags have room to breathe. */
 const SCENE_DUR = 7.4;
-const BRIDGE_SCENE_DUR = 10.2;
+const BRIDGE_SCENE_DUR = 11.4;
 const S1_SHATTER_AT = 2.25;
-const S2_GRAZE_AT = 6.4;
+const S2_GRAZE_AT = 6.1;
+const S2_CENTER_CRASH_AT = 9.15;
 const S3_FAIL_AT = 3.65;
 
 interface SceneMeta {
@@ -160,6 +161,7 @@ export class ColdOpen {
 
   // Scene 2 (Bridge) FX state
   private bridgeScrapePlayed = false;
+  private bridgeCenterCrashPlayed = false;
   private plungeSfxPlayed = false;
 
   // Scene 3 (Keel) FX state
@@ -566,6 +568,7 @@ export class ColdOpen {
   private initParticles(): void {
     this.bottleShattered = false;
     this.bridgeScrapePlayed = false;
+    this.bridgeCenterCrashPlayed = false;
     this.plungeSfxPlayed = false;
     this.ticketChimePlayed = false;
     this.lastKlaxonBeat = -1;
@@ -1128,29 +1131,49 @@ export class ColdOpen {
     const u = Math.min(1, t / BRIDGE_SCENE_DUR);
     const motion = this.reducedMotion ? 0 : 1;
     const grazeAt = S2_GRAZE_AT;
+    const centerCrashAt = S2_CENTER_CRASH_AT;
 
     if (t >= grazeAt && !this.bridgeScrapePlayed) {
       this.bridgeScrapePlayed = true;
       this.playBridgeScrapeSfx();
     }
+    if (t >= centerCrashAt && !this.bridgeCenterCrashPlayed) {
+      this.bridgeCenterCrashPlayed = true;
+      this.playBridgeCenterCrashSfx();
+    }
 
-    // Quiet, unhurried nocturnal glide until the iceberg shoulder graze at t = 5.45s
+    // 1st impact (starboard graze on the right) -> 2nd heavier head-on crash dead center!
     const grazeAge = t - grazeAt;
-    const shudder =
-      motion && grazeAge >= 0
-        ? Math.sin(grazeAge * 42) * Math.exp(-grazeAge * 1.9) * 8.5
-        : Math.sin(t * 11) * 0.25 * motion;
+    const centerCrashAge = t - centerCrashAt;
+    const centerCrashed = centerCrashAge >= 0;
 
-    const camZoom = 1.01 + u * 0.028 * motion;
+    let shudderX = Math.sin(t * 11) * 0.25 * motion;
+    let shudderY = shudderX * 0.65;
+    if (motion && grazeAge >= 0) {
+      const s1 = Math.sin(grazeAge * 42) * Math.exp(-grazeAge * 1.9) * 8.5;
+      shudderX += s1;
+      shudderY += s1 * 0.65;
+    }
+    if (motion && centerCrashed) {
+      const s2x = Math.sin(centerCrashAge * 54) * Math.exp(-centerCrashAge * 1.55) * 14.5;
+      const s2y =
+        Math.cos(centerCrashAge * 46) * Math.exp(-centerCrashAge * 1.45) * 15.5 +
+        Math.exp(-centerCrashAge * 5.5) * 12;
+      shudderX += s2x;
+      shudderY += s2y;
+    }
+
+    const camZoom = 1.01 + u * 0.032 * motion;
     ctx.save();
-    ctx.translate(SCENE_W * 0.5 + shudder, SCENE_H * 0.5 + shudder * 0.65);
+    ctx.translate(SCENE_W * 0.5 + shudderX, SCENE_H * 0.5 + shudderY);
     ctx.scale(camZoom, camZoom);
     ctx.translate(-SCENE_W * 0.5, -SCENE_H * 0.5);
 
-    // 1. Exterior Arctic Bow & Looming Iceberg Vista (slow, heavy creep toward the iceberg)
+    // 1. Exterior Arctic Bow & Looming Iceberg Vista (creeps relentlessly into the central iceberg, halting on head-on slam)
     if (this.loaded.sb_icebergs) {
       ctx.save();
-      const bergZoom = 1.0 + u * 0.095 * motion;
+      const approachU = Math.min(1, t / centerCrashAt);
+      const bergZoom = 1.0 + (approachU * 0.09 + Math.pow(approachU, 3) * 0.045) * motion;
       const swayY = Math.sin(t * 0.72) * 3.5 * motion;
       ctx.translate(688, 330 + swayY);
       ctx.scale(bergZoom, bergZoom);
@@ -1163,7 +1186,7 @@ export class ColdOpen {
     this.drawBridgeAurora(ctx, t, motion);
 
     // 1b. Windshield Holographic AI Autopilot Target Reticle (drawn behind bridge mullions & wheel!)
-    this.drawBridgeWindshieldHud(ctx, t, grazeAge);
+    this.drawBridgeWindshieldHud(ctx, t, grazeAge, centerCrashAge);
 
     // 1c. Slow, gentle nocturnal Arctic snow/sleet drifting past the panoramic windows
     ctx.fillStyle = 'rgba(186, 230, 253, 0.32)';
@@ -1174,9 +1197,12 @@ export class ColdOpen {
       ctx.fillRect(Math.round(rx / 2) * 2 - 2, Math.round(ry / 2) * 2 + 6, 2, 6);
     }
 
-    // 1d. Exterior Starboard Ice-Powder Spray & Friction Sparks on Graze (#8)
+    // 1d. Exterior Starboard Ice-Powder Spray on 1st Graze + Massive Center Ice Explosion & Glass Cracks on 2nd Crash!
     if (grazeAge >= 0) {
       this.drawBridgeGrazeSpray(ctx, grazeAge, motion);
+    }
+    if (centerCrashed) {
+      this.drawBridgeCenterCrashSpray(ctx, centerCrashAge, motion);
     }
 
     // 1e. Crystalline Windshield Corner Frost Creep & Cyan-Lit Sleet Glass Beads (#6)
@@ -1191,9 +1217,11 @@ export class ColdOpen {
       ctx.restore();
     }
 
-    // 2b. AI Hub Light on the Unattended Wheel (687, 574): calm cyan -> crimson crunch -> pulsing amber alert!
+    // 2b. AI Hub Light on the Unattended Wheel (687, 574): calm cyan -> red crunch -> amber -> urgent flashing crimson on center crash!
     const grazed = grazeAge >= 0;
-    const isRedCrunch = grazed && grazeAge < 0.38;
+    const isRedCrunch =
+      (grazed && grazeAge < 0.38) ||
+      (centerCrashed && (centerCrashAge < 0.65 || Math.sin(centerCrashAge * 18) > -0.25));
     if (grazed) {
       const hubSprite = isRedCrunch ? this.sbWheelRedHub : this.sbWheelAmberHub;
       if (hubSprite) {
@@ -1202,7 +1230,11 @@ export class ColdOpen {
     }
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const hubPulse = grazed ? 0.26 + 0.11 * Math.sin(t * 11) : 0.2 + 0.08 * Math.sin(t * 2.4);
+    const hubPulse = centerCrashed
+      ? 0.32 + 0.14 * Math.abs(Math.sin(t * 16))
+      : grazed
+        ? 0.26 + 0.11 * Math.sin(t * 11)
+        : 0.2 + 0.08 * Math.sin(t * 2.4);
     const hg = ctx.createRadialGradient(687, 574, 4, 687, 574, 72);
     if (isRedCrunch) {
       hg.addColorStop(0, `rgba(248, 113, 113, ${(hubPulse * 1.2).toFixed(3)})`);
@@ -1224,23 +1256,26 @@ export class ColdOpen {
     // 2c. Unhurried Rotating Green/Cyan Radar Sweep on Left Console Screen (328, 566)
     this.drawBridgeRadarScreen(ctx, t, grazeAge >= 0);
 
-    // 2d. Ceramic Coffee Mug (`sb_mug.webp`) sitting still until the iceberg graze slides it toward the starboard console
-    const slideU = grazeAge > 0 ? Math.min(1, 1 - Math.exp(-grazeAge * 2.3)) : 0;
-    const mugX = Math.round(920 + slideU * 36 * motion);
-    const mugY = Math.round(510 + slideU * 8 * motion);
+    // 2d. Ceramic Coffee Mug (`sb_mug.webp`): slides halfway on 1st graze, then jolts further right on 2nd center crash!
+    const slide1 = grazeAge > 0 ? Math.min(1, 1 - Math.exp(-grazeAge * 2.6)) : 0;
+    const slide2 = centerCrashAge > 0 ? Math.min(1, 1 - Math.exp(-centerCrashAge * 4.2)) : 0;
+    const mugX = Math.round(920 + (slide1 * 22 + slide2 * 18) * motion);
+    const mugY = Math.round(510 + (slide1 * 5 + slide2 * 4) * motion);
 
     // 2e. Live Signal Waveforms, Spectrum Bars, Repeater Data, Floor Reflections & Mug Steam
-    this.drawBridgeConsoleLife(ctx, t, mugX, mugY, grazeAge, hubPulse, motion);
+    this.drawBridgeConsoleLife(ctx, t, mugX, mugY, grazeAge, centerCrashAge, hubPulse, motion);
 
     if (this.loaded.sb_mug) {
       ctx.drawImage(this.imgs.sb_mug, mugX, mugY);
 
-      if (grazeAge > 0 && grazeAge < 0.95 && motion) {
-        ctx.fillStyle = '#451a03';
-        for (let d = 0; d < 6; d++) {
-          const dx = mugX + 26 + (d - 2.5) * 9 * grazeAge * 1.9;
-          const dy = mugY + 4 - Math.sin((grazeAge / 0.95) * Math.PI) * (16 + (d % 3) * 7);
-          ctx.fillRect(Math.round(dx / 2) * 2, Math.round(dy / 2) * 2, 4, 4);
+      for (const splashAge of [grazeAge, centerCrashAge]) {
+        if (splashAge > 0 && splashAge < 0.85 && motion) {
+          ctx.fillStyle = '#451a03';
+          for (let d = 0; d < 6; d++) {
+            const dx = mugX + 26 + (d - 2.5) * 10 * splashAge * 1.9;
+            const dy = mugY + 4 - Math.sin((splashAge / 0.85) * Math.PI) * (18 + (d % 3) * 8);
+            ctx.fillRect(Math.round(dx / 2) * 2, Math.round(dy / 2) * 2, 4, 4);
+          }
         }
       }
     }
@@ -1388,6 +1423,95 @@ export class ColdOpen {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(sx, sy, PX, PX);
     }
+    ctx.restore();
+  }
+
+  /**
+   * Massive head-on center-window ice chunk & spark eruption + windshield stress fractures
+   * right after the AI finishes announcing "... DELETING ICEBERG"!
+   */
+  private drawBridgeCenterCrashSpray(ctx: CanvasRenderingContext2D, crashAge: number, motion: number): void {
+    const PX = 2;
+    ctx.save();
+    // Clip strictly to the center panoramic window glass (x=453..923, y=236..432)
+    ctx.beginPath();
+    ctx.rect(453, 236, 470, 196);
+    ctx.clip();
+
+    // Brief cold-white impact flash across the center windshield on head-on slam
+    if (crashAge < 0.18 && motion) {
+      ctx.fillStyle = `rgba(224, 242, 254, ${((1 - crashAge / 0.18) * 0.52).toFixed(3)})`;
+      ctx.fillRect(453, 236, 470, 196);
+    }
+
+    if (motion && crashAge < 2.2) {
+      const env = Math.min(1, crashAge * 9) * Math.max(0, 1 - crashAge / 2.2);
+
+      // Fountain of moonlit ice chunks & frost powder erupting radially upward across the center window
+      for (let i = 0; i < 64; i++) {
+        const birth = (i % 6) * 0.035;
+        const age = crashAge - birth;
+        if (age < 0) continue;
+        const spread = ((i * 37) % 100) / 100 - 0.5; // -0.5 .. +0.5
+        const vx = spread * (380 + (i % 5) * 55);
+        const vy = -245 - (i % 7) * 34;
+        const px = 688 + spread * 140 + vx * age;
+        const py = 438 + vy * age + 230 * age * age;
+        const gx = Math.round(px / PX) * PX;
+        const gy = Math.round(py / PX) * PX;
+        const sz = i % 5 === 0 ? PX * 4 : i % 2 === 0 ? PX * 3 : PX * 2;
+        ctx.fillStyle =
+          i % 3 === 0
+            ? `rgba(255, 255, 255, ${(env * 0.92).toFixed(3)})`
+            : i % 3 === 1
+              ? `rgba(224, 242, 254, ${(env * 0.82).toFixed(3)})`
+              : `rgba(125, 211, 252, ${(env * 0.72).toFixed(3)})`;
+        ctx.fillRect(gx, gy, sz, sz);
+      }
+
+      // Bright white/amber bow-steel friction sparks spraying outward from center-bottom
+      for (let s = 0; s < 26; s++) {
+        const age = crashAge - (s % 4) * 0.03;
+        if (age < 0 || age > 0.9) continue;
+        const ang = -Math.PI * 0.88 + (s / 25) * Math.PI * 0.76;
+        const spd = 220 + (s % 6) * 42;
+        const sx = Math.round((688 + Math.cos(ang) * spd * age) / PX) * PX;
+        const sy = Math.round((434 + Math.sin(ang) * spd * age + 250 * age * age) / PX) * PX;
+        ctx.fillStyle = s % 2 === 0 ? '#fde047' : '#fb923c';
+        ctx.fillRect(sx, sy, PX * 2, PX * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sx, sy, PX, PX);
+      }
+    }
+
+    // Persistent 2px crystalline stress fractures spiderwebbing up from the center-bottom window sill!
+    const crackGrow = Math.min(1, crashAge * 8);
+    const rays: ReadonlyArray<[number, number, number]> = [
+      [-0.68, 86, 0.3],
+      [-0.32, 112, -0.25],
+      [0.08, 94, 0.28],
+      [0.44, 106, -0.22],
+      [0.76, 78, 0.2],
+    ];
+    for (const [baseAng, maxL, forkOff] of rays) {
+      const len = maxL * crackGrow;
+      for (let d = 0; d < len; d += PX * 1.4) {
+        const kink = Math.sin(d * 0.16) * 3;
+        const cx = Math.round((688 + Math.sin(baseAng) * d + kink) / PX) * PX;
+        const cy = Math.round((430 - Math.cos(baseAng) * d) / PX) * PX;
+        ctx.fillStyle = d < len * 0.5 ? 'rgba(240, 249, 255, 0.85)' : 'rgba(125, 211, 252, 0.65)';
+        ctx.fillRect(cx, cy, PX, PX);
+
+        if (d > 36 && d < 68) {
+          const fd = d - 36;
+          const fx = Math.round((cx + Math.sin(baseAng + forkOff * 2.2) * fd) / PX) * PX;
+          const fy = Math.round((cy - Math.cos(baseAng + forkOff * 2.2) * fd) / PX) * PX;
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.62)';
+          ctx.fillRect(fx, fy, PX, PX);
+        }
+      }
+    }
+
     ctx.restore();
   }
 
@@ -1604,17 +1728,25 @@ export class ColdOpen {
     mugX: number,
     mugY: number,
     grazeAge: number,
+    centerCrashAge: number,
     hubPulse: number,
     motion: number,
   ): void {
     const PX = 2;
     const grazed = grazeAge >= 0;
+    const centerCrashed = centerCrashAge >= 0;
     const snap = (v: number) => Math.round(v / PX) * PX;
 
-    // 1. Subtle AI helm (cyan -> red/amber on graze), green radar & starboard CRT specular reflections on floor/desk
+    // 1. Subtle AI helm (cyan -> amber on 1st graze -> crimson on 2nd center crash), radar & CRT reflections
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const helmReflRgb = grazed ? (grazeAge < 0.38 ? '239, 68, 68' : '245, 158, 11') : '56, 189, 248';
+    const helmReflRgb = centerCrashed
+      ? '239, 68, 68'
+      : grazed
+        ? grazeAge < 0.38
+          ? '239, 68, 68'
+          : '245, 158, 11'
+        : '56, 189, 248';
     for (let r = 0; r < 6; r++) {
       const ry = 674 + r * 12;
       const rw = 88 - r * 8 + Math.sin(t * 2.4 + r) * 10 * motion;
@@ -1626,8 +1758,12 @@ export class ColdOpen {
     ctx.fillStyle = `rgba(74, 222, 128, ${radGlint.toFixed(3)})`;
     ctx.fillRect(292, 626, 74, PX * 2);
     ctx.fillRect(306, 632, 48, PX);
-    // Soft cyan/amber glow cast onto the starboard desk lip in front of the new Dual-CRT console
-    ctx.fillStyle = grazed ? 'rgba(251, 191, 36, 0.11)' : 'rgba(56, 189, 248, 0.09)';
+    // Soft cyan -> amber -> crimson glow cast onto the starboard desk lip in front of the Dual-CRT console
+    ctx.fillStyle = centerCrashed
+      ? 'rgba(239, 68, 68, 0.15)'
+      : grazed
+        ? 'rgba(251, 191, 36, 0.11)'
+        : 'rgba(56, 189, 248, 0.09)';
     ctx.fillRect(1054, 608, 92, PX * 2);
     ctx.fillRect(1136, 622, 74, PX * 2);
     ctx.restore();
@@ -1797,13 +1933,29 @@ export class ColdOpen {
     }
   }
 
-  private drawBridgeWindshieldHud(ctx: CanvasRenderingContext2D, t: number, grazeAge: number): void {
+  private drawBridgeWindshieldHud(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    grazeAge: number,
+    centerCrashAge: number,
+  ): void {
     const grazed = grazeAge >= 0;
-    const cx = 688;
+    const centerCrashed = centerCrashAge >= 0;
+    const hudJitter =
+      centerCrashed && centerCrashAge < 0.55 && !this.reducedMotion
+        ? Math.round(Math.sin(centerCrashAge * 85) * 5)
+        : 0;
+    const cx = 688 + hudJitter;
     const cy = 334;
     const hw = 148;
     const hh = 86;
-    const col = grazed ? '#fbbf24' : '#4ade80';
+    const col = centerCrashed
+      ? Math.sin(t * 22) > 0
+        ? '#fca5a5'
+        : '#ef4444'
+      : grazed
+        ? '#fbbf24'
+        : '#4ade80';
 
     ctx.save();
     ctx.strokeStyle = col;
@@ -1822,8 +1974,8 @@ export class ColdOpen {
       }
     }
 
-    // Projected bright green "FULL AHEAD" course arrow pointing straight into the iceberg!
-    ctx.strokeStyle = grazed ? '#fbbf24' : '#4ade80';
+    // Projected course arrow pointing straight into the iceberg!
+    ctx.strokeStyle = centerCrashed ? '#ef4444' : grazed ? '#fbbf24' : '#4ade80';
     ctx.lineWidth = 3;
     ctx.setLineDash([8, 6]);
     ctx.lineDashOffset = -t * 12;
@@ -1838,7 +1990,7 @@ export class ColdOpen {
     const boxH = 50;
     const boxX = cx - boxW * 0.5;
     const boxY = 244;
-    ctx.fillStyle = 'rgba(4, 12, 28, 0.86)';
+    ctx.fillStyle = centerCrashed ? 'rgba(28, 7, 14, 0.9)' : 'rgba(4, 12, 28, 0.86)';
     ctx.fillRect(boxX, boxY, boxW, boxH);
     ctx.strokeStyle = col;
     ctx.lineWidth = 2;
@@ -3524,6 +3676,32 @@ export class ColdOpen {
     const g = a.createGain();
     g.gain.value = 0.16;
     src.connect(bp).connect(g).connect(a.destination);
+    src.start();
+    this.audioCleanup.push(() => src.stop());
+  }
+
+  private playBridgeCenterCrashSfx(): void {
+    const a = audioContext();
+    if (!a) return;
+    // Heavy head-on sub-bass bow collision + shattering ice roar + groaning steel plates
+    this.scheduleNote(a, a.destination, 128, 0, 1.05, 'sawtooth', 0.14, 29);
+    this.scheduleNote(a, a.destination, 74, 0.02, 1.25, 'triangle', 0.16, 26);
+
+    const len = Math.floor(a.sampleRate * 0.95);
+    const buf = a.createBuffer(1, len, a.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 0.65);
+    }
+    const src = a.createBufferSource();
+    src.buffer = buf;
+    const lp = a.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1650, a.currentTime);
+    lp.frequency.exponentialRampToValueAtTime(220, a.currentTime + 0.9);
+    const g = a.createGain();
+    g.gain.value = 0.24;
+    src.connect(lp).connect(g).connect(a.destination);
     src.start();
     this.audioCleanup.push(() => src.stop());
   }
