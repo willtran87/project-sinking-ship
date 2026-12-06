@@ -590,6 +590,8 @@ export class App {
         FLOOD_LEVELS[1],
         breached ? DEAL_MS + (this.arriving ? ARRIVE_MS : 0) : 0,
       );
+      // White water splashes up at the hull's corners as she lurches (after the card lands).
+      if (breached) this.sea.splash(this.deal && !this.v.over ? (this.arriving ? 2400 : 1150) : 0);
       this.countPay();
       if (this.payout) this.flyMoney();
       this.payout = false;
@@ -875,7 +877,7 @@ export class App {
             <div class="planks"><span class="hmark ${ready}">H</span></div>
           </div>
           <div class="rooms">${rooms}</div>
-          ${jolt ? '<i class="hullsplash l"></i><i class="hullsplash r"></i><i class="groan"></i>' : ''}
+          ${jolt ? '<i class="groan"></i>' : ''}
         </section>
         ${v.outcome === 'sunk' ? '<div class="sunkspot"><i></i><i></i></div>' : ''}
         <aside class="crew" data-n="${this.crew.length}" style="--n:${this.crew.length}">${crew}</aside>

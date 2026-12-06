@@ -1,5 +1,13 @@
 import { getSharedPixelWaterAssets } from './PixelWaterTextures';
 
+/**
+ * The title ship's heave on the swell, in scene pixels (down is positive), without the pointer's
+ * parallax. Shared so whatever reacts to it (the splashes as she bottoms out) stays in step.
+ */
+export function shipHeave(t: number): number {
+  return Math.sin(t * 1.65) * 7 + Math.cos(t * 0.85) * 3.2;
+}
+
 export interface TitleParallaxTransform {
   shipOffsetX: number;
   shipOffsetY: number;
@@ -96,12 +104,12 @@ export class TitleParallaxBackdrop {
     const pxBase = -this.smoothPtrX * 26;
     const pyBase = -this.smoothPtrY * 13;
 
-    const shipSwellX = Math.sin(t * 1.05) * 3.5;
-    const shipSwellY = Math.sin(t * 1.65) * 4.5 + Math.cos(t * 0.85) * 2.0;
+    const shipSwellX = Math.sin(t * 1.05) * 5.5;
+    const shipSwellY = shipHeave(t);
 
     const shipOffsetX = Math.round(pxBase * 0.74 + shipSwellX);
     const shipOffsetY = Math.round(pyBase * 0.66 + shipSwellY);
-    const shipRollRad = Math.sin(t * 1.25) * 0.0065;
+    const shipRollRad = Math.sin(t * 1.25) * 0.011;
 
     return {
       shipOffsetX,

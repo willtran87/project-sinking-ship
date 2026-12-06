@@ -1,8 +1,9 @@
 import { PROFILES } from '../content/lines';
 import { MANAGER_IDS as ALL_MANAGER_IDS, type ManagerId } from '../core/rules';
 import { getSharedPixelWaterAssets } from '../visuals/PixelWaterTextures';
-import { TitleParallaxBackdrop, TitleParallaxTransform } from '../visuals/TitleParallaxBackdrop';
+import { TitleParallaxBackdrop, TitleParallaxTransform, shipHeave } from '../visuals/TitleParallaxBackdrop';
 import { HullPourEffect } from '../visuals/HullPourEffect';
+import { PixelSplash } from '../visuals/PixelSplash';
 
 export interface SplashCharHitbox {
   id: ManagerId;
@@ -485,11 +486,46 @@ const PERIMETER_STATIONS = [
   { minX: 786, maxX: 848, y: 522, defaultFaceLeft: false },
   { minX: 900, maxX: 952, y: 458, defaultFaceLeft: false },
   { minX: 1164, maxX: 1226, y: 482, defaultFaceLeft: true },
+  // The two front spots stand at the deck's front edge, just behind the rim, which is drawn over them
+  // (see drawDeckRim): their feet are hidden by it, which puts them at the front of the scene.
   { minX: 1098, maxX: 1134, y: 524, defaultFaceLeft: true },
   { minX: 1244, maxX: 1272, y: 452, defaultFaceLeft: true },
   { minX: 966, maxX: 996, y: 530, defaultFaceLeft: false },
   // Behind the helipad by the foot of the chopper ladder (the old spot here hung off the deck's front edge).
   { minX: 962, maxX: 992, y: 430, defaultFaceLeft: false },
+];
+
+/**
+ * The front edge of the deck in the ship art (title_ship_layer.png), from the stern side to the bow:
+ * the line where the planks meet the rim. Traced from the art.
+ */
+const DECK_FRONT_EDGE: Array<[number, number]> = [
+  [560, 578], [680, 572], [752, 570], [772, 546], [800, 542], [830, 540], [870, 537], [896, 534],
+  [920, 531], [968, 528], [1072, 517], [1096, 514], [1140, 509], [1160, 506], [1200, 498],
+  [1232, 492], [1272, 481], [1300, 468], [1340, 456], [1376, 446],
+];
+
+/** How deep the band of rim and hull below the deck's front edge is (drawn again over the crew). */
+const DECK_RIM_DEPTH = 36;
+
+/** The deck surface (everything above its front edge), in ship-art coordinates. */
+function deckSurfacePath(): Path2D {
+  const p = new Path2D();
+  p.moveTo(DECK_FRONT_EDGE[0][0], -400);
+  for (const [x, y] of DECK_FRONT_EDGE) p.lineTo(x, y);
+  p.lineTo(1376, -400);
+  p.closePath();
+  return p;
+}
+
+/**
+ * Where the hull meets the sea, in ship-art coordinates, for the splashes as she heaves: the sunken
+ * stern (thrown back, to the left), the middle of the hull, and the bow (thrown forward, to the right).
+ */
+const HULL_SPLASH_POINTS: Array<{ x: number; y: number; dir: number }> = [
+  { x: 360, y: 625, dir: -1 },
+  { x: 640, y: 686, dir: -1 },
+  { x: 1215, y: 650, dir: 1 },
 ];
 
 const EYE_COORDS: Record<
@@ -691,6 +727,20 @@ export class TitleSplashAnimator {
   private stageCanvas: HTMLCanvasElement;
 
   private bgImg: HTMLImageElement;
+  /** The deck's surface, to keep reflections and shadows on it (see deckSurfacePath). */
+  private deckSurface = deckSurfacePath();
+  /**
+   * The ship's rim and upper hull along the deck's front edge, cut from the ship art and drawn again
+   * after the crew, so anyone at the edge is behind the rim rather than standing on air in front of it.
+   */
+  private deckRim: HTMLCanvasElement | null = null;
+  /** White water where the hull slaps the sea (the same pixel splashes as in a voyage). */
+  private splashes = new PixelSplash();
+  /** Which way her heave was last going, to catch the moment she bottoms out; and the next small slap. */
+  private heaveDir = 0;
+  private lastHeave = 0;
+  private nextSlap = 0;
+  private reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   private bgLoaded = false;
 
   private heliCanvas: HTMLCanvasElement | null = null;
@@ -755,6 +805,7 @@ export class TitleSplashAnimator {
       this.bgLoaded = true;
       this.sternWindows = this.findSternWindows(this.bgImg);
       this.hullPour.build(this.bgImg);
+      this.deckRim = this.buildDeckRim(this.bgImg);
     };
 
     this.actors = this.createInitialActors('justin');
@@ -1567,6 +1618,7 @@ export class TitleSplashAnimator {
     this.drawRotorWash(ctx, t, heliX);
     this.drawTransparentPixelManagers(ctx, t);
     this.drawManagerLife(ctx, t);
+    this.drawDeckRim(ctx, tr);
     this.drawTransparentPixelHelicopter(ctx, t, heliX, heliY, heliBankRad);
     this.drawWindblownMoney(ctx, t, heliX, heliY);
     this.drawSpeechBubble(ctx);
@@ -1580,6 +1632,7 @@ export class TitleSplashAnimator {
       ctx.fillRect(below.x, 800, below.w, below.y + below.h - 800);
     }
     this.parallax.drawHullContactAndForegroundWaves(ctx, t, tr);
+    this.drawHullSplashes(ctx, t, dt, tr);
     this.drawRain(ctx, t, tr);
     if (storm.flash > 0.01) {
       ctx.save();
@@ -1897,8 +1950,9 @@ export class TitleSplashAnimator {
         );
       }
 
-      // 2. Soft Feathered Ground Contact Shadow Under Boots
+      // 2. Soft Feathered Ground Contact Shadow Under Boots (kept on the deck)
       ctx.save();
+      ctx.clip(this.deckSurface);
       ctx.translate(actor.x, actor.y - 1);
       ctx.scale(1, 0.28);
       const shR = Math.max(24, drawW * 0.36);
@@ -1921,8 +1975,9 @@ export class TitleSplashAnimator {
       const shrinking = pixelScale * this.viewScale * backing < 1;
       ctx.imageSmoothingEnabled = shrinking;
       if (shrinking) ctx.imageSmoothingQuality = 'high';
-      // Wet deck: a faint, squashed mirror image under the feet.
+      // Wet deck: a faint, squashed mirror image under the feet (only on the deck, never over its edge).
       ctx.save();
+      ctx.clip(this.deckSurface);
       ctx.globalAlpha *= 0.15;
       ctx.translate(0, drawY + drawH + hopY);
       ctx.scale(1, -0.4);
@@ -2202,6 +2257,90 @@ export class TitleSplashAnimator {
   private beam = { ax: 0, ay: 0, bx: 0, by: 0, cx: 0, cy: 0 };
   /** Lit windows on the stern half of the ship; each is a list of [x, y, width] pixel runs. */
   private sternWindows: Array<Array<[number, number, number]>> = [];
+
+  /**
+   * Splashes where the hull meets the sea, as in a voyage when the ship rocks: each time she bottoms out
+   * on a heave, at the stern and the bow; and now and then a smaller slap somewhere along her. Drawn in
+   * scene coordinates, in front of the nearest waves.
+   */
+  private drawHullSplashes(ctx: CanvasRenderingContext2D, t: number, dt: number, tr: TitleParallaxTransform): void {
+    this.splashes.unit = 1 / Math.max(0.001, this.viewScale);
+    if (!this.reducedMotion?.matches) {
+      const at = (p: { x: number; y: number; dir: number }, power: number) =>
+        this.splashes.spawn(p.x + tr.shipOffsetX + (Math.random() - 0.5) * 30, p.y + tr.shipOffsetY, p.dir, power * (0.8 + Math.random() * 0.4));
+      const heave = shipHeave(t);
+      const dir = Math.sign(heave - this.lastHeave);
+      if (this.heaveDir > 0 && dir < 0) {
+        at(HULL_SPLASH_POINTS[0], 0.32);
+        at(HULL_SPLASH_POINTS[2], 0.32);
+      }
+      if (dir) this.heaveDir = dir;
+      this.lastHeave = heave;
+      if (t >= this.nextSlap) {
+        if (this.nextSlap > 0) at(HULL_SPLASH_POINTS[Math.floor(Math.random() * HULL_SPLASH_POINTS.length)], 0.16);
+        this.nextSlap = t + 0.9 + Math.random() * 1.6;
+      }
+    }
+    this.splashes.step(ctx, dt);
+  }
+
+  /** Cut the band of rim and hull just below the deck's front edge out of the ship art. */
+  private buildDeckRim(img: HTMLImageElement): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = 1376;
+    c.height = 768;
+    const g = c.getContext('2d');
+    if (!g) return c;
+    g.drawImage(img, 0, 0, 1376, 768);
+    // A band a little above the traced edge (which is only approximate) down to the rim's depth; at the
+    // bow, where the trace follows the rim closely and the pipes' shadows sit just above it, from the
+    // edge itself...
+    const lift = (x: number) => (x >= 1280 ? 0 : 10);
+    const band = new Path2D();
+    band.moveTo(DECK_FRONT_EDGE[0][0], DECK_FRONT_EDGE[0][1] - lift(DECK_FRONT_EDGE[0][0]));
+    for (const [x, y] of DECK_FRONT_EDGE) band.lineTo(x, y - lift(x));
+    for (let i = DECK_FRONT_EDGE.length - 1; i >= 0; i--) {
+      const [x, y] = DECK_FRONT_EDGE[i];
+      band.lineTo(x, y + DECK_RIM_DEPTH);
+    }
+    band.closePath();
+    g.globalCompositeOperation = 'destination-in';
+    g.fill(band);
+    g.globalCompositeOperation = 'source-over';
+    // ...then the art decides: any deck plank in it is taken out, leaving only the rim, its dark
+    // outline and the hull, so no deck is ever drawn over the crew.
+    const x0 = DECK_FRONT_EDGE[0][0];
+    const y0 = 400;
+    const data = g.getImageData(x0, y0, 1376 - x0, 768 - y0);
+    const d = data.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i];
+      const gr = d[i + 1];
+      const b = d[i + 2];
+      // Planks in light (warm browns) or in shadow (darker browns, down to near black): red over green
+      // over blue. The rim and its dark outline are cool (more blue than red), so they stay.
+      const lit = r > 95 && r - b > 45 && r >= gr && gr - b > 15;
+      const shaded = r > 35 && r >= gr && gr >= b && r - b > 8;
+      if (lit || shaded) d[i + 3] = 0;
+    }
+    g.putImageData(data, x0, y0);
+    return c;
+  }
+
+  /**
+   * Draw the rim band over the crew, placed exactly as the ship layer is (see drawSinkingShipLayer).
+   * Called inside the deck stage, which is already moved by the ship's offset, so only her roll is added.
+   */
+  private drawDeckRim(ctx: CanvasRenderingContext2D, tr: TitleParallaxTransform): void {
+    if (!this.deckRim) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(720, 620);
+    ctx.rotate(tr.shipRollRad);
+    ctx.translate(-720, -620);
+    ctx.drawImage(this.deckRim, 0, 0);
+    ctx.restore();
+  }
 
   private noise01(n: number): number {
     const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
