@@ -72,7 +72,11 @@ export function simulate(strategy: Strategy, seat: ManagerId, runs: number, seed
         // A seat played exactly as the computer would joins the rivals, so table effects (Brian's hype) apply to it too.
         const asComputer = strategy === STRATEGIES.asRival;
         const choices = decideRivals(v, rng, asComputer ? undefined : seat);
-        if (!asComputer && v.managers[seat].status === 'aboard') choices[seat] = strategy(v, seat, rng);
+        if (!asComputer && v.managers[seat].status === 'aboard') {
+          const c = strategy(v, seat, rng);
+          // Wanting off with no chopper to board: vote the way the Steady Hand would instead.
+          choices[seat] = v.legalChoices().includes(c) ? c : decideRival(v, seat, rng, 'travis');
+        }
         v.play(choices);
       }
       career.record(v);

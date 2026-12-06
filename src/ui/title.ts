@@ -26,12 +26,12 @@ const soundAllowed = (): boolean => navigator.userActivation?.hasBeenActive ?? t
 
 const TICKER = [
   '📋 RELEASE NOTES: Large Leakage Model v1.0. Known issues: water.',
-  '⚓ HULL TELEMETRY: Three bursts and she is gone. The “Powered by AI” sign remains 100% dry!',
+  '⚓ HULL TELEMETRY: Three hull points and she is gone. The “Powered by AI” sign remains 100% dry!',
   '🤖 #vibe-coding: “It held in the demo.”',
   '🗳 #incident-room: Majority rules. The losing side gets nothing. Ties go to Engineer.',
   '🧠 MODEL CARD: Trained on nine rooms. Generalises poorly to icebergs.',
   '🪟 CONTEXT WINDOW: Every vibe-coded leak goes back in the deck. The model never forgets.',
-  '📈 HAZARD PAY: Every burst raises pay 30%. Finance calls this “alignment”.',
+  '📈 HAZARD PAY: Every real burst raises pay 30%. Finance calls this “alignment”.',
   '🫠 #hullucinations: “The hull is fine,” says the model. Confidently.',
   '🔧 #real-engineering: Under half the bonus, lasts forever, nobody claps.',
   '🌊 #errors: Buffer overflow in the Data Pipeline. Literally.',
@@ -39,7 +39,8 @@ const TICKER = [
   '📦 #agile: Migrated to waterfall. Not by choice.',
   '💸 BILLING: Vibe pays $100K now. The invoice arrives as a burst.',
   '📟 #on-call: A vibe-coded leak can never be engineered later. Ask Travis.',
-  '🚁 FLIGHT OPS: The chopper leaves when you resign. Unbanked pay stays with the ship.',
+  '🚁 FLIGHT OPS: One chopper a voyage, after the first burst. It flies once. Unbanked pay stays with the ship.',
+  '📏 SIZING: Leaks are small, medium or large, revealed on the flip. Large ones take two hull points.',
   '💼 RECRUITING: Later voyages pay double. The last team’s vibe code is included at no charge.',
 ];
 

@@ -311,8 +311,9 @@ export class SeaBackdrop {
     const ship = this.flood.parentElement?.querySelector<HTMLElement>('.ship');
     if (!ship) return;
     const sinking = ship.classList.contains('sinking');
-    const bursts = Number(ship.style.getPropertyValue('--sink')) || 0;
-    const want = this.reducedMotion.matches || sinking ? 0 : 1 + Math.min(2, bursts);
+    // --sink is hull points lost (see App), so a small burst does not stir the sea.
+    const lost = Number(ship.style.getPropertyValue('--sink')) || 0;
+    const want = this.reducedMotion.matches || sinking ? 0 : 1 + Math.min(2, lost);
     this.bobRough += (want - this.bobRough) * Math.min(1, dt * 0.7);
     const r = this.bobRough;
     const chop = Math.max(0, r - 1);

@@ -3780,3 +3780,241 @@ tr.me td {
 /* The ship bobs on the swell every frame (see SeaBackdrop.bobShip). On its own layer the graphics card
    just moves her, instead of the page under her being repainted each time. */
 .ship { will-change: transform, translate, rotate; }
+
+/* --- One chopper a voyage: the pad stays empty until the first burst, when it lands; once it has
+   flown with whoever resigned, it does not come back. The top bar shows which it is. */
+.pad .heli.away { visibility: hidden; }
+.pad .heli.away + .seats { visibility: hidden; }
+.pad .heli.landing { animation: heliLand 1.7s cubic-bezier(0.2, 0.7, 0.3, 1) 0.6s both; }
+@keyframes heliLand {
+  from { transform: translate(140px, -190px) rotate(-10deg); opacity: 0; }
+  35% { opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+.pad.coming::after,
+.pad.gone::after {
+  position: absolute;
+  bottom: 6px;
+  font: 400 7px var(--pixel);
+  color: #94a3b8;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+}
+.pad.coming::after { content: 'NO CHOPPER YET'; }
+.pad.gone::after { content: 'CHOPPER GONE'; }
+.pill.chopper-coming { color: #94a3b8; }
+.pill.chopper-waiting { color: #fde68a; border-color: rgba(253, 230, 138, 0.55); }
+.pill.chopper-gone { color: #64748b; text-decoration: line-through; }
+.choice.off { opacity: 0.45; cursor: not-allowed; filter: saturate(0.4); }
+.choice.off:hover, .choice.off:focus-visible { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pad .heli.landing { animation: none; }
+}
+
+/* --- Leak sizes: a chip just under the room's name, SMALL, MEDIUM or LARGE (revealed when its card flips). Small
+   leaks cost pay, not hull (unless they grew); large ones take two hull points if their vibe code bursts. */
+.room .rsize {
+  position: absolute;
+  z-index: 3;
+  top: 30px;
+  left: 6px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font: 400 10px var(--pixel);
+  line-height: 1.1;
+  text-align: center;
+  vertical-align: 1px;
+  text-shadow: none;
+  color: #0b1226;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 0 8px currentColor;
+  pointer-events: auto;
+}
+.room .rsize.z-S { background: #a7f3d0; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 0 8px rgba(110, 231, 183, 0.7); }
+.room .rsize.z-M { background: #fde68a; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 0 8px rgba(253, 230, 138, 0.7); }
+.room .rsize.z-L { background: #fca5a5; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 0 9px rgba(248, 113, 113, 0.85); }
+
+/* --- Next flip: the gauge splits the burst chance into the part that costs hull (red) and the part
+   that only costs pay (a small leak, striped). The vibe-coded cards in the deck are coloured by size. */
+.riskbar { display: flex; }
+.riskbar i.hit { border-radius: 6px 0 0 6px; background: linear-gradient(90deg, #f59e0b, #ef4444); background-size: auto; box-shadow: 0 0 10px rgba(239, 68, 68, 0.5); }
+.riskbar i.graze { min-width: 0; border-radius: 0 6px 6px 0; background: repeating-linear-gradient(135deg, rgba(253, 230, 138, 0.75) 0 4px, rgba(253, 230, 138, 0.35) 4px 8px); box-shadow: none; }
+.riskbar i.hit[style*="width:0%"] { min-width: 0; }
+.risk em { font-style: normal; font-size: 11px; color: #fca5a5; }
+.risk b { min-width: 0; }
+.risk .riskbar { width: 64px; }
+.risk { gap: 6px; }
+.dc.bad.z-L { background: #f87171; box-shadow: 0 0 6px #ef4444; }
+.dc.bad.z-M { background: var(--patch); }
+.dc.bad.z-S { background: #6ee7b7; box-shadow: 0 0 6px rgba(110, 231, 183, 0.7); }
+
+/* --- Leaks by size. Small: a thin trickle into a shallow pool, the alarm slow and soft. Medium: as
+   above. Large: a second pipe bursts beside the first, the water fills deeper and swells faster, and
+   the alarm and the room's pulse quicken. */
+.room.z-S.s-leaking .spray {
+  /* The trickle falls into the shallow pool (its bottom sits below the pool's waterline). */
+  inset: 0 30% 11% 30%;
+  opacity: 0.8;
+  filter: drop-shadow(0 0 2px rgba(125, 211, 252, 0.4));
+}
+.room.z-S.s-leaking .water { height: 17%; animation-duration: 4s; }
+.room.z-S.s-leaking::after { opacity: 0.5; animation-duration: 1.6s; }
+.room.z-S.fx-leak { animation: flipIn 0.55s cubic-bezier(0.2, 1.2, 0.4, 1), throb 1.2s 0.55s infinite alternate; }
+
+.room.z-L.s-leaking .spray {
+  inset: 0 -6% 18% -6%;
+  filter: drop-shadow(0 0 7px rgba(125, 211, 252, 0.8)) brightness(1.1);
+}
+/* The second burst pipe: the same pour, its jet landing about a third of the way across. */
+.room.z-L.s-leaking .spray::before {
+  content: '';
+  position: absolute;
+  inset: 6% 32% 0 -32%;
+  background: inherit;
+  opacity: 0.9;
+}
+.room.z-L.s-leaking .water {
+  height: 44%;
+  animation-duration: 1.5s;
+  background: linear-gradient(180deg, rgba(147, 197, 253, 0.34), rgba(59, 130, 246, 0.55) 40%, rgba(30, 58, 138, 0.78));
+}
+.room.z-L.s-leaking::after {
+  background: radial-gradient(ellipse at 100% 0%, rgba(248, 113, 113, 0.75), transparent 70%);
+  animation-duration: 0.5s;
+}
+.room.z-L.fx-leak { animation: flipIn 0.55s cubic-bezier(0.2, 1.2, 0.4, 1), throb 0.4s 0.55s infinite alternate; }
+
+@media (prefers-reduced-motion: reduce) {
+  .room.z-L.fx-leak, .room.z-S.fx-leak { animation: none; }
+}
+
+/* A leak's size is revealed as its card flips: the chip pops in. */
+.room.fx-leak .rsize { animation: sizeReveal 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) 0.35s both; }
+@keyframes sizeReveal {
+  from { transform: scale(0); opacity: 0; }
+  60% { transform: scale(1.7); opacity: 1; }
+  to { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room.fx-leak .rsize { animation: none; }
+}
+
+@media (max-width: 900px) {
+  .room .rsize { top: 24px; font-size: 8px; padding: 2px 4px; }
+}
+
+/* --- A vibe-coded room is a time bomb: its chip names what its burst will cost and pulses like a fuse,
+   faster as the next flip gets riskier (--tick, set per room). */
+.room .rsize.bomb { animation: fuse var(--tick, 2s) ease-in-out infinite; }
+.room .rsize.bomb.z-S { --glow: rgba(110, 231, 183, 0.95); }
+.room .rsize.bomb.z-M { --glow: rgba(251, 191, 36, 0.95); }
+.room .rsize.bomb.z-L { --glow: rgba(239, 68, 68, 1); }
+@keyframes fuse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 0 4px var(--glow); transform: none; }
+  50% { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 0 14px 2px var(--glow); transform: scale(1.06); }
+}
+/* A room just vibe coded still pops its chip in first. */
+.room.fx-patched .rsize.bomb { animation: sizeReveal 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) both, fuse var(--tick, 2s) ease-in-out 0.7s infinite; }
+
+/* --- A burst: what it cost floats up out of the room once its card lands. */
+.room .dmg { display: none; }
+.room.fx-burst .dmg {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 38%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: dmgFloat 2.8s cubic-bezier(0.2, 0.8, 0.3, 1) 0.15s both;
+}
+.room .dmg b {
+  font: 400 20px var(--pixel);
+  color: #fecaca;
+  text-shadow: 0 2px 0 #450a0a, 0 0 12px rgba(239, 68, 68, 0.9);
+}
+.room .dmg b.graze { font-size: 14px; color: #d1fae5; text-shadow: 0 2px 0 #022c22, 0 0 10px rgba(110, 231, 183, 0.8); }
+.room .dmg i {
+  font: 400 11px var(--pixel);
+  font-style: normal;
+  color: #fde68a;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(15, 10, 30, 0.75);
+}
+@keyframes dmgFloat {
+  0% { opacity: 0; transform: translate(-50%, 12px) scale(0.6); }
+  12% { opacity: 1; transform: translate(-50%, 0) scale(1.15); }
+  20% { transform: translate(-50%, 0) scale(1); }
+  75% { opacity: 1; transform: translate(-50%, -18px); }
+  100% { opacity: 0; transform: translate(-50%, -30px); }
+}
+/* The hull points it took flash out in the top bar at the same moment. */
+.top .hull .pip.lost { animation: pipLost 1.4s ease-out 0.75s both; }
+@keyframes pipLost {
+  0% { background: var(--fix); border-color: #a7f3d0; transform: none; }
+  20% { background: #fff; border-color: #fff; transform: scale(1.5); box-shadow: 0 0 14px #ef4444; }
+  45% { background: #ef4444; border-color: #fecaca; transform: scale(1.2); box-shadow: 0 0 10px #ef4444; }
+  100% { transform: none; }
+}
+@media (max-width: 900px) {
+  .room .dmg b { font-size: 14px; }
+  .room .dmg b.graze { font-size: 11px; }
+  .room .dmg i { font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room .rsize.bomb, .room.fx-patched .rsize.bomb, .top .hull .pip.lost { animation: none; }
+  .room.fx-burst .dmg { animation: dmgFade 2.8s linear both; }
+}
+@keyframes dmgFade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* --- Hover or focus Vibe or Engineer: the top bar and banner preview that side winning. The preview
+   pieces are always in the page, hidden until .game[data-pv] names them. */
+.game .pv-patch, .game .pv-fix { display: none !important; }
+.game[data-pv='patch'] .pv-patch, .game[data-pv='fix'] .pv-fix { display: revert !important; }
+.game[data-pv='patch'] .risk.pv-patch, .game[data-pv='fix'] .risk.pv-fix { display: flex !important; }
+.game[data-pv='patch'] .dc.pv-patch { display: block !important; }
+.game[data-pv] .pv-now, .game[data-pv='patch'] .pv-deck { display: none !important; }
+.game[data-pv] .risk.pv-patch, .game[data-pv] .risk.pv-fix, .game[data-pv] .read.pv-patch, .game[data-pv] .read.pv-fix, .game[data-pv] .deck b.pv-patch {
+  outline: 1px dashed rgba(255, 255, 255, 0.55);
+  outline-offset: 2px;
+}
+.dc.ghost { opacity: 0.55; outline: 1px dashed #fff; outline-offset: 1px; animation: ghostCard 0.9s ease-in-out infinite alternate; }
+@keyframes ghostCard { from { opacity: 0.35; } to { opacity: 0.9; } }
+.game[data-pv='fix'] .room.now { box-shadow: inset 0 0 0 3px var(--fix), 0 0 18px rgba(52, 211, 153, 0.6); }
+.game[data-pv='patch'] .room.now { box-shadow: inset 0 0 0 3px var(--patch), 0 0 18px rgba(245, 165, 36, 0.6); }
+@media (prefers-reduced-motion: reduce) {
+  .dc.ghost { animation: none; }
+}
+
+/* --- First vibe code grows the leak (6 and 8 players): the prompt says so, and the grown leak's chip
+   carries a small up-arrow. */
+.ptext .grows { color: #fde68a; }
+.ptext .grows b { color: #fca5a5; }
+.room .rsize.grown::before {
+  content: '';
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin-right: 4px;
+  vertical-align: 1px;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 6px solid #0b1226;
+}
+
+/* --- Hull points already owed: a vibe-coded medium or large leak in the deck will burst, so its points
+   are spent before it lands. They keep the leak's colour (amber medium, red large) with a diagonal
+   stripe, so the green points left are the free slack. Hovering Vibe previews the points it would claim. */
+.pip.claim.z-M { background: repeating-linear-gradient(135deg, #f5a524 0 3px, #9a5b0c 3px 6px); border-color: #fde68a; }
+.pip.claim.z-L { background: repeating-linear-gradient(135deg, #f87171 0 3px, #8f1d1d 3px 6px); border-color: #fecaca; }
+.game[data-pv='patch'] .pip.pv-claim { outline: 1px dashed #fff; outline-offset: 1px; animation: pvClaim 0.8s ease-in-out infinite alternate; }
+.game[data-pv='patch'] .pip.pv-claim.z-M { background: repeating-linear-gradient(135deg, #f5a524 0 3px, #9a5b0c 3px 6px); }
+.game[data-pv='patch'] .pip.pv-claim.z-L { background: repeating-linear-gradient(135deg, #f87171 0 3px, #8f1d1d 3px 6px); }
+@keyframes pvClaim { from { opacity: 0.55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .game[data-pv='patch'] .pip.pv-claim { animation: none; }
+}

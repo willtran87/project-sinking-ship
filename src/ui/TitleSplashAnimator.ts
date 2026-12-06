@@ -179,7 +179,7 @@ const SPLASH_BANTER_LINES: Record<ManagerId, string[]> = {
     'Uptime is a lifestyle, kid.',
     'One more vibe and she’s done for.',
     'Engineer it. We’ve got time. Barely.',
-    'Three bursts. That’s all she’s got.',
+    'Three hull points. That’s all she’s got.',
     'The choppers can wait. Hull can’t.',
     'Vibes come back. Engineering doesn’t.',
     'I’ll vote Engineer when it matters.',
@@ -284,7 +284,7 @@ const SPLASH_BANTER_LINES: Record<ManagerId, string[]> = {
     'Intuition is a rounding error.',
     'A fixed leak is a variable removed.',
     'The base rate here is poor.',
-    'Three bursts. A small sample. Fatal.',
+    'Three hull points. A small sample. Fatal.',
     'I’ll leave at the optimum.',
     'Correlation? No. Causation.',
     'Define “fine”.',
@@ -727,6 +727,12 @@ export class TitleSplashAnimator {
   private stageCanvas: HTMLCanvasElement;
 
   private bgImg: HTMLImageElement;
+  private lightsImg: HTMLImageElement;
+  private aiSignImg: HTMLImageElement;
+  private sirensImg: HTMLImageElement;
+  private lightsLoaded = false;
+  private aiSignLoaded = false;
+  private sirensLoaded = false;
   /** The deck's surface, to keep reflections and shadows on it (see deckSurfacePath). */
   private deckSurface = deckSurfacePath();
   /**
@@ -804,13 +810,32 @@ export class TitleSplashAnimator {
     };
 
     this.bgImg = new Image();
-    this.bgImg.src = 'assets/world/title_ship_layer.png';
+    this.bgImg.src = 'assets/world/title_ship_hull.webp?v=3';
     this.bgImg.onload = () => {
       this.bgLoaded = true;
-      this.sternWindows = this.findSternWindows(this.bgImg);
-      this.hullPour.build(this.bgImg);
       this.deckRim = this.buildDeckRim(this.bgImg);
     };
+
+    this.lightsImg = new Image();
+    this.lightsImg.src = 'assets/world/title_ship_lights.webp?v=3';
+    this.lightsImg.onload = () => {
+      this.lightsLoaded = true;
+      this.sternWindows = this.findSternWindows(this.lightsImg, 189, 269);
+    };
+
+    this.aiSignImg = new Image();
+    this.aiSignImg.src = 'assets/world/title_ship_ai.webp?v=2';
+    this.aiSignImg.onload = () => {
+      this.aiSignLoaded = true;
+    };
+
+    this.sirensImg = new Image();
+    this.sirensImg.src = 'assets/world/title_ship_sirens.webp?v=2';
+    this.sirensImg.onload = () => {
+      this.sirensLoaded = true;
+    };
+
+    this.hullPour.build();
 
     this.actors = this.createInitialActors('justin');
     this.loadTransparentSpriteAssets();
@@ -1630,6 +1655,7 @@ export class TitleSplashAnimator {
     }
     this.drawLightningBolt(ctx, storm);
     this.parallax.drawSinkingShipLayer(ctx, this.bgImg, tr);
+    this.drawDecoupledShipLightsAndSign(ctx, t, tr);
     this.drawWindowShimmer(ctx, t, tr);
     this.hullPour.draw(ctx, t, tr);
 
@@ -1639,8 +1665,6 @@ export class TitleSplashAnimator {
 
     this.drawFunnelSmoke(ctx, t);
     this.drawSoftVaporWisps(ctx);
-    this.drawShipSirensAndNeonGlow(ctx, t);
-    this.drawSignGlow(ctx, t);
 
     const heliExtraX = Math.round(tr.pxBase * 0.16);
     const heliExtraY = Math.round(tr.pyBase * 0.12);
@@ -1711,38 +1735,62 @@ export class TitleSplashAnimator {
     }
   }
 
-  private drawShipSirensAndNeonGlow(ctx: CanvasRenderingContext2D, t: number): void {
-    // 1. Masthead Aviation Strobe `(433, 156)`
-    const mastPulse = Math.max(0, Math.sin(t * 4.6));
-    if (mastPulse > 0.25) {
-      const ma = (mastPulse - 0.25) / 0.75;
-      const mGrad = ctx.createRadialGradient(433, 156, 1, 433, 156, 18);
-      mGrad.addColorStop(0, `rgba(254, 202, 202, ${0.78 * ma})`);
-      mGrad.addColorStop(0.5, `rgba(239, 68, 68, ${0.32 * ma})`);
-      mGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
-      ctx.fillStyle = mGrad;
-      ctx.fillRect(415, 138, 36, 36);
+  private drawDecoupledShipLightsAndSign(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    tr: TitleParallaxTransform,
+  ): void {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(tr.shipOffsetX, tr.shipOffsetY);
+    ctx.translate(720, 620);
+    ctx.rotate(tr.shipRollRad);
+    ctx.translate(-720, -620);
+
+    // 1. Crisp Decoupled Cabin Windows, Bridge Panes & Brass Portholes (`189, 269`)
+    if (this.lightsLoaded) {
+      ctx.save();
+      ctx.globalAlpha = 0.94 + 0.06 * Math.sin(t * 1.9);
+      ctx.drawImage(this.lightsImg, 189, 269);
+      ctx.restore();
     }
 
-    // 2. Rotating Red Emergency Marine Sirens
-    const sirens = [
-      { x: 185, y: 512, phase: 0 },
-      { x: 465, y: 405, phase: 2.1 },
-      { x: 722, y: 268, phase: 4.2 },
+    // 2. Decoupled Emergency Sirens & Masthead Strobe (crisp filament core + clean additive glow)
+    const sx0 = 183;
+    const sy0 = 161;
+    const beacons = [
+      { cx: 432, cy: 165, box: [415, 145, 30, 30] as const, speed: 4.6, phase: 0, rad: 16 },
+      { cx: 189, cy: 522, box: [183, 496, 24, 34] as const, speed: 6.4, phase: 0, rad: 24 },
+      { cx: 466, cy: 404, box: [446, 386, 38, 38] as const, speed: 6.4, phase: 2.1, rad: 26 },
+      { cx: 718, cy: 276, box: [700, 250, 29, 40] as const, speed: 6.4, phase: 4.2, rad: 26 },
     ];
-    for (const sr of sirens) {
-      const pulse = Math.max(0, Math.sin(t * 6.4 + sr.phase));
-      if (pulse > 0.15) {
-        const grad = ctx.createRadialGradient(sr.x, sr.y, 2, sr.x, sr.y, 28);
-        grad.addColorStop(0, `rgba(255, 120, 120, ${0.62 * pulse})`);
-        grad.addColorStop(0.55, `rgba(239, 68, 68, ${0.24 * pulse})`);
+    for (const bc of beacons) {
+      const pulse = Math.max(0, Math.sin(t * bc.speed + bc.phase));
+      if (this.sirensLoaded && pulse > 0.04) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, 0.25 + pulse * 0.85);
+        const [bx, by, bw, bh] = bc.box;
+        ctx.drawImage(this.sirensImg, bx - sx0, by - sy0, bw, bh, bx, by, bw, bh);
+        ctx.restore();
+      }
+      if (pulse > 0.16) {
+        const ga = (pulse - 0.16) / 0.84;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const grad = ctx.createRadialGradient(bc.cx, bc.cy, 1.5, bc.cx, bc.cy, bc.rad);
+        grad.addColorStop(0, `rgba(255, 165, 165, ${0.58 * ga})`);
+        grad.addColorStop(0.5, `rgba(239, 68, 68, ${0.24 * ga})`);
         grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
         ctx.fillStyle = grad;
-        ctx.fillRect(sr.x - 28, sr.y - 28, 56, 56);
+        ctx.fillRect(bc.cx - bc.rad, bc.cy - bc.rad, bc.rad * 2, bc.rad * 2);
+        ctx.restore();
       }
     }
 
-    // 3. The AI sign's glow is drawn by drawSignGlow.
+    // 3. Decoupled Rooftop `AI` Neon Sign (`532, 232`) + Clean Tilted Neon Aura & Bridge Roof Reflection
+    this.drawSignGlow(ctx, t);
+
+    ctx.restore();
   }
 
   private drawHelicopterSearchlightAndLadder(
@@ -2521,38 +2569,51 @@ export class TitleSplashAnimator {
    * little of its light on the bridge roof below. The painted sign is never altered.
    */
   private drawSignGlow(ctx: CanvasRenderingContext2D, t: number): void {
-    const buzz = Math.sin(t * 3.1) > 0.95 && Math.floor(t * 22) % 2 === 0 ? 0.55 : 1;
-    const pulse = (0.2 + 0.05 * Math.sin(t * 2.2)) * buzz;
+    const buzz = Math.sin(t * 3.1) > 0.96 && Math.floor(t * 22) % 2 === 0 ? 0.52 : 1;
+    const breath = 0.82 + 0.18 * Math.sin(t * 2.2);
+    const pulse = 0.22 * breath * buzz;
+
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // Halo: an ellipse laid along the sign's own tilt.
+    // Tight, clean neon aura aligned to the billboard's tilt
     ctx.save();
-    ctx.translate(584, 277);
+    ctx.translate(583.5, 277.5);
     ctx.rotate(-0.42);
-    ctx.scale(1, 0.72);
-    const halo = ctx.createRadialGradient(0, 0, 10, 0, 0, 96);
-    halo.addColorStop(0, `rgba(125, 235, 252, ${pulse})`);
-    halo.addColorStop(0.45, `rgba(129, 140, 248, ${pulse * 0.5})`);
-    halo.addColorStop(0.75, `rgba(192, 132, 252, ${pulse * 0.16})`);
-    halo.addColorStop(1, 'rgba(192, 132, 252, 0)');
+    ctx.scale(1, 0.68);
+    const halo = ctx.createRadialGradient(0, 0, 8, 0, 0, 78);
+    halo.addColorStop(0, `rgba(103, 232, 249, ${pulse})`);
+    halo.addColorStop(0.5, `rgba(56, 189, 248, ${pulse * 0.45})`);
+    halo.addColorStop(0.82, `rgba(168, 85, 247, ${pulse * 0.14})`);
+    halo.addColorStop(1, 'rgba(168, 85, 247, 0)');
     ctx.fillStyle = halo;
-    ctx.fillRect(-100, -100, 200, 200);
+    ctx.fillRect(-82, -82, 164, 164);
     ctx.restore();
 
-    // Its light on the roof of the bridge underneath.
+    // Clean cyan light spill on the bridge roof directly underneath
     ctx.save();
-    ctx.translate(612, 322);
-    ctx.rotate(-0.3);
-    ctx.scale(1, 0.24);
-    const spill = ctx.createRadialGradient(0, 0, 4, 0, 0, 74);
-    spill.addColorStop(0, `rgba(125, 235, 252, ${pulse * 0.55})`);
-    spill.addColorStop(1, 'rgba(125, 235, 252, 0)');
+    ctx.translate(608, 319);
+    ctx.rotate(-0.34);
+    ctx.scale(1, 0.22);
+    const spill = ctx.createRadialGradient(0, 0, 4, 0, 0, 68);
+    spill.addColorStop(0, `rgba(103, 232, 249, ${pulse * 0.62})`);
+    spill.addColorStop(1, 'rgba(103, 232, 249, 0)');
     ctx.fillStyle = spill;
-    ctx.fillRect(-78, -78, 156, 156);
+    ctx.fillRect(-72, -72, 144, 144);
     ctx.restore();
 
     ctx.restore();
+
+    // Crisp decoupled `AI` neon border & lettering on top (flickers cleanly in sync with `buzz`!)
+    if (this.aiSignLoaded) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, 0.92 * buzz + 0.08 * breath);
+      ctx.drawImage(this.aiSignImg, 532, 232);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.24 * breath * buzz;
+      ctx.drawImage(this.aiSignImg, 532, 232);
+      ctx.restore();
+    }
   }
 
   /** Dark smoke streaming off the two funnels in the wind. */
@@ -2582,18 +2643,19 @@ export class TitleSplashAnimator {
   }
 
   /** Find the lit windows on the stern half of the ship so each can shimmer on its own. */
-  private findSternWindows(img: HTMLImageElement): Array<Array<[number, number, number]>> {
-    const rx = 176;
-    const ry = 430;
-    const rw = 470;
-    const rh = 200;
+  private findSternWindows(img: HTMLImageElement, offsetX = 0, offsetY = 0): Array<Array<[number, number, number]>> {
+    const rx = Math.max(0, 176 - offsetX);
+    const ry = Math.max(0, 310 - offsetY);
+    const rw = Math.min(img.naturalWidth - rx, 660);
+    const rh = Math.min(img.naturalHeight - ry, 310);
+    if (rw <= 0 || rh <= 0) return [];
     const c = document.createElement('canvas');
     c.width = rw;
     c.height = rh;
     const g = c.getContext('2d', { willReadFrequently: true })!;
     g.drawImage(img, rx, ry, rw, rh, 0, 0, rw, rh);
     const d = g.getImageData(0, 0, rw, rh).data;
-    const warm = (i: number) => d[i + 3] > 200 && d[i] > 205 && d[i + 1] > 140 && d[i + 2] < 175 && d[i] - d[i + 2] > 60;
+    const warm = (i: number) => d[i + 3] > 110 && d[i] > 195 && d[i + 1] > 140 && d[i] - d[i + 2] > 55;
     const seen = new Uint8Array(rw * rh);
     const found: Array<{ cy: number; runs: Array<[number, number, number]> }> = [];
     for (let start = 0; start < rw * rh; start++) {
@@ -2613,29 +2675,13 @@ export class TitleSplashAnimator {
           stack.push(nb);
         }
       }
-      if (cells.length < 18 || cells.length > 2600) continue;
-      // Grow the shape by two pixels so the soft glow around the pane is covered too; otherwise a
-      // switched-off window keeps a lit outline.
-      const grown = new Set<number>();
-      for (const cell of cells) {
-        const cx = cell % rw;
-        const cy = Math.floor(cell / rw);
-        for (let gy = -2; gy <= 2; gy++) {
-          for (let gx = -2; gx <= 2; gx++) {
-            const nx = cx + gx;
-            const ny = cy + gy;
-            if (nx >= 0 && ny >= 0 && nx < rw && ny < rh) grown.add(ny * rw + nx);
-          }
-        }
-      }
-      cells.length = 0;
-      cells.push(...grown);
+      if (cells.length < 10 || cells.length > 2600) continue;
       cells.sort((p, q) => p - q);
       const runs: Array<[number, number, number]> = [];
       let sumY = 0;
       for (const cell of cells) {
-        const x = (cell % rw) + rx;
-        const y = Math.floor(cell / rw) + ry;
+        const x = (cell % rw) + rx + offsetX;
+        const y = Math.floor(cell / rw) + ry + offsetY;
         sumY += y;
         const last = runs[runs.length - 1];
         if (last && last[1] === y && last[0] + last[2] === x) last[2] += 1;

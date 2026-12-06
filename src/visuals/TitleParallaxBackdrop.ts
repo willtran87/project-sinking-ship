@@ -40,6 +40,8 @@ export class TitleParallaxBackdrop {
   private foreLoaded = false;
   private sternSurfLoaded = false;
   private bowSurfLoaded = false;
+  /** First opaque y-row (0..259) for each x-column of `ocean_layer_mid.png` so distant hull surf rides the exact painted crest. */
+  private midCrestY: Uint16Array | null = null;
 
   constructor() {
     this.horizonWaveImg = new Image();
@@ -52,6 +54,7 @@ export class TitleParallaxBackdrop {
     this.midWaveImg.src = 'assets/world/ocean_layer_mid.png';
     this.midWaveImg.onload = () => {
       this.midLoaded = true;
+      this.buildMidCrestProfile();
     };
 
     this.foreWaveImg = new Image();
@@ -120,10 +123,35 @@ export class TitleParallaxBackdrop {
     };
   }
 
+  private buildMidCrestProfile(): void {
+    const iw = this.midWaveImg.naturalWidth || 1376;
+    const ih = this.midWaveImg.naturalHeight || 260;
+    const c = document.createElement('canvas');
+    c.width = iw;
+    c.height = ih;
+    const g = c.getContext('2d');
+    if (!g) return;
+    g.drawImage(this.midWaveImg, 0, 0);
+    const d = g.getImageData(0, 0, iw, ih).data;
+    const prof = new Uint16Array(iw);
+    for (let x = 0; x < iw; x++) {
+      let top = ih;
+      for (let y = 0; y < ih; y++) {
+        if (d[(y * iw + x) * 4 + 3] > 128) {
+          top = y;
+          break;
+        }
+      }
+      prof[x] = top;
+    }
+    this.midCrestY = prof;
+  }
+
   public drawBackgroundAndBehindShipOcean(
     ctx: CanvasRenderingContext2D,
     t: number,
     tr: TitleParallaxTransform,
+    includeMidSwells = true,
   ): void {
     const assets = getSharedPixelWaterAssets();
     const { pxBase, pyBase } = tr;
@@ -291,24 +319,51 @@ export class TitleParallaxBackdrop {
     if (this.showFlare) this.drawDistressFlare(ctx, t, horizonY, pxBase);
     this.drawSeaMist(ctx, t, horizonY, pxBase);
 
-    // 6. Painterly Atlantic Mid-Ocean Swells Behind the Sinking Ship (0.56x & 0.72x Parallax)
-    if (this.midLoaded) {
-      this.drawOrbitalWavePlane(ctx, this.midWaveImg, {
-        baseY: horizonY + 50,
-        drawH: 256,
-        scrollX: -t * 13.5 + pxBase * 0.56,
-        orbitRx: 4.5,
-        orbitRy: 2.8,
-        swellFreq: 1.65,
-        phase: 0.9,
-        t,
-      });
-
-      // Lower Moon-Path Shimmer Ribbons Across the Mid-Ocean Swell Crests
-      this.drawMidSwellMoonGlints(ctx, moonX, horizonY + 58, t, pxBase);
-
-      this.drawLowerSwell(ctx, t, horizonY, pxBase);
+    if (includeMidSwells) {
+      this.drawMidOceanSwells(ctx, t, tr);
     }
+  }
+
+  /**
+   * Painterly Atlantic mid-ocean swells (`0.56x` & `0.72x` parallax). Drawn behind the foreground ship
+   * on Title/Defeat, or *in front of* the distant horizon ship on Victory so rolling painted waves swallow her naturally.
+   */
+  public drawMidOceanSwells(ctx: CanvasRenderingContext2D, t: number, tr: TitleParallaxTransform): void {
+    if (!this.midLoaded) return;
+    const { pxBase, pyBase } = tr;
+    const horizonY = Math.round(426 + pyBase * 0.34);
+    const moonX = 686 + Math.round(pxBase * 0.08);
+
+    this.drawOrbitalWavePlane(ctx, this.midWaveImg, {
+      baseY: horizonY + 50,
+      drawH: 256,
+      scrollX: -t * 13.5 + pxBase * 0.56,
+      orbitRx: 4.5,
+      orbitRy: 2.8,
+      swellFreq: 1.65,
+      phase: 0.9,
+      t,
+    });
+
+    this.drawMidSwellMoonGlints(ctx, moonX, horizonY + 58, t, pxBase);
+    this.drawLowerSwell(ctx, t, horizonY, pxBase);
+  }
+
+  /** Exact scene-space Y of the upper `ocean_layer_mid.png` painted wave crest at `worldX`. */
+  public getUpperMidWaveSurfaceY(worldX: number, t: number, tr: TitleParallaxTransform): number {
+    const horizonY = Math.round(426 + tr.pyBase * 0.34);
+    const baseY = horizonY + 50;
+    const iw = this.midWaveImg.naturalWidth || 1376;
+    const ih = this.midWaveImg.naturalHeight || 260;
+    const orbX = Math.cos(t * 1.65 + 0.9) * 4.5;
+    const orbY = Math.sin(t * 1.65 + 0.9) * 2.8;
+    const wrappedX = ((Math.round(-t * 13.5 + tr.pxBase * 0.56 + orbX) % iw) + iw) % iw;
+    const destY = Math.round(baseY + orbY);
+    if (!this.midCrestY || this.midCrestY.length !== iw) {
+      return destY + 34;
+    }
+    const imgX = (((Math.round(worldX) - wrappedX) % iw) + iw) % iw;
+    return destY + Math.round((this.midCrestY[imgX] * 256) / ih);
   }
 
   /** The lower of the two mid-ocean swell planes behind the ship. */
@@ -514,11 +569,11 @@ export class TitleParallaxBackdrop {
   private drawShipContact(ctx: CanvasRenderingContext2D, t: number, shipOffsetX: number, shipOffsetY: number): void {
 
     // 1. Subtle Warm Golden Porthole Shimmer on the Dark Waterline Below the Hull
-    const portholeXs = [566, 612, 670, 735, 805, 880, 1078];
+    const portholeXs = [558, 601, 649, 707, 766, 832, 902, 1080];
     ctx.save();
     for (let i = 0; i < portholeXs.length; i++) {
       const basePx = portholeXs[i] + shipOffsetX;
-      const basePy = 652 + shipOffsetY * 0.65 + (i === 6 ? -10 : 0);
+      const basePy = 652 + shipOffsetY * 0.65 + (i === 7 ? -10 : 0);
       const reflGrad = ctx.createRadialGradient(basePx, basePy + 3, 1, basePx, basePy + 4, 16);
       const alpha = 0.18 + 0.06 * Math.sin(t * 2.8 + i * 1.3);
       reflGrad.addColorStop(0, `rgba(254, 240, 138, ${alpha})`);

@@ -37,6 +37,12 @@
 }
 
 .co-overlay[data-scene="3"] {
+  --co-ambi-border: rgba(74, 222, 128, 0.54);
+  --co-ambi-glow: rgba(16, 185, 129, 0.26);
+  --co-accent: #fde047;
+}
+
+.co-overlay[data-scene="4"] {
   --co-ambi-border: rgba(248, 113, 113, 0.58);
   --co-ambi-glow: rgba(220, 38, 38, 0.3);
   --co-accent: #fca5a5;

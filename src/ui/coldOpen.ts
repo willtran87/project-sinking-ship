@@ -8,13 +8,18 @@ import { TitleParallaxBackdrop } from '../visuals/TitleParallaxBackdrop';
 const SCENE_W = 1376;
 const SCENE_H = 768;
 
-/** Unhurried cinematic scene durations across all 4 exhibits so captions, art, and gags have room to breathe. */
+/** Unhurried cinematic scene durations across all 5 exhibits so captions, art, and gags have room to breathe. */
 const SCENE_DUR = 7.4;
 const BRIDGE_SCENE_DUR = 11.4;
+const DIRECTIVE_SCENE_DUR = 8.8;
+/** Scene 4's own timeline starts this late, so the escalated alert has the monitor to itself first. */
+const S4_LEAD = 1.0;
 const S1_SHATTER_AT = 2.25;
 const S2_GRAZE_AT = 6.1;
 const S2_CENTER_CRASH_AT = 9.15;
 const S3_FAIL_AT = 3.65;
+const S4_OVERRIDE_AT = 3.15;
+const S4_BUZZ_AT = 5.75;
 
 interface SceneMeta {
   exhibit: string;
@@ -25,7 +30,7 @@ interface SceneMeta {
 
 const SCENES: readonly SceneMeta[] = [
   {
-    exhibit: 'ARCHIVE 01 // DRYDOCK KEYNOTE',
+    exhibit: 'ARCHIVE 01 // HARBOR KEYNOTE',
     kicker: 'Q1 LAUNCH DAY',
     caption: 'The S.S. Synergy ships ahead of schedule. Engineering headcount reduced to zero.',
     dur: SCENE_DUR,
@@ -43,7 +48,13 @@ const SCENES: readonly SceneMeta[] = [
     dur: SCENE_DUR,
   },
   {
-    exhibit: 'ARCHIVE 04 // EXECUTIVE WAR ROOM',
+    exhibit: 'ARCHIVE 04 // BOARD DIRECTIVE',
+    kicker: '01:12 UTC · #C-LEVEL-RISING',
+    caption: 'SOS closed as off-roadmap. Management pivots to a liquidity event: every leak pays a hazard bonus, and the chopper makes one bailout.',
+    dur: DIRECTIVE_SCENE_DUR + S4_LEAD,
+  },
+  {
+    exhibit: 'ARCHIVE 05 // EXECUTIVE WAR ROOM',
     kicker: '02:14 UTC · EMERGENCY VOTE',
     caption: 'Eight managers. Three hull points. One extraction chopper.',
     dur: SCENE_DUR,
@@ -51,6 +62,34 @@ const SCENES: readonly SceneMeta[] = [
 ];
 
 const TOTAL_DUR = SCENES.reduce((sum, s) => sum + s.dur, 0);
+
+/** The dive from the bridge (scene 2) down to the keel (scene 3): centred on the cut, this long each side. */
+const PLUNGE_CUT = SCENES[0].dur + SCENES[1].dur;
+const PLUNGE_HALF = 1.15;
+/**
+ * The keel (scene 3) to the stateroom (scene 4): a zoom-through. The camera rushes into the keel's
+ * HULLUCINATION DETECTED card, gathering speed; at the cut the stateroom opens just as close on the
+ * monitor's red SEV-0 FLOODING badge and rushes back out at that same speed, easing to rest. The zoom
+ * is eased in log scale, and the two durations and depths are matched so its speed never jumps.
+ */
+const ALERT_CUT = PLUNGE_CUT + SCENES[2].dur;
+const ZOOM_IN_DUR = 0.8;
+const ZOOM_IN_DEPTH = 5;
+const ZOOM_OUT_DUR = 1.1;
+/** Deep enough that the zoom out leaves the cut at the zoom in's speed (equal log-scale rate). */
+const ZOOM_OUT_DEPTH = Math.pow(ZOOM_IN_DEPTH, ZOOM_OUT_DUR / ZOOM_IN_DUR);
+/** Where each zoom heads: the keel's card at the keel's end, and the stateroom monitor's SEV-0 badge. */
+const KEEL_CARD_END = { x: 1047, y: 500 };
+const SEV0_BADGE = { x: 1120, y: 245 };
+/** A zoom blur and red alarm flash this long each side of the cut. */
+const ZOOM_BLUR_HALF = 0.3;
+/** The stateroom (scene 4) tears into the war room (scene 5) through an archive-tape glitch. */
+const ALARM_CUT = ALERT_CUT + SCENES[3].dur;
+const ALARM_HALF = 0.6;
+/** Every cut that has a crafted transition; the caption dips out and back in across each. */
+const CRAFTED_CUTS = [PLUNGE_CUT, ALERT_CUT, ALARM_CUT];
+const easeInOut = (u: number) => u * u * (3 - 2 * u);
+const easeOut = (u: number) => 1 - (1 - u) * (1 - u);
 
 function sceneAt(rawT: number): { idx: number; localT: number; dur: number } {
   const t = Math.max(0, rawT);
@@ -152,6 +191,16 @@ export class ColdOpen {
   private sbWheelAmberHub: HTMLCanvasElement | null = null;
   /** Half-res (688x384 = exact 2x2 pixel grid) offscreen buffer for floodwater-masked specular reflections. */
   private s3ReflCanvas: HTMLCanvasElement | null = null;
+  /** Extracted emerald-green recolored smartphone screen mask for Scene 4 (Board Directive) bonus buzz. */
+  private sdPhoneGreenCanvas: HTMLCanvasElement | null = null;
+  /** Half-res (688x384 = exact 2x2 pixel grid) offscreen buffer for porthole wave caustics in Scene 4. */
+  private sdCausticCanvas: HTMLCanvasElement | null = null;
+
+  // Scene 4 (Board Directive) FX state
+  private directiveWaveSlamPlayed = false;
+  private directiveOverridePlayed = false;
+  private directiveBuzzPlayed = false;
+  private directiveReactCount = 0;
 
   // Scene 1 FX state
   private confetti: ConfettiPiece[] = [];
@@ -163,6 +212,8 @@ export class ColdOpen {
   private bridgeScrapePlayed = false;
   private bridgeCenterCrashPlayed = false;
   private plungeSfxPlayed = false;
+  private alertSfxPlayed = false;
+  private alarmSfxPlayed = false;
 
   // Scene 3 (Keel) FX state
   private bubbles: Bubble[] = [];
@@ -208,6 +259,8 @@ export class ColdOpen {
       's2_abyss',
       's2_hull',
       's2_girders',
+      'sd_cabin',
+      'sd_picture',
       's3_storm',
       's3_room',
       's3_flood',
@@ -215,11 +268,12 @@ export class ColdOpen {
     for (const key of names) {
       if (this.imgs[key]) continue;
       const img = new Image();
-      img.src = `assets/intro/${key}.webp?v=6`;
+      img.src = `assets/intro/${key}.webp?v=15`;
       img.onload = () => {
         this.loaded[key] = true;
         if (key === 's3_room') this.buildScene3HandsMask(img);
         if (key === 'sb_bridge') this.buildBridgeWheelAlertMasks(img);
+        if (key === 'sd_cabin') this.buildCabinPhoneMask(img);
       };
       this.imgs[key] = img;
     }
@@ -317,6 +371,42 @@ export class ColdOpen {
 
     this.sbWheelRedHub = makeTinted('red');
     this.sbWheelAmberHub = makeTinted('amber');
+  }
+
+  /**
+   * Extracts the angled cyan smartphone screen on the desk in `sd_cabin.webp` (x=494..660, y=636..706)
+   * so when the Board Directive lands, the manager's phone lights up bright payout emerald green.
+   */
+  private buildCabinPhoneMask(cabinImg: HTMLImageElement): void {
+    const rx = 494;
+    const ry = 636;
+    const rw = 168;
+    const rh = 72;
+    const c = document.createElement('canvas');
+    c.width = rw;
+    c.height = rh;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.drawImage(cabinImg, rx, ry, rw, rh, 0, 0, rw, rh);
+    const imgData = ctx.getImageData(0, 0, rw, rh);
+    const d = imgData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      const a = d[i + 3];
+      if (a < 200 || g < 165 || b < 165 || r > 150) {
+        d[i + 3] = 0;
+        continue;
+      }
+      const peak = Math.max(g, b) / 255;
+      d[i] = Math.round(36 + peak * 58);
+      d[i + 1] = Math.min(255, Math.round(165 + peak * 90));
+      d[i + 2] = Math.round(88 + peak * 62);
+      d[i + 3] = 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    this.sdPhoneGreenCanvas = c;
   }
 
   /**
@@ -523,10 +613,7 @@ export class ColdOpen {
         <div class="co-caption-text" id="co-cap-txt">${SCENES[0].caption}</div>
       </div>
       <div class="co-pips" aria-hidden="true">
-        <div class="co-pip"><div class="co-pip-fill" data-pip="0"></div></div>
-        <div class="co-pip"><div class="co-pip-fill" data-pip="1"></div></div>
-        <div class="co-pip"><div class="co-pip-fill" data-pip="2"></div></div>
-        <div class="co-pip"><div class="co-pip-fill" data-pip="3"></div></div>
+        ${SCENES.map((_, i) => `<div class="co-pip"><div class="co-pip-fill" data-pip="${i}"></div></div>`).join('')}
       </div>`;
     this.rootEl.appendChild(botBar);
 
@@ -549,11 +636,15 @@ export class ColdOpen {
     }
 
     // Typewriter reveal paced unhurriedly so captions read calmly alongside the artwork
-    const typeSpan = idx === 1 ? 2.85 : 2.4;
+    const typeSpan = idx === 1 || idx === 3 ? 2.85 : 2.4;
     const fullText = SCENES[idx].caption;
     const chars = this.reducedMotion ? fullText.length : Math.min(fullText.length, Math.floor((localT / typeSpan) * fullText.length) + 1);
     const txtEl = this.rootEl.querySelector('#co-cap-txt');
     if (txtEl) txtEl.textContent = fullText.slice(0, chars);
+    // The caption dips out and back in across each crafted transition.
+    const wrap = this.rootEl.querySelector<HTMLElement>('.co-caption-wrap');
+    const fromCut = Math.min(...CRAFTED_CUTS.map((c) => Math.abs(rawT - c)));
+    if (wrap) wrap.style.opacity = fromCut < 0.55 ? (fromCut / 0.55).toFixed(2) : '';
 
     // Update scene progress pips
     this.rootEl.querySelectorAll<HTMLElement>('[data-pip]').forEach((el) => {
@@ -570,7 +661,13 @@ export class ColdOpen {
     this.bridgeScrapePlayed = false;
     this.bridgeCenterCrashPlayed = false;
     this.plungeSfxPlayed = false;
+    this.alertSfxPlayed = false;
+    this.alarmSfxPlayed = false;
     this.ticketChimePlayed = false;
+    this.directiveWaveSlamPlayed = false;
+    this.directiveOverridePlayed = false;
+    this.directiveBuzzPlayed = false;
+    this.directiveReactCount = 0;
     this.lastKlaxonBeat = -1;
     this.sparkBurst1Played = false;
     this.sparkBurst2Played = false;
@@ -614,7 +711,7 @@ export class ColdOpen {
 
   private spawnChampagneSplash(): void {
     const ox = 1082;
-    const oy = 284;
+    const oy = 308;
     const cols = ['#ffffff', '#fef9c3', '#fde68a', '#22c55e'];
     for (let i = 0; i < 28; i++) {
       const ang = -2.6 + (i / 28) * 3.8 + (i % 5) * 0.08;
@@ -638,7 +735,8 @@ export class ColdOpen {
     if (idx === 0) this.playScene1Audio();
     else if (idx === 1) this.playSceneBridgeAudio();
     else if (idx === 2) this.playScene2Audio();
-    else if (idx === 3) this.playScene3Audio();
+    else if (idx === 3) this.playSceneDirectiveAudio();
+    else if (idx === 4) this.playScene3Audio();
   }
 
   // ------------------------------------------------------------------ RENDER LOOP
@@ -750,48 +848,215 @@ export class ColdOpen {
 
     const { idx, localT } = sceneAt(t);
 
+    // The dive from the Autopilot Bridge (scene 2) to Below the Keel (scene 3): p runs -1..1 across
+    // the cut. The camera tilts down through it, so both scenes drift upward and are slightly enlarged.
+    const p = (t - PLUNGE_CUT) / PLUNGE_HALF;
+    const diving = Math.abs(p) < 1;
+    if (diving && !this.reducedMotion) {
+      const along = p < 0 ? -easeInOut(1 + p) : 1 - easeOut(p); // -1 at the cut from above, +1 just after
+      const camY = along * 48;
+      const zoom = 1 + 0.08 * (1 - Math.abs(p));
+      ctx.save();
+      ctx.translate(SCENE_W / 2, SCENE_H / 2 + camY);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-SCENE_W / 2, -SCENE_H / 2);
+    }
+
+    // The zoom-through from the keel to the stateroom (see ZOOM_IN_DUR).
+    const toAlert = t - ALERT_CUT;
+    let zoom = 1;
+    let focus = KEEL_CARD_END;
+    let depth = 1;
+    if (!this.reducedMotion && idx === 2 && toAlert > -ZOOM_IN_DUR) {
+      const u = (toAlert + ZOOM_IN_DUR) / ZOOM_IN_DUR;
+      depth = u * u; // gathering speed
+      zoom = Math.pow(ZOOM_IN_DEPTH, depth);
+    } else if (!this.reducedMotion && idx === 3 && toAlert < ZOOM_OUT_DUR) {
+      const v = toAlert / ZOOM_OUT_DUR;
+      depth = (1 - v) * (1 - v); // leaving at speed, easing to rest
+      zoom = Math.pow(ZOOM_OUT_DEPTH, depth);
+      focus = SEV0_BADGE;
+    }
+    const zooming = zoom > 1.0001;
+    if (zooming) {
+      ctx.save();
+      ctx.translate(SCENE_W / 2, SCENE_H / 2);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-(SCENE_W / 2 + (focus.x - SCENE_W / 2) * depth), -(SCENE_H / 2 + (focus.y - SCENE_H / 2) * depth));
+    }
+
     if (idx === 0) this.renderScene1Keynote(ctx, localT, dt);
     else if (idx === 1) this.renderSceneBridgeAutopilot(ctx, localT, dt);
     else if (idx === 2) this.renderScene2Keel(ctx, localT, dt);
+    else if (idx === 3) this.renderSceneDirective(ctx, localT - S4_LEAD, dt);
     else this.renderScene3Incident(ctx, localT, dt);
+    if (zooming) ctx.restore();
 
-    // Whip-Plunge Waterline Transition bridging Scene 2 (Autopilot Bridge) -> Scene 3 (Below the Keel)
-    const plungeCut = SCENES[0].dur + SCENES[1].dur;
-    const plungeHalf = 0.38;
-    if (!this.reducedMotion && Math.abs(t - plungeCut) < plungeHalf) {
-      if (!this.plungeSfxPlayed) {
+    if (diving) {
+      if (!this.reducedMotion) ctx.restore();
+      if (p >= -0.45 && !this.plungeSfxPlayed) {
         this.plungeSfxPlayed = true;
         this.playWaterPlungeSfx();
       }
-      this.drawWaterlinePlungeTransition(ctx, (t - (plungeCut - plungeHalf)) / (plungeHalf * 2));
+      this.drawDiveTransition(ctx, p, t);
+    }
+
+    if (idx === 2 && toAlert > -ZOOM_IN_DUR && !this.alertSfxPlayed) {
+      this.alertSfxPlayed = true;
+      this.playZoomThroughSfx();
+    }
+
+    // With reduced motion, the two later transitions are a plain fade through the dark.
+    if (this.reducedMotion) {
+      const d = Math.min(Math.abs(t - ALERT_CUT), Math.abs(t - ALARM_CUT));
+      if (d < 0.5) {
+        ctx.fillStyle = `rgba(3, 7, 18, ${(1 - d / 0.5).toFixed(3)})`;
+        ctx.fillRect(-40, -40, SCENE_W + 80, SCENE_H + 80);
+      }
     }
 
     ctx.restore();
+
+    // Keel -> stateroom: a radial zoom blur and red alarm flash hide the cut at the zoom's fastest.
+    const blur = 1 - Math.abs(t - ALERT_CUT) / ZOOM_BLUR_HALF;
+    if (!this.reducedMotion && blur > 0) this.drawZoomBlur(ctx, blur, topPx, availH, fbW);
+
+    // Stateroom -> war room: the archive tape tears, flashes red and settles (in screen pixels).
+    const g = (t - ALARM_CUT) / ALARM_HALF;
+    if (!this.reducedMotion && Math.abs(g) < 1) {
+      if (g >= -0.5 && !this.alarmSfxPlayed) {
+        this.alarmSfxPlayed = true;
+        this.playTapeGlitchSfx();
+      }
+      this.drawAlarmGlitch(ctx, g, t, topPx, availH, fbW);
+    }
   }
 
-  private drawWaterlinePlungeTransition(ctx: CanvasRenderingContext2D, u: number): void {
-    // Foaming ocean surface curtain rushes UPWARD across the frame as the camera plunges underwater!
-    const bandH = 620;
-    const bandTop = Math.round(SCENE_H - u * (SCENE_H + bandH));
+  /**
+   * The zoom-through's blur (b: 1 at the cut, 0 at ZOOM_BLUR_HALF either side): the frame smeared
+   * outward from its centre in a few faint enlarged copies, washed with the alarm's red. Drawn in
+   * screen pixels over the cinema aperture.
+   */
+  private drawZoomBlur(ctx: CanvasRenderingContext2D, b: number, top: number, h: number, w: number): void {
+    const e = b * b * (3 - 2 * b);
     ctx.save();
-    const g = ctx.createLinearGradient(0, bandTop, 0, bandTop + bandH);
-    g.addColorStop(0, 'rgba(224, 242, 254, 0)');
-    g.addColorStop(0.18, 'rgba(224, 242, 254, 0.95)');
-    g.addColorStop(0.38, 'rgba(14, 116, 144, 0.98)');
-    g.addColorStop(0.75, 'rgba(3, 17, 36, 0.98)');
-    g.addColorStop(1, 'rgba(3, 17, 36, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(-40, bandTop, SCENE_W + 80, bandH);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath();
+    ctx.rect(0, top, w, h);
+    ctx.clip();
+    const cx = w / 2;
+    const cy = top + h / 2;
+    for (let i = 1; i <= 3; i++) {
+      const k = 1 + 0.045 * i * e;
+      ctx.globalAlpha = 0.3 * e;
+      ctx.drawImage(this.canvas, 0, top, w, h, cx - (w / 2) * k, cy - (h / 2) * k, w * k, h * k);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = `rgba(239, 68, 68, ${(0.38 * Math.pow(e, 1.5)).toFixed(3)})`;
+    ctx.fillRect(0, top, w, h);
+    ctx.restore();
+  }
 
-    // Chunky 2px pixel foam crests & bubbles tearing upward along the plunge front
-    for (let i = 0; i < 42; i++) {
-      const fx = ((i * 37) % 44) * 32 - 16;
-      const waveOff = Math.round(Math.sin(i * 0.9 + u * 16) * 18);
-      const fy = bandTop + 95 + waveOff;
-      ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#bae6fd';
-      ctx.fillRect(fx, Math.round(fy / 2) * 2, 34, 14);
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(fx + 4, Math.round((fy + 14) / 2) * 2, 26, 10);
+  /**
+   * The archive tape tears between the stateroom and the war room: g runs -1..1 across the cut. Slices
+   * of the picture shear sideways, scanlines and static build to a red alarm flash at the cut, and
+   * the war room settles out of the red wash. Drawn in screen pixels over the cinema aperture.
+   */
+  private drawAlarmGlitch(ctx: CanvasRenderingContext2D, g: number, t: number, top: number, h: number, w: number): void {
+    const I = Math.pow(1 - Math.abs(g), 1.6);
+    const frame = Math.floor(t * 24);
+    const rnd = (n: number) => {
+      const x = Math.sin(n * 127.1 + frame * 311.7) * 43758.5453;
+      return x - Math.floor(x);
+    };
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath();
+    ctx.rect(0, top, w, h);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = false;
+    // Torn slices.
+    for (let i = 0; i < 16; i++) {
+      if (rnd(i) > I * 1.1) continue;
+      const sh = Math.max(2, Math.round((4 + rnd(i + 40) * 46) * (h / 640)));
+      const y = Math.round(top + rnd(i + 80) * (h - sh));
+      const dx = Math.round((rnd(i + 120) - 0.5) * 2 * I * w * 0.09);
+      ctx.drawImage(this.canvas, 0, y, w, sh, dx, y, w, sh);
+    }
+    // Red alarm wash: building into the cut, then draining off the war room.
+    const red = g < 0 ? 0.3 * I * (0.7 + 0.3 * Math.sin(t * 40)) : 0.5 * Math.pow(1 - g, 1.4);
+    ctx.fillStyle = `rgba(220, 38, 38, ${red.toFixed(3)})`;
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillRect(0, top, w, h);
+    ctx.globalCompositeOperation = 'source-over';
+    // Scanlines.
+    const step = Math.max(3, Math.round(h / 180));
+    ctx.fillStyle = `rgba(0, 0, 0, ${(0.32 * I).toFixed(3)})`;
+    for (let y = top; y < top + h; y += step * 2) ctx.fillRect(0, y, w, step);
+    // Static right around the cut.
+    const snow = Math.max(0, 1 - Math.abs(g) / 0.3);
+    if (snow > 0) {
+      const b = Math.max(3, Math.round(w / 260));
+      for (let i = 0; i < 900; i++) {
+        const v = Math.floor(rnd(i + 200) * 255);
+        ctx.fillStyle = `rgba(${v}, ${v}, ${v}, ${(0.55 * snow).toFixed(3)})`;
+        ctx.fillRect(Math.floor(rnd(i + 1300) * w), Math.floor(top + rnd(i + 2600) * h), b * (1 + Math.floor(rnd(i + 3900) * 4)), b);
+      }
+      ctx.fillStyle = `rgba(254, 226, 226, ${(0.35 * snow).toFixed(3)})`;
+      ctx.fillRect(0, top, w, h);
+    }
+    ctx.restore();
+  }
+
+  /**
+   * The dive between the bridge and the keel. Before the cut (p < 0) the sea rises up the frame over
+   * the bridge, its surface rolling, the bridge dimming behind murky water. At the cut the frame is
+   * fully under. After it (p > 0) the murk clears onto the keel while bubbles stream up past. With
+   * reduced motion it is a plain fade through deep blue.
+   */
+  private drawDiveTransition(ctx: CanvasRenderingContext2D, p: number, t: number): void {
+    ctx.save();
+    if (this.reducedMotion) {
+      ctx.fillStyle = `rgba(3, 17, 36, ${(1 - Math.abs(p)).toFixed(3)})`;
+      ctx.fillRect(-40, -40, SCENE_W + 80, SCENE_H + 80);
+      ctx.restore();
+      return;
+    }
+    // Where the surface is: from below the frame up to above it at the cut, then gone.
+    const line = p < 0 ? SCENE_H + 40 - easeInOut(1 + p) * (SCENE_H + 140) : -100;
+    const murk = p < 0 ? 0.35 + 0.57 * easeInOut(1 + p) : 0.92 * (1 - easeOut(p));
+    const top = Math.max(-40, line);
+    if (top < SCENE_H + 40) {
+      const g = ctx.createLinearGradient(0, top, 0, SCENE_H + 40);
+      g.addColorStop(0, `rgba(14, 116, 144, ${(murk * 0.7).toFixed(3)})`);
+      g.addColorStop(0.35, `rgba(8, 47, 73, ${murk.toFixed(3)})`);
+      g.addColorStop(1, `rgba(3, 17, 36, ${Math.min(1, murk + 0.06).toFixed(3)})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(-40, top, SCENE_W + 80, SCENE_H + 80 - top);
+    }
+    // The rolling surface: 8px pixel columns with a light crest and a darker trough under it.
+    if (p < 0 && line > -40) {
+      for (let x = -40; x < SCENE_W + 40; x += 8) {
+        const y = Math.round((line + Math.sin(x * 0.018 + t * 5.2) * 9 + Math.sin(x * 0.047 - t * 3.1) * 4) / 2) * 2;
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+        ctx.fillRect(x, y - 4, 8, 4);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.fillRect(x, y, 8, 6);
+      }
+    }
+    // Bubbles streaming up through the water (only below the surface).
+    const fade = p < 0 ? 1 : 1 - easeOut(p) * 0.85;
+    for (let i = 0; i < 46; i++) {
+      const speed = 260 + ((i * 53) % 220);
+      const x = ((i * 97) % (SCENE_W + 60)) - 30 + Math.sin(t * 3 + i) * 6;
+      const y = SCENE_H + 40 - ((t * speed + i * 131) % (SCENE_H + 120));
+      if (y < top + 8) continue;
+      const s = 4 + (i % 3) * 2;
+      ctx.fillStyle = `rgba(186, 230, 253, ${(0.55 * fade).toFixed(3)})`;
+      ctx.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, s, s);
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.7 * fade).toFixed(3)})`;
+      ctx.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, 2, 2);
     }
     ctx.restore();
   }
@@ -865,6 +1130,9 @@ export class ColdOpen {
     drawSearchlight(1220, 610 + skyY, -0.38, 1.05);
     ctx.restore();
 
+    // 1c-ii. Celebratory 2x2-Grid Pixel-Art Harbor Fireworks (mortars, double-ring bursts, strobe crackle & water reflections)
+    this.drawScene1PixelFireworks(ctx, t, skyY, motion);
+
     // 1d. Warm Sunset Funnel Steam rising from the two smokestacks
     this.drawScene1FunnelSteam(ctx, t, Math.round(camPanY * 0.85), motion);
 
@@ -879,22 +1147,26 @@ export class ColdOpen {
       ctx.fillRect(Math.round(c.x / 2) * 2, Math.round(c.y / 2) * 2, c.w, c.h);
     }
 
-    // 2. Midground S.S. Synergy Hull & Glowing "AI" Sign (0.85x parallax)
+    // 2. Midground S.S. Synergy Hull & Glowing "AI" Sign (0.85x parallax, moored in harbor water)
     const shipY = Math.round(camPanY * 0.85);
+    this.drawScene1HullWaterlineReflection(ctx, t, shipY, motion);
     if (this.loaded.s1_ship) {
       ctx.drawImage(this.imgs.s1_ship, 0, shipY);
     }
 
-    // Neon cyan/magenta pulse over the "AI" sign atop the bridge (~x=560, y=120)
+    // Gentle lapping sunset water highlights along the white boot-top waterline
+    this.drawScene1WaterlineLap(ctx, t, shipY, motion);
+
+    // Neon cyan/magenta pulse over the "AI" sign atop the bridge (~x=564, y=152)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const aiGlow = ctx.createRadialGradient(564, 128 + shipY, 8, 564, 128 + shipY, 96);
+    const aiGlow = ctx.createRadialGradient(564, 152 + shipY, 8, 564, 152 + shipY, 96);
     const pulse = 0.16 + 0.08 * Math.sin(t * 6.2);
     aiGlow.addColorStop(0, `rgba(56, 189, 248, ${pulse.toFixed(3)})`);
     aiGlow.addColorStop(0.55, `rgba(244, 114, 182, ${(pulse * 0.55).toFixed(3)})`);
     aiGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
     ctx.fillStyle = aiGlow;
-    ctx.fillRect(460, 28 + shipY, 210, 200);
+    ctx.fillRect(460, 52 + shipY, 210, 200);
     ctx.restore();
 
     // 2b. Pixel Sunset Bow Rim-Glint & Optical Sunburst Lens Flare (#1)
@@ -947,6 +1219,236 @@ export class ColdOpen {
     ctx.restore();
   }
 
+  private drawScene1PixelFireworks(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    skyY: number,
+    motion: number,
+  ): void {
+    const PX = 2;
+    const snap = (v: number) => Math.round(v / PX) * PX;
+
+    // Deterministic celebratory shells framed in the open twilight sky pockets (left harbor & right of AI sign),
+    // with a synchronized 3-shell christening salvo detonating right as the champagne bottle shatters (2.25s)!
+    const shells: ReadonlyArray<{
+      launchAt: number;
+      burstAt: number;
+      x0: number;
+      x: number;
+      y: number;
+      maxR: number;
+      rays: number;
+      coreHex: string;
+      mainRgb: string;
+      secRgb: string;
+      willow?: boolean;
+    }> = [
+      // Opening warm-up shells
+      { launchAt: 0.08, burstAt: 0.62, x0: 884, x: 866, y: 128, maxR: 82, rays: 16, coreHex: '#ffffff', mainRgb: '254, 240, 138', secRgb: '251, 146, 60' },
+      { launchAt: 0.68, burstAt: 1.26, x0: 138, x: 154, y: 178, maxR: 74, rays: 14, coreHex: '#ffffff', mainRgb: '103, 232, 249', secRgb: '56, 189, 248' },
+      { launchAt: 1.12, burstAt: 1.72, x0: 1278, x: 1264, y: 246, maxR: 72, rays: 14, coreHex: '#ffffff', mainRgb: '253, 224, 71', secRgb: '244, 114, 182' },
+      // Grand Christening Salvo at S1_SHATTER_AT (2.25s)
+      { launchAt: 1.66, burstAt: 2.26, x0: 792, x: 774, y: 108, maxR: 96, rays: 18, coreHex: '#ffffff', mainRgb: '244, 114, 182', secRgb: '254, 240, 138' },
+      { launchAt: 1.84, burstAt: 2.44, x0: 984, x: 968, y: 136, maxR: 82, rays: 16, coreHex: '#ffffff', mainRgb: '74, 222, 128', secRgb: '103, 232, 249' },
+      { launchAt: 2.02, burstAt: 2.64, x0: 116, x: 128, y: 136, maxR: 84, rays: 16, coreHex: '#ffffff', mainRgb: '254, 240, 138', secRgb: '249, 115, 22', willow: true },
+      { launchAt: 2.22, burstAt: 2.84, x0: 1296, x: 1282, y: 196, maxR: 78, rays: 16, coreHex: '#ffffff', mainRgb: '103, 232, 249', secRgb: '192, 132, 252' },
+      // Sustained finale volley across harbor twilight
+      { launchAt: 3.16, burstAt: 3.76, x0: 1262, x: 1248, y: 132, maxR: 76, rays: 16, coreHex: '#ffffff', mainRgb: '192, 132, 252', secRgb: '56, 189, 248' },
+      { launchAt: 3.78, burstAt: 4.40, x0: 856, x: 842, y: 114, maxR: 92, rays: 18, coreHex: '#ffffff', mainRgb: '254, 240, 138', secRgb: '245, 158, 11', willow: true },
+      { launchAt: 4.42, burstAt: 5.02, x0: 174, x: 188, y: 188, maxR: 74, rays: 14, coreHex: '#ffffff', mainRgb: '251, 113, 133', secRgb: '254, 240, 138' },
+      { launchAt: 4.96, burstAt: 5.56, x0: 1008, x: 992, y: 122, maxR: 88, rays: 18, coreHex: '#ffffff', mainRgb: '103, 232, 249', secRgb: '254, 240, 138' },
+      { launchAt: 5.38, burstAt: 5.98, x0: 1288, x: 1274, y: 238, maxR: 76, rays: 16, coreHex: '#ffffff', mainRgb: '254, 240, 138', secRgb: '74, 222, 128' },
+    ];
+
+    // Quantize animation time slightly (24fps pixel-step feel) while keeping smooth camera parallax
+    const animT = motion ? Math.floor(t * 24) / 24 : 2.95;
+    const parallaxY = Math.round(skyY * 1.35);
+
+    for (let sIdx = 0; sIdx < shells.length; sIdx++) {
+      const sh = shells[sIdx];
+      const by = sh.y + parallaxY;
+      const startY = 612 + skyY;
+
+      // 1. Rising Pixel Rocket Mortar & Stepped Gold Ember Trail
+      if (motion && animT >= sh.launchAt && animT < sh.burstAt) {
+        const ru = (animT - sh.launchAt) / (sh.burstAt - sh.launchAt);
+        const ease = 1 - Math.pow(1 - ru, 2.1);
+        const rx = sh.x0 + (sh.x - sh.x0) * ease + Math.sin(ru * 10 + sIdx) * 3;
+        const ry = startY + (by - startY) * ease;
+
+        // Trailing 2x2 pixel sparks dropping behind the mortar
+        for (let k = 1; k <= 8; k++) {
+          const tu = Math.max(0, ru - k * 0.045);
+          if (tu <= 0) continue;
+          const te = 1 - Math.pow(1 - tu, 2.1);
+          const tx = snap(sh.x0 + (sh.x - sh.x0) * te + Math.sin(tu * 10 + sIdx + k * 0.4) * 3);
+          const ty = snap(startY + (by - startY) * te + k * 2);
+          const ta = (1 - k / 9) * 0.92;
+          ctx.fillStyle = k <= 3 ? `rgba(254, 249, 195, ${ta.toFixed(2)})` : `rgba(251, 146, 60, ${(ta * 0.8).toFixed(2)})`;
+          ctx.fillRect(tx, ty, PX, PX);
+        }
+
+        // Bright 4x4 / 2x6 pixel rocket head
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(snap(rx) - PX, snap(ry), PX * 2, PX * 2);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(snap(rx), snap(ry) + PX * 2, PX, PX);
+      }
+
+      // 2. Pixel-Art Chrysanthemum / Peony / Willow Detonation
+      const burstDur = sh.willow ? 2.0 : 1.72;
+      const age = animT - sh.burstAt;
+      if (age < 0 || age > burstDur) continue;
+      const p = age / burstDur;
+
+      // Subtle atmospheric twilight glow behind the pixel burst
+      if (p < 0.78) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const glowA = (1 - p / 0.78) * 0.24;
+        const bg = ctx.createRadialGradient(sh.x, by, 2, sh.x, by, sh.maxR * 1.18);
+        bg.addColorStop(0, `rgba(${sh.mainRgb}, ${glowA.toFixed(3)})`);
+        bg.addColorStop(0.55, `rgba(${sh.secRgb}, ${(glowA * 0.5).toFixed(3)})`);
+        bg.addColorStop(1, `rgba(${sh.mainRgb}, 0)`);
+        ctx.fillStyle = bg;
+        const gr = sh.maxR * 1.22;
+        ctx.fillRect(sh.x - gr, by - gr, gr * 2, gr * 2);
+        ctx.restore();
+      }
+
+      // Crisp pixel-art cross/star flash on the first 4 animation frames of detonation
+      if (age < 0.16) {
+        const fa = 1 - age / 0.16;
+        const cx = snap(sh.x);
+        const cy = snap(by);
+        const arm = snap(14 + (1 - fa) * 18);
+        ctx.fillStyle = `rgba(255, 255, 255, ${(fa * 0.98).toFixed(2)})`;
+        ctx.fillRect(cx - arm, cy, arm * 2 + PX, PX);
+        ctx.fillRect(cx, cy - arm, PX, arm * 2 + PX);
+        ctx.fillStyle = `rgba(${sh.mainRgb}, ${(fa * 0.9).toFixed(2)})`;
+        ctx.fillRect(cx - PX * 3, cy - PX * 3, PX * 7, PX * 7);
+      }
+
+      // Outer & inner concentric pixel burst rings with stepped comet tails + late-stage pixel crackle
+      const rings: ReadonlyArray<{ count: number; scale: number; rgb: string; rot: number }> = [
+        { count: sh.rays, scale: 1.0, rgb: sh.mainRgb, rot: sIdx * 0.41 },
+        { count: Math.floor(sh.rays * 0.5), scale: 0.56, rgb: sh.secRgb, rot: sIdx * 0.41 + Math.PI / sh.rays },
+      ];
+
+      const grav = sh.willow ? 74 : 46;
+      for (let rIdx = 0; rIdx < rings.length; rIdx++) {
+        const ring = rings[rIdx];
+        for (let i = 0; i < ring.count; i++) {
+          const ang = (i / ring.count) * Math.PI * 2 + ring.rot;
+          const jitter = 0.92 + ((i * 7 + sIdx * 3) % 5) * 0.04;
+          const ca = Math.cos(ang);
+          const sa = Math.sin(ang);
+
+          const tailSteps = sh.willow ? 6 : rIdx === 0 ? 5 : 3;
+          for (let step = tailSteps - 1; step >= 0; step--) {
+            const sp = Math.max(0, p - step * 0.038);
+            if (sp <= 0 && step > 0) continue;
+
+            // Late-stage pixel strobe/crackle: individual sparks twinkle on/off on the 24fps grid
+            if (p > 0.64 && step === 0) {
+              const strobe = (Math.floor(animT * 24) + i * 3 + rIdx) % 3;
+              if (strobe === 0) continue;
+            }
+
+            const drag = 1 - Math.pow(1 - sp, 2.7);
+            const dist = sh.maxR * ring.scale * jitter * drag;
+            const droop = grav * sp * sp * (0.75 + 0.25 * ring.scale);
+            const px = snap(sh.x + ca * dist);
+            const py = snap(by + sa * dist + droop);
+
+            const fade = p < 0.62 ? 1 : Math.max(0, 1 - (p - 0.62) / 0.38);
+            const segAlpha = fade * (1 - step / (tailSteps + 0.8));
+            if (segAlpha <= 0.06) continue;
+
+            if (step === 0 && p < 0.82) {
+              // Crisp 4x4 luminous pixel star head with white-hot center pixel block!
+              ctx.fillStyle = `rgba(${ring.rgb}, ${Math.min(1, segAlpha * 1.2).toFixed(2)})`;
+              ctx.fillRect(px - PX, py, PX * 3, PX);
+              ctx.fillRect(px, py - PX, PX, PX * 3);
+              if (p < 0.58) {
+                ctx.fillStyle = sh.coreHex;
+                ctx.fillRect(px, py, PX, PX);
+              }
+            } else {
+              const tailRgb = step >= tailSteps - 2 ? sh.secRgb : ring.rgb;
+              ctx.fillStyle = `rgba(${tailRgb}, ${(segAlpha * 0.9).toFixed(2)})`;
+              ctx.fillRect(px, py, PX, PX);
+            }
+          }
+        }
+      }
+
+      // 3. Matching Pixel Reflection Shimmer on the Open Harbor Water (x > 520)
+      if (sh.x > 520 && p < 0.8) {
+        const wa = (1 - p / 0.8) * 0.42;
+        for (let w = 0; w < 4; w++) {
+          const wy = snap(654 + w * 10 + skyY);
+          const wx = snap(sh.x - 18 + Math.sin(animT * 5 + w * 1.7 + sIdx) * 12);
+          const ww = snap(28 - w * 4);
+          ctx.fillStyle = w % 2 === 0 ? `rgba(${sh.mainRgb}, ${wa.toFixed(2)})` : `rgba(${sh.secRgb}, ${(wa * 0.8).toFixed(2)})`;
+          ctx.fillRect(wx, wy, ww, PX);
+        }
+      }
+    }
+  }
+
+  private drawScene1HullWaterlineReflection(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    shipY: number,
+    motion: number,
+  ): void {
+    const PX = 2;
+    // Rippling submerged crimson keel sheen & hull reflection beneath the harbor waterline (x = 120..1090)
+    for (let row = 0; row < 11; row++) {
+      const depth = (row + 1) * PX;
+      const fade = 1 - row / 11;
+      const wave = Math.sin(t * 2.8 * motion + row * 0.9) * (2 + row * 1.4);
+      const x0 = Math.round((140 + row * 14 + wave) / PX) * PX;
+      const x1 = Math.round((1018 - row * 6 + wave * 1.4) / PX) * PX;
+      for (let x = x0; x < x1; x += 28) {
+        if (((row * 7 + Math.floor(x / 28)) % 5) === 0 && row > 3) continue;
+        const wy = Math.round((644 + Math.max(0, x - 80) * (22 / 960) + shipY + depth) / PX) * PX;
+        const segW = row < 4 ? 26 : 20;
+        // First few rows show faint submerged crimson anti-fouling paint under golden water; deeper rows blend into dark harbor shadow
+        ctx.fillStyle =
+          row < 4
+            ? `rgba(124, 29, 38, ${(0.34 * fade).toFixed(3)})`
+            : `rgba(28, 24, 48, ${(0.26 * fade).toFixed(3)})`;
+        ctx.fillRect(x, wy, segW, PX);
+      }
+    }
+  }
+
+  private drawScene1WaterlineLap(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    shipY: number,
+    motion: number,
+  ): void {
+    const PX = 2;
+    // Sparkling 2px golden-hour harbor ripples lapping along the hull waterline
+    for (let i = 0; i < 24; i++) {
+      const baseX = 120 + i * 38;
+      const slide = Math.sin(t * 2.2 * motion + i * 1.37) * 8;
+      const x = Math.round((baseX + slide) / PX) * PX;
+      if (x > 1016) continue;
+      const pulse = 0.35 + 0.65 * Math.max(0, Math.sin(t * 3.1 * motion + i * 0.95));
+      if (pulse < 0.45) continue;
+      const wy = Math.round((644 + Math.max(0, x - 80) * (22 / 960) + shipY) / PX) * PX;
+      const w = i % 3 === 0 ? 14 : 8;
+      ctx.fillStyle = i % 2 === 0
+        ? `rgba(254, 249, 195, ${(0.55 * pulse).toFixed(3)})`
+        : `rgba(251, 191, 36, ${(0.45 * pulse).toFixed(3)})`;
+      ctx.fillRect(x, wy, w, PX);
+    }
+  }
+
   private drawScene1FunnelSteam(
     ctx: CanvasRenderingContext2D,
     t: number,
@@ -956,8 +1458,8 @@ export class ColdOpen {
     const PX = 2;
     // Warm-lit 2px-grid pixel steam puffs drifting aft-left from S.S. Synergy's two smokestack mouths
     const stacks: ReadonlyArray<[number, number]> = [
-      [216, 224 + shipY],
-      [288, 174 + shipY],
+      [216, 248 + shipY],
+      [288, 198 + shipY],
     ];
     for (let sIdx = 0; sIdx < stacks.length; sIdx++) {
       const [fx0, fy0] = stacks[sIdx];
@@ -989,10 +1491,10 @@ export class ColdOpen {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // 1. Golden Specular Rim-Glint crawling down S.S. Synergy's raked crimson prow (y=172..406)
-    const hotY = 186 + u * 168 * motion + Math.sin(t * 3.2) * 10 * motion;
-    for (let y = 172; y <= 406; y += PX) {
-      const prowX = Math.round((1266 - (y - 170) * 0.5625) / PX) * PX;
+    // 1. Golden Specular Rim-Glint crawling down S.S. Synergy's raked prow (y=196..430)
+    const hotY = 210 + u * 168 * motion + Math.sin(t * 3.2) * 10 * motion;
+    for (let y = 196; y <= 430; y += PX) {
+      const prowX = Math.round((1266 - (y - 194) * 0.5625) / PX) * PX;
       const py = Math.round((y + shipY) / PX) * PX;
       const dist = Math.abs(y - hotY);
       if (dist > 96) continue;
@@ -1005,9 +1507,9 @@ export class ColdOpen {
       }
     }
 
-    // 2. Pixel Sunset Sunburst & Diagonal Optical Bokeh Flare peeking past upper bow flare (1266, 168)
+    // 2. Pixel Sunset Sunburst & Diagonal Optical Bokeh Flare peeking past upper bow flare (1266, 192)
     const sx = 1266;
-    const sy = Math.round((168 + shipY * 0.7) / PX) * PX;
+    const sy = Math.round((192 + shipY * 0.7) / PX) * PX;
     const pulse = 0.78 + 0.22 * Math.sin(t * 3.8);
 
     const g = ctx.createRadialGradient(sx, sy, 4, sx, sy, 92);
@@ -1306,7 +1808,8 @@ export class ColdOpen {
     for (let band = 0; band < 2; band++) {
       const baseOffY = band === 0 ? 276 : 244;
       const spd = band === 0 ? 0.62 : -0.44;
-      for (let x = 76; x <= 1296; x += PX * 2) {
+      // Solid 2px columns (a gap between columns read as hatching across the glass).
+      for (let x = 76; x <= 1296; x += PX) {
         // Taper gently around central peak (688) so the looming iceberg crest remains crisp
         const centerDist = Math.abs(x - 688);
         const crestMask = centerDist < 145 ? 0.32 + (centerDist / 145) * 0.68 : 1;
@@ -1316,8 +1819,9 @@ export class ColdOpen {
         const shim = 0.52 + 0.48 * Math.sin(x * 0.036 + t * 1.5 * motion + band * 2.4);
         const colH = Math.round((34 + shim * 36) / PX) * PX;
         const yBot = Math.round((baseOffY + wave) / PX) * PX;
-        const baseA = (band === 0 ? 0.13 : 0.085) * shim * crestMask;
-        if (baseA < 0.02) continue;
+        // Half the old strength: the columns are now solid, so the same light covers twice the area.
+        const baseA = (band === 0 ? 0.13 : 0.085) * shim * crestMask * 0.5;
+        if (baseA < 0.01) continue;
 
         // Bright lower emerald hem
         ctx.fillStyle = `rgba(52, 211, 153, ${(baseA * 1.55).toFixed(3)})`;
@@ -1336,19 +1840,26 @@ export class ColdOpen {
   private drawBridgeFrostAndBeads(ctx: CanvasRenderingContext2D, t: number, u: number, motion: number): void {
     const PX = 2;
     const creep = Math.round((26 + u * 14 * motion) / PX) * PX;
-    // 8 panoramic pane inner corners: [cornerX, cornerY, dirX, dirY]
+    // The glass corners, measured from the transparent window holes in sb_bridge.webp:
+    // [cornerX, cornerY, dirX, dirY], dir pointing into the glass. Each frost patch starts a few pixels
+    // behind its corner, under the frame, so it grows out of the corner instead of floating near it.
     const corners: ReadonlyArray<[number, number, number, number]> = [
-      [86, 212, 1, 1],
-      [374, 224, -1, 1],
-      [122, 478, 1, -1],
-      [456, 238, 1, 1],
-      [920, 238, -1, 1],
-      [1004, 220, 1, 1],
-      [1288, 216, -1, 1],
-      [1250, 476, -1, -1],
+      [77, 191, 1, 1],
+      [367, 233, -1, 1],
+      [132, 488, 1, -1],
+      [402, 460, -1, -1],
+      [457, 236, 1, 1],
+      [920, 237, -1, 1],
+      [1006, 235, 1, 1],
+      [1299, 191, -1, 1],
+      [973, 461, 1, -1],
+      [1244, 486, -1, -1],
     ];
+    const TUCK = 6;
 
-    for (const [cx, cy, dx, dy] of corners) {
+    for (const [cx0, cy0, dx, dy] of corners) {
+      const cx = cx0 - dx * TUCK;
+      const cy = cy0 - dy * TUCK;
       for (let oy = 0; oy < creep; oy += PX) {
         for (let ox = 0; ox < creep - oy; ox += PX) {
           const dist = ox + oy;
@@ -2337,10 +2848,10 @@ export class ColdOpen {
   private drawScene1RibbonAndBottle(ctx: CanvasRenderingContext2D, t: number, _dt: number, shipY: number): void {
     const PX = 2;
     const pivotX = 1054;
-    const pivotY = Math.round((120 + shipY) / PX) * PX;
+    const pivotY = Math.round((144 + shipY) / PX) * PX;
     // Exact hull point where the swinging bottle's glass belly strikes at theta = -0.34
     const impactX = 1082;
-    const impactY = Math.round((284 + shipY) / PX) * PX;
+    const impactY = Math.round((308 + shipY) / PX) * PX;
     const shatterAt = S1_SHATTER_AT;
     const ropeLen = 136;
 
@@ -3205,7 +3716,934 @@ export class ColdOpen {
     ctx.restore();
   }
 
-  // ------------------------------------------------------------------ SCENE 3: THE INCIDENT ROOM
+  // ------------------------------------------------------------------ SCENE 4: BOARD DIRECTIVE (VIP STATEROOM TERMINAL)
+
+  /** Envelope (0..1) of a heavy ocean swell surging up across the outside of the cabin porthole. */
+  private directiveWaveWash(t: number): number {
+    for (const start of [1.55, 6.25]) {
+      const dt = t - start;
+      if (dt >= 0 && dt <= 1.55) {
+        // Fast surge up (0.42s), brief foamy hold, slower drain down (1.13s)
+        return dt < 0.42 ? Math.sin(((dt / 0.42) * Math.PI) / 2) : Math.pow(1 - (dt - 0.42) / 1.13, 1.35);
+      }
+    }
+    return 0;
+  }
+
+  private renderSceneDirective(ctx: CanvasRenderingContext2D, t: number, _dt: number): void {
+    const PX = 2;
+    const snap = (v: number) => Math.round(v / PX) * PX;
+    const u = Math.min(1, t / DIRECTIVE_SCENE_DUR);
+    const motion = this.reducedMotion ? 0 : 1;
+    const overridden = t >= S4_OVERRIDE_AT;
+    const buzzed = t >= S4_BUZZ_AT;
+    const waveWash = motion ? this.directiveWaveWash(t) : 0;
+
+    if (t >= 1.68 && !this.directiveWaveSlamPlayed) {
+      this.directiveWaveSlamPlayed = true;
+      this.playPortholeWaveSfx();
+    }
+    if (overridden && !this.directiveOverridePlayed) {
+      this.directiveOverridePlayed = true;
+      this.playDirectiveOverrideSfx();
+    }
+    if (buzzed && !this.directiveBuzzPlayed) {
+      this.directiveBuzzPlayed = true;
+      this.playPhoneBuzzSfx();
+    }
+
+    const reactSteps = [5.75, 6.25, 6.75].filter((at) => t >= at).length;
+    if (reactSteps > this.directiveReactCount) {
+      this.directiveReactCount = reactSteps;
+      this.playReactionTickSfx(reactSteps);
+    }
+
+    // Slow creeping zoom + ocean roll + subtle hull shudder when the wave slams the porthole
+    const waveJolt = t >= 1.68 && t < 2.15 && motion ? Math.sin((t - 1.68) * 38) * Math.exp(-(t - 1.68) * 6) * 3 : 0;
+    const zoom = 1.02 + u * 0.052 * motion;
+    const rollRad = (-0.008 + Math.sin(t * 1.25) * 0.012 + waveJolt * 0.0012) * motion;
+
+    ctx.save();
+    ctx.translate(SCENE_W * 0.5 + snap(waveJolt), SCENE_H * 0.5);
+    ctx.scale(zoom, zoom);
+    ctx.rotate(rollRad);
+    ctx.translate(-SCENE_W * 0.5, -SCENE_H * 0.5);
+
+    ctx.fillStyle = '#040812';
+    ctx.fillRect(-80, -80, SCENE_W + 160, SCENE_H + 160);
+
+    // 1. Exterior Storm Sea, Lightning & Heavy Wave Wash clipped strictly inside the brass porthole (x=181..297, y=241..443)
+    const sheetFlash =
+      !this.reducedMotion && ((t > 1.12 && t < 1.44) || (t > 5.32 && t < 5.68))
+        ? t < 2
+          ? 0.5
+          : 0.62
+        : 0;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(168, 228, 144, 228);
+    ctx.clip();
+    if (this.loaded.s3_storm) {
+      const stormX = Math.round(62 + Math.sin(t * 1.05) * 10 * motion - u * 18 * motion);
+      const stormY = Math.round(188 + Math.cos(t * 1.35) * 8 * motion);
+      ctx.drawImage(this.imgs.s3_storm, stormX, stormY, 440, 290);
+    }
+    // Forked mini lightning bolt on the distant horizon inside the porthole during sheetFlash
+    if (sheetFlash > 0) {
+      ctx.fillStyle = `rgba(224, 242, 254, ${(sheetFlash * 0.55).toFixed(3)})`;
+      ctx.fillRect(168, 228, 144, 228);
+      ctx.fillStyle = '#ffffff';
+      let lx = 224;
+      for (let ly = 244; ly < 336; ly += 6) {
+        lx += ((ly * 7) % 5) - 2;
+        ctx.fillRect(snap(lx), ly, 2, 6);
+      }
+    }
+    // 2x2 pixel raindrops streaking down the porthole glass
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.52)';
+    for (let pr = 0; pr < 10; pr++) {
+      const rx = snap(186 + ((pr * 13) % 104));
+      const ry = snap(244 + ((pr * 29 + t * 150 * motion) % 192));
+      ctx.fillRect(rx, ry, PX, 8);
+    }
+
+    // Heavy North Atlantic swell surging up across the porthole glass (bridging underwater Scene 3 -> interior Scene 5)
+    if (waveWash > 0.01) {
+      const baseCrestY = snap(448 - waveWash * 164);
+      for (let wx = 168; wx < 312; wx += 4) {
+        const slosh = snap(Math.sin(wx * 0.055 + t * 7.5) * 10 + Math.cos(wx * 0.11 - t * 5.2) * 4);
+        const wy = baseCrestY + slosh;
+        // Deep translucent ocean body pressing against the glass
+        ctx.fillStyle = 'rgba(8, 51, 68, 0.86)';
+        ctx.fillRect(wx, wy + 8, 4, 460 - wy);
+        ctx.fillStyle = 'rgba(14, 116, 144, 0.78)';
+        ctx.fillRect(wx, wy + 4, 4, 14);
+        // Crisp 2x2 dark-outlined white/cyan boiling foam lip
+        ctx.fillStyle = '#050e1c';
+        ctx.fillRect(wx, wy - 2, 4, 2);
+        ctx.fillStyle = '#f0f9ff';
+        ctx.fillRect(wx, wy, 4, 4);
+        ctx.fillStyle = '#7dd3fc';
+        ctx.fillRect(wx, wy + 4, 4, 2);
+      }
+      // Rising 2x2 pixel air bubbles trapped in the wave wash against the glass
+      for (let b = 0; b < 9; b++) {
+        const bx = snap(190 + ((b * 17 + Math.sin(t * 4 + b) * 6) % 96));
+        const by = snap(baseCrestY + 18 + (((b * 23 - t * 65) % 120 + 120) % 120));
+        if (by < 442) {
+          ctx.fillStyle = '#050e1c';
+          ctx.fillRect(bx - 2, by - 2, 6, 6);
+          ctx.fillStyle = b % 2 === 0 ? '#ffffff' : '#bae6fd';
+          ctx.fillRect(bx, by, 2, 2);
+        }
+      }
+    }
+
+    // Clinging 2x2 water beads trickling down the glass after the wave washes over
+    const afterWave = (t > 2.2 && t < 5.0) || t > 6.9;
+    if (afterWave && motion) {
+      for (let d = 0; d < 8; d++) {
+        const dx = snap(192 + d * 12 + Math.sin(d * 2.3) * 4);
+        const dy = snap(268 + (((t * (22 + (d % 3) * 8) + d * 31) % 156)));
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
+        ctx.fillRect(dx, dy, 2, 4);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.fillRect(dx, dy - 6, 2, 6);
+      }
+    }
+    ctx.restore();
+
+    // 2. VIP Stateroom Bulkhead, Brass Porthole, ID Badge & Mahogany Desk + Rocking Framed Wave Painting
+    if (this.loaded.sd_cabin) {
+      ctx.drawImage(this.imgs.sd_cabin, 0, 0);
+    }
+    this.drawDirectiveRockingPicture(ctx, t, motion);
+
+    // 3. Woven Underwater Porthole Caustics, Multi-Lamp Halos, Dust Motes, Ceiling Drip & Sloshing Whiskey!
+    this.drawDirectiveCabinLife(ctx, t, waveWash, sheetFlash, overridden, buzzed, motion);
+
+    // 4. Live Shipboard Cutaway Schematic & Board Directive UI inside Monitor (x=694..1203, y=229..558)
+    this.drawDirectiveMonitorUi(ctx, Math.max(0, t), motion);
+
+    // 5. Desk Reflection under Monitor + Perspective Smartphone UI & Emerald Haptic Buzz
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const monGlowCol = overridden ? '74, 222, 128' : '239, 68, 68';
+    const monGlowA = overridden ? 0.12 : 0.1 + 0.04 * Math.sin(t * 6.2);
+    const dg = ctx.createRadialGradient(948, 616, 14, 948, 646, 250);
+    dg.addColorStop(0, `rgba(${monGlowCol}, ${monGlowA.toFixed(3)})`);
+    dg.addColorStop(1, `rgba(${monGlowCol}, 0)`);
+    ctx.fillStyle = dg;
+    ctx.fillRect(680, 575, 540, 150);
+    ctx.restore();
+
+    // Monitor bezel power LED shifts crimson during SOS -> bright emerald on Board Directive
+    ctx.fillStyle = overridden ? '#4ade80' : Math.sin(t * 12) > 0 ? '#ef4444' : '#7f1d1d';
+    ctx.fillRect(1188, 576, 10, 4);
+
+    this.drawDirectiveSmartphone(ctx, t, buzzed, motion);
+
+    ctx.restore();
+  }
+
+  private drawDirectiveRockingPicture(ctx: CanvasRenderingContext2D, t: number, motion: number): void {
+    if (!this.loaded.sd_picture) return;
+    // `sd_picture.webp` bbox in 1376x768 space is (471, 257) — we anchor via the nail pivot (533, 263),
+    // which sits 6px down from the top and (533 - picLeft) from the left of `sd_picture.webp`!
+    const img = this.imgs.sd_picture;
+    const nailX = 533;
+    const nailY = 263;
+    // `decouple_sd_picture.py` prints exact crop origin; keep pivot locked to (nailX - cropX, nailY - cropY)
+    const cropX = 470;
+    const cropY = 257;
+
+    // Rhythmic North Atlantic sea-swell pendulum swing + extra whip when the porthole wave slams at t = 1.68s!
+    const baseSwing = Math.sin(t * 2.25) * 0.125 + Math.sin(t * 1.05 + 0.8) * 0.04;
+    const slamImpulse =
+      t >= 1.68
+        ? Math.exp(-(t - 1.68) * 1.45) * Math.sin((t - 1.68) * 5.6) * 0.19
+        : 0;
+    const swingRad = (baseSwing + slamImpulse) * motion;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(nailX, nailY);
+    ctx.rotate(swingRad);
+    ctx.drawImage(img, cropX - nailX, cropY - nailY);
+    ctx.restore();
+
+    // Stationary 2x2-grid silver/brass wall nail pinned over the wire apex so the wire visibly pivots around it
+    ctx.fillStyle = '#0b1320';
+    ctx.fillRect(530, 260, 6, 6);
+    ctx.fillStyle = '#cbc3b6';
+    ctx.fillRect(531, 261, 4, 4);
+    ctx.fillStyle = '#f1ece1';
+    ctx.fillRect(531, 261, 2, 2);
+  }
+
+  /**
+   * Brings the physical VIP stateroom alive around the monitor:
+   *  - Half-res (2x2 pixel-locked) ocean caustics rippling across the left bulkhead & crooked wave painting
+   *  - Volumetric porthole beam, red emergency strobe, and warm brass sconce + 3 overhead caged lamp halos
+   *  - Floating 2x2 dust motes catching each light cone
+   *  - Ceiling rivet-seam seawater drip splashing onto the brass/mahogany desk rail
+   *  - Sloshing golden bourbon, bobbing ice cube & monitor rim-glints inside the crystal whiskey glass
+   */
+  private drawDirectiveCabinLife(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    waveWash: number,
+    sheetFlash: number,
+    overridden: boolean,
+    buzzed: boolean,
+    motion: number,
+  ): void {
+    const PX = 2;
+    const snap = (v: number) => Math.round(v / PX) * PX;
+
+    // 1. 2x2 pixel-locked woven sea caustics cast from the porthole across the left bulkhead & wave painting
+    const causticStrength = 0.055 + waveWash * 0.16 + sheetFlash * 0.08;
+    if (causticStrength > 0.02) {
+      const cw = SCENE_W >> 1;
+      const ch = SCENE_H >> 1;
+      if (!this.sdCausticCanvas) {
+        this.sdCausticCanvas = document.createElement('canvas');
+        this.sdCausticCanvas.width = cw;
+        this.sdCausticCanvas.height = ch;
+      }
+      const cctx = this.sdCausticCanvas.getContext('2d');
+      if (cctx) {
+        cctx.clearRect(0, 0, cw, ch);
+        for (let gy = 96; gy < 292; gy += 2) {
+          for (let gx = 152; gx < 326; gx += 2) {
+            // Keep outside the porthole opening itself (centered around gx=119, gy=171)
+            const w1 = Math.sin(gx * 0.13 + gy * 0.09 - t * 2.8 * motion);
+            const w2 = Math.cos(gx * 0.09 - gy * 0.14 + t * 2.2 * motion);
+            const ridge = w1 + w2;
+            if (ridge > 1.32) {
+              const fadeX = Math.max(0, 1 - (gx - 152) / 176);
+              const fadeY = 1 - Math.abs(gy - 188) / 110;
+              const a = Math.max(0, causticStrength * fadeX * Math.max(0, fadeY) * (ridge > 1.62 ? 1.35 : 0.85));
+              if (a > 0.015) {
+                cctx.fillStyle = `rgba(103, 232, 249, ${a.toFixed(3)})`;
+                cctx.fillRect(gx, gy, 2, 1);
+              }
+            }
+          }
+        }
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(this.sdCausticCanvas, 0, 0, SCENE_W, SCENE_H);
+        ctx.restore();
+      }
+    }
+
+    // 2. Volumetric porthole beam (shifts icy moonlight -> deep cyan-teal when wave submerges porthole!)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    // The light rises from nothing at the porthole's glass (no seam across it), peaks just clear of the
+    // brass rim and fades into the cabin. Its edges are feathered by stacking slightly wider, fainter
+    // copies, so there is no hard outline on the rim or the wall.
+    const shaftA = 0.05 + sheetFlash * 0.2 + waveWash * 0.08;
+    const beamRgb = waveWash > 0.25 ? '34, 211, 238' : '186, 230, 253';
+    const FEATHER = 6;
+    for (let k = 0; k < FEATHER; k++) {
+      const spread = k * 9;
+      const a = (shaftA * 1.15) / FEATHER;
+      const pg = ctx.createLinearGradient(250, 340, 660, 500);
+      pg.addColorStop(0, `rgba(${beamRgb}, 0)`);
+      pg.addColorStop(0.16, `rgba(${beamRgb}, ${a.toFixed(4)})`);
+      pg.addColorStop(0.55, `rgba(${beamRgb}, ${(a * 0.4).toFixed(4)})`);
+      pg.addColorStop(1, `rgba(${beamRgb}, 0)`);
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.moveTo(262, 262 - spread * 0.5);
+      ctx.lineTo(665, 392 - spread);
+      ctx.lineTo(620, 576 + spread);
+      ctx.lineTo(262, 424 + spread * 0.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // The glass itself glows evenly with the outside light (a lightning flash or the wave's teal).
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(239, 342, 58, 101, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = `rgba(${beamRgb}, ${(shaftA * 0.6).toFixed(3)})`;
+    ctx.fillRect(181, 241, 116, 202);
+    ctx.restore();
+
+    // Red emergency bulkhead strobe (111, 128) + rotating crimson sweep cone
+    const strobeStrength = overridden
+      ? 0.055 + 0.045 * Math.max(0, Math.sin(t * 3.6))
+      : 0.13 + 0.13 * Math.max(0, Math.sin(t * 6.4));
+    const strobeSweep = Math.sin(t * 3.2) * 90 * motion;
+    const sg = ctx.createRadialGradient(111, 128, 6, 130 + strobeSweep, 185, 310);
+    sg.addColorStop(0, `rgba(254, 160, 160, ${(strobeStrength * 1.75).toFixed(3)})`);
+    sg.addColorStop(0.42, `rgba(220, 38, 38, ${strobeStrength.toFixed(3)})`);
+    sg.addColorStop(1, 'rgba(220, 38, 38, 0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, 0, 480, 480);
+
+    // Warm brass wall sconce (408, 256) + 3 overhead caged ceiling lamps
+    const lamps: ReadonlyArray<[number, number, number, number]> = [
+      [408, 258, 135, 0.075],
+      [688, 36, 150, 0.055],
+      [1099, 34, 150, 0.055],
+      [1026, 130, 125, 0.05],
+    ];
+    for (let i = 0; i < lamps.length; i++) {
+      const [lx, ly, rad, baseA] = lamps[i];
+      const la = baseA + 0.018 * Math.sin(t * (6.2 + i * 1.3) + i * 2.1);
+      const lg = ctx.createRadialGradient(lx, ly, 4, lx, ly, rad);
+      lg.addColorStop(0, `rgba(254, 240, 138, ${(la * 1.4).toFixed(3)})`);
+      lg.addColorStop(0.5, `rgba(245, 158, 11, ${(la * 0.55).toFixed(3)})`);
+      lg.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      ctx.fillStyle = lg;
+      ctx.fillRect(lx - rad, ly - rad, rad * 2, rad * 2);
+    }
+
+    // 3. Floating 2x2 cabin dust motes drifting through the porthole & sconce light beams
+    for (let m = 0; m < 20; m++) {
+      const mx = snap(190 + ((m * 47 + t * (6 + (m % 4) * 2) * motion + Math.sin(t * 1.4 + m) * 10 * motion) % 470));
+      const my = snap(170 + (((m * 53 - t * (8 + (m % 3) * 3) * motion) % 380 + 380) % 380));
+      const nearSconce = Math.hypot(mx - 408, my - 258) < 120;
+      const inBeam = mx > 240 && mx < 620 && my > 250 && my < 540;
+      if (!nearSconce && !inBeam) continue;
+      const twinkle = 0.25 + 0.22 * Math.sin(t * 3.1 + m * 1.7);
+      ctx.fillStyle = nearSconce
+        ? `rgba(254, 240, 138, ${twinkle.toFixed(3)})`
+        : `rgba(186, 230, 253, ${(twinkle * 0.85).toFixed(3)})`;
+      ctx.fillRect(mx, my, PX, PX);
+    }
+    ctx.restore();
+
+    // 4. Overhead Rivet-Seam Seawater Drip (316, 24 -> splashes onto left mahogany desk edge at 316, 698)
+    if (motion) {
+      const dripPeriod = 2.35;
+      const dt = (t + 0.55) % dripPeriod;
+      const dripX = 316;
+      const ceilY = 24;
+      const deskY = 698;
+      if (dt < 0.45) {
+        // Gathering droplet clinging to overhead girder seam
+        const grow = dt / 0.45;
+        ctx.fillStyle = '#050e1c';
+        ctx.fillRect(dripX - 2, ceilY, 6, snap(4 + grow * 4));
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(dripX, ceilY + 2, 2, snap(2 + grow * 4));
+      } else if (dt < 1.08) {
+        // Accelerating falling 2x2 pixel droplet
+        const fallU = (dt - 0.45) / 0.63;
+        const dy = snap(ceilY + fallU * fallU * (deskY - ceilY));
+        ctx.fillStyle = '#050e1c';
+        ctx.fillRect(dripX - 2, dy - 2, 6, 10);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(dripX, dy, 2, 6);
+      } else if (dt < 1.55) {
+        // Crisp 2x2 splash crown & expanding wet specular ring on the mahogany desk!
+        const spU = (dt - 1.08) / 0.47;
+        const spread = snap(4 + spU * 18);
+        ctx.fillStyle = `rgba(186, 230, 253, ${((1 - spU) * 0.65).toFixed(3)})`;
+        ctx.fillRect(dripX - spread, deskY, spread * 2, 2);
+        if (spU < 0.55) {
+          const arcY = snap(deskY - Math.sin((spU / 0.55) * Math.PI) * 12);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(dripX - snap(spU * 14), arcY, 2, 2);
+          ctx.fillRect(dripX + snap(spU * 14), arcY, 2, 2);
+        }
+      }
+    }
+
+    // 5. Animated Sloshing Bourbon, Bobbing Ice Cube & Monitor Rim-Glints inside Crystal Glass (x=1204..1298, y=662..712)
+    {
+      const sloshTilt = Math.sin(t * 2.9 * motion) * 4 * motion + (t >= 1.68 && t < 2.4 ? Math.sin((t - 1.68) * 22) * 5 * motion : 0);
+      // Sloshing bright golden-amber meniscus across the interior of the lowball glass
+      for (let s = 0; s < 20; s++) {
+        const uG = s / 19;
+        const gx = snap(1208 + uG * 84);
+        // Glass naturally tilts ~7deg down-right in sd_cabin.webp + live slosh wave
+        const gy = snap(669 - uG * 6 + (uG - 0.5) * sloshTilt * 2.2 + Math.sin(uG * 5 + t * 5 * motion) * 1.5 * motion);
+        ctx.fillStyle = 'rgba(254, 243, 199, 0.78)';
+        ctx.fillRect(gx, gy, 4, 2);
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.42)';
+        ctx.fillRect(gx, gy + 2, 4, 4);
+      }
+      // Bobbing translucent pixel ice-cube facet floating near center of glass
+      const iceX = snap(1244 + sloshTilt * 1.4);
+      const iceY = snap(662 + Math.sin(t * 3.4 * motion) * 2 * motion);
+      ctx.fillStyle = 'rgba(240, 249, 255, 0.72)';
+      ctx.fillRect(iceX, iceY, 14, 2);
+      ctx.fillRect(iceX - 2, iceY + 2, 4, 6);
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.36)';
+      ctx.fillRect(iceX + 2, iceY + 2, 12, 6);
+
+      // Dynamic monitor rim-light glinting down the left cut-crystal edge of the glass (crimson -> emerald/gold)
+      const rimCol = buzzed
+        ? 'rgba(74, 222, 128, 0.55)'
+        : overridden
+          ? 'rgba(253, 224, 71, 0.5)'
+          : 'rgba(248, 113, 113, 0.52)';
+      ctx.fillStyle = rimCol;
+      for (let r = 0; r < 8; r++) {
+        ctx.fillRect(snap(1188 + r * 1.4), 618 + r * 12, 2, 8);
+      }
+    }
+  }
+
+  /**
+   * Renders perspective-aligned lockscreen / Slack notification bars directly on the angled desk phone
+   * (top=(591,640), right=(655,654), left=(498,683), bot=(561,701)), plus 2x2 pixel haptic arcs & toast!
+   */
+  private drawDirectiveSmartphone(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    buzzed: boolean,
+    motion: number,
+  ): void {
+    const PX = 2;
+    const snap = (v: number) => Math.round(v / PX) * PX;
+    // Perspective basis of the cyan phone screen: P_tl=(591,640), eu=(64,14) across width, ev=(-93,43) down length
+    const mapPhone = (u: number, v: number, jx = 0): [number, number] => [
+      snap(591 + u * 64 - v * 93 + jx),
+      snap(640 + u * 14 + v * 43),
+    ];
+
+    if (!buzzed) {
+      // Idle lockscreen status bars pulsing softly on the angled cyan display
+      const pulse = 0.35 + 0.15 * Math.sin(t * 3.2);
+      ctx.fillStyle = `rgba(12, 42, 58, ${pulse.toFixed(3)})`;
+      for (let s = 0; s < 10; s++) {
+        const [px, py] = mapPhone(0.18 + (s / 10) * 0.62, 0.24);
+        ctx.fillRect(px, py, 4, 2);
+      }
+      for (let s = 0; s < 7; s++) {
+        const [px, py] = mapPhone(0.24 + (s / 7) * 0.48, 0.44);
+        ctx.fillRect(px, py, 4, 2);
+      }
+      return;
+    }
+
+    const buzzAge = t - S4_BUZZ_AT;
+    const buzzJitter = buzzAge < 0.48 && motion ? snap(Math.sin(buzzAge * 85) * 2) : 0;
+    if (this.sdPhoneGreenCanvas) {
+      ctx.drawImage(this.sdPhoneGreenCanvas, 494 + buzzJitter, 636);
+    }
+
+    // Perspective-aligned incoming Slack bonus banners drawn right across the lit emerald phone glass!
+    for (const vRow of [0.22, 0.48, 0.72]) {
+      for (let s = 0; s < 12; s++) {
+        const uP = 0.14 + (s / 12) * 0.72;
+        const [px, py] = mapPhone(uP, vRow, buzzJitter);
+        ctx.fillStyle = s < 3 ? '#fef08a' : '#064e3b';
+        ctx.fillRect(px, py, 4, 2);
+      }
+    }
+
+    // Crisp 2x2 pixel haptic vibration arcs (( )) flanking the phone on the desk during the buzz!
+    if (buzzAge < 0.85 && motion) {
+      const waveFade = 1 - buzzAge / 0.85;
+      ctx.save();
+      ctx.globalAlpha = waveFade;
+      ctx.fillStyle = '#4ade80';
+      for (let ring = 0; ring < 2; ring++) {
+        const expand = snap(((buzzAge * 26 + ring * 8) % 14));
+        // Left vibration arc near (492, 676)
+        ctx.fillRect(490 - expand, 672, 2, 8);
+        ctx.fillRect(492 - expand, 670, 2, 2);
+        ctx.fillRect(492 - expand, 680, 2, 2);
+        // Right vibration arc near (662, 658)
+        ctx.fillRect(662 + expand, 654, 2, 8);
+        ctx.fillRect(660 + expand, 652, 2, 2);
+        ctx.fillRect(660 + expand, 662, 2, 2);
+      }
+      ctx.restore();
+    }
+
+    // Floating 2x2 dark-outlined "BONUS POOL OPEN!" callout card with pixel pointer stem
+    const popU = Math.min(1, buzzAge / 0.24);
+    const liftY = snap((1 - popU) * 10 + Math.sin(t * 3.5) * 2 * motion);
+    const px0 = 482 + buzzJitter;
+    const py0 = 588 + liftY;
+    const pw = 192;
+    const ph = 34;
+    ctx.save();
+    ctx.globalAlpha = popU;
+    // Pointer stem down to phone screen
+    ctx.fillStyle = '#050e1c';
+    ctx.fillRect(px0 + 90, py0 + ph, 8, 12);
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(px0 + 92, py0 + ph, 4, 10);
+
+    ctx.fillStyle = '#050e1c';
+    ctx.fillRect(px0 - 2, py0 - 2, pw + 4, ph + 4);
+    ctx.fillStyle = '#052e22';
+    ctx.fillRect(px0, py0, pw, ph);
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(px0, py0, pw, 2);
+    ctx.fillRect(px0, py0 + ph - 2, pw, 2);
+    ctx.fillRect(px0, py0, 4, ph);
+
+    // Crisp 2x2 pixel greenback bill icon inside toast
+    const bx = px0 + 10;
+    const by = py0 + 9;
+    ctx.fillStyle = '#050e1c';
+    ctx.fillRect(bx - 2, by - 2, 22, 18);
+    ctx.fillStyle = '#bbf7d0';
+    ctx.fillRect(bx, by, 18, 14);
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(bx + 2, by + 2, 14, 10);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(bx + 8, by + 4, 2, 6);
+
+    ctx.font = '900 11.5px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#fef08a';
+    ctx.fillText('BONUS POOL OPEN!', px0 + 36, py0 + 21);
+
+    // Emerald light cast onto desk leather & white ID badge
+    ctx.globalCompositeOperation = 'lighter';
+    const bg = ctx.createRadialGradient(576, 668, 6, 576, 668, 145);
+    bg.addColorStop(0, 'rgba(74, 222, 128, 0.3)');
+    bg.addColorStop(1, 'rgba(74, 222, 128, 0)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(420, 575, 290, 165);
+    ctx.restore();
+  }
+
+  /** Draws a tiny 2x2-grid pixel-art icon ('vibe' | 'fix' | 'heli' | 'bill' | 'crown') inside the CRT UI. */
+  private drawMonitorMiniIcon(
+    ctx: CanvasRenderingContext2D,
+    kind: 'vibe' | 'fix' | 'heli' | 'bill' | 'crown',
+    x: number,
+    y: number,
+  ): void {
+    const p = (dx: number, dy: number, w: number, h: number, col: string) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(x + dx * 2, y + dy * 2, w * 2, h * 2);
+    };
+    if (kind === 'vibe') {
+      // 8x8 logical (16x16 px) AI Bot Visor
+      p(3, 0, 2, 1, '#fde047');
+      p(1, 1, 6, 6, '#050e1c');
+      p(2, 2, 4, 4, '#94a3b8');
+      p(1, 3, 6, 2, '#0f172a');
+      p(2, 3, 4, 2, '#38bdf8');
+      p(2, 3, 1, 1, '#ffffff');
+    } else if (kind === 'fix') {
+      // 8x8 logical Steel Pipe Wrench
+      p(4, 0, 3, 3, '#cbd5e1');
+      p(5, 1, 1, 1, '#0b172a');
+      p(3, 2, 2, 2, '#94a3b8');
+      p(1, 4, 3, 3, '#34d399');
+      p(0, 6, 2, 2, '#059669');
+    } else if (kind === 'heli') {
+      // 9x8 logical Rescue Chopper
+      p(1, 0, 6, 1, '#e2e8f0');
+      p(3, 1, 2, 1, '#64748b');
+      p(1, 2, 5, 3, '#0284c7');
+      p(1, 2, 2, 2, '#bae6fd');
+      p(6, 3, 3, 1, '#38bdf8');
+      p(2, 4, 3, 1, '#fde047');
+      p(1, 6, 5, 1, '#94a3b8');
+    } else if (kind === 'bill') {
+      // 9x6 logical $100K Greenback Bill
+      p(0, 1, 8, 5, '#052e16');
+      p(1, 2, 6, 3, '#bbf7d0');
+      p(2, 2, 4, 3, '#22c55e');
+      p(3, 3, 2, 1, '#fef08a');
+    } else if (kind === 'crown') {
+      // 8x7 logical Gold Board Crown
+      p(0, 2, 1, 3, '#facc15');
+      p(3, 1, 2, 4, '#fde047');
+      p(7, 2, 1, 3, '#f59e0b');
+      p(0, 4, 8, 2, '#facc15');
+      p(1, 4, 1, 1, '#ef4444');
+      p(4, 4, 1, 1, '#34d399');
+      p(0, 6, 8, 1, '#b45309');
+    }
+  }
+
+  private drawDirectiveMonitorUi(ctx: CanvasRenderingContext2D, t: number, motion: number): void {
+    const PX = 2;
+    const snap = (v: number) => Math.round(v / PX) * PX;
+    const sx = 696;
+    const sy = 231;
+    const sw = 506;
+    const sh = 326;
+    const overridden = t >= S4_OVERRIDE_AT;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(sx, sy, sw, sh);
+    ctx.clip();
+
+    // Rich CRT phosphor radial depth + 2px scanlines
+    const crtBg = ctx.createRadialGradient(sx + sw * 0.5, sy + sh * 0.45, 20, sx + sw * 0.5, sy + sh * 0.5, 310);
+    crtBg.addColorStop(0, overridden ? 'rgba(16, 58, 66, 0.36)' : 'rgba(40, 14, 24, 0.34)');
+    crtBg.addColorStop(1, 'rgba(3, 10, 18, 0.55)');
+    ctx.fillStyle = crtBg;
+    ctx.fillRect(sx, sy, sw, sh);
+
+    ctx.fillStyle = 'rgba(4, 12, 20, 0.25)';
+    for (let y = sy; y < sy + sh; y += 4) {
+      ctx.fillRect(sx, y, sw, 2);
+    }
+
+    // 1. Top Shipboard Telemetry Status Header
+    ctx.fillStyle = 'rgba(6, 18, 28, 0.92)';
+    ctx.fillRect(sx, sy, sw, 32);
+    ctx.fillStyle = overridden ? '#fbbf24' : '#ef4444';
+    ctx.fillRect(sx, sy + 30, sw, 2);
+
+    ctx.font = '800 11px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#67e8f9';
+    ctx.fillText('⚓ S.S. SYNERGY // NAVAL TELEMETRY', sx + 12, sy + 20);
+
+    const badgePulse = Math.sin(t * 10) > -0.2 || this.reducedMotion;
+    ctx.fillStyle = overridden ? '#064e3b' : '#7f1d1d';
+    ctx.fillRect(sx + sw - 148, sy + 5, 136, 20);
+    ctx.fillStyle = overridden ? '#4ade80' : '#ef4444';
+    ctx.fillRect(sx + sw - 148, sy + 5, 136, 2);
+    ctx.font = '800 10px "JetBrains Mono", monospace';
+    ctx.fillStyle = overridden ? '#bbf7d0' : badgePulse ? '#ffffff' : '#fca5a5';
+    ctx.fillText(overridden ? '● SPRINT ACTIVE' : '▲ SEV-0 FLOODING', sx + sw - 138, sy + 19);
+
+    // 2. Naval Cutaway Ship Silhouette of the S.S. Synergy (funnels, bridge, stern helipad, raked bow + 9 rooms!)
+    const shipLeft = sx + 26;
+    const shipTop = sy + 64;
+    const hullW = 454;
+    const hullH = 166;
+
+    // 2a. Superstructure silhouette above main deck: stern helipad + chopper, twin funnels, forward bridge
+    // Stern helipad deck & hovering mini chopper (left)
+    ctx.fillStyle = '#164e63';
+    ctx.fillRect(shipLeft + 8, shipTop - 6, 74, 6);
+    this.drawMonitorMiniIcon(ctx, 'heli', shipLeft + 28, shipTop - 22);
+    // Twin raked funnels venting pixel steam
+    for (const fx of [shipLeft + 118, shipLeft + 166]) {
+      ctx.fillStyle = '#0e7490';
+      ctx.fillRect(fx, shipTop - 24, 24, 24);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(fx, shipTop - 18, 24, 8);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(fx, shipTop - 20, 24, 2);
+      if (motion) {
+        const puff = snap((t * 18 + fx) % 24);
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.45)';
+        ctx.fillRect(fx - 6 - puff, shipTop - 28 - snap(puff * 0.25), 6, 4);
+      }
+    }
+    // Forward bridge superstructure (right)
+    ctx.fillStyle = '#155e75';
+    ctx.fillRect(shipLeft + 268, shipTop - 18, 96, 18);
+    ctx.fillStyle = '#67e8f9';
+    ctx.fillRect(shipLeft + 338, shipTop - 14, 20, 6);
+
+    // 2b. Outer steel hull silhouette with raked starboard bow prow & crimson keel stripe
+    ctx.fillStyle = 'rgba(8, 34, 48, 0.85)';
+    ctx.beginPath();
+    ctx.moveTo(shipLeft, shipTop);
+    ctx.lineTo(shipLeft + hullW, shipTop);
+    ctx.lineTo(shipLeft + hullW - 28, shipTop + hullH);
+    ctx.lineTo(shipLeft + 12, shipTop + hullH);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = overridden ? '#38bdf8' : '#ef4444';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Animated external ocean waterline rising along the hull exterior
+    const extWaterY = snap(shipTop + hullH - 36 - Math.min(28, t * 8));
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+    for (let wx = sx + 6; wx < sx + sw - 10; wx += 8) {
+      const wy = extWaterY + snap(Math.sin(wx * 0.06 + t * 4.2 * motion) * 3);
+      ctx.fillRect(wx, wy, 6, 2);
+    }
+
+    // 2c. 3x3 9-Room Cutaway Grid nestled inside the hull silhouette
+    const roomNames = [
+      ['ROADMAP', 'AI LOUNGE', 'NETWORK'],
+      ['SERVER', 'KITCHEN', 'PLATFORM'],
+      ['INFRA', 'PIPELINE', 'PRODUCT'],
+    ];
+    const gx0 = shipLeft + 18;
+    const gy0 = shipTop + 8;
+    const cellW = 132;
+    const cellH = 46;
+    const gapX = 8;
+    const gapY = 6;
+
+    let litCount = 0;
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const idx = r * 3 + c;
+        const litAt = 0.14 + idx * 0.2;
+        const leaking = t >= litAt;
+        if (leaking) litCount++;
+        const cx = gx0 + c * (cellW + gapX);
+        const cy = gy0 + r * (cellH + gapY);
+
+        ctx.fillStyle = leaking ? 'rgba(127, 29, 29, 0.62)' : 'rgba(12, 46, 58, 0.72)';
+        ctx.fillRect(cx, cy, cellW, cellH);
+        ctx.fillStyle = leaking ? '#ef4444' : '#1e5b70';
+        ctx.fillRect(cx, cy, cellW, 2);
+        ctx.fillRect(cx, cy + cellH - 2, cellW, 2);
+        ctx.fillRect(cx, cy, 2, cellH);
+        ctx.fillRect(cx + cellW - 2, cy, 2, cellH);
+
+        if (leaking) {
+          const waterH = snap(Math.min(12, 4 + (t - litAt) * 4));
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.42)';
+          ctx.fillRect(cx + 2, cy + cellH - 2 - waterH, cellW - 4, waterH);
+          ctx.fillStyle = '#bae6fd';
+          ctx.fillRect(cx + 2, cy + cellH - 2 - waterH, cellW - 4, 2);
+        }
+
+        ctx.font = '800 9.5px "JetBrains Mono", monospace';
+        ctx.fillStyle = leaking ? '#fecaca' : '#64748b';
+        ctx.fillText(roomNames[r][c], cx + 7, cy + 14);
+
+        ctx.font = '900 10px "JetBrains Mono", monospace';
+        ctx.fillStyle = leaking ? (overridden ? '#fde047' : '#f87171') : '#38bdf8';
+        ctx.fillText(leaking ? (overridden ? 'BONUS OPEN' : '⚠ LEAK!') : 'DRY', cx + 7, cy + 28);
+      }
+    }
+
+    // Live hull telemetry ticker strip right below the keel (`sy + 238`)
+    ctx.font = '800 10px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText(
+      `BREACHES: ${litCount}/9  ·  INTAKE: ${(litCount * 540).toLocaleString()} L/MIN  ·  ENGINEERS ABOARD: 0`,
+      sx + 26,
+      sy + 252,
+    );
+
+    // 3. Bottom Coast Guard Auto-SOS Bar with live VHF waveform (aborted at S4_OVERRIDE_AT = 3.15s!)
+    const sosY = sy + 268;
+    ctx.fillStyle = overridden ? 'rgba(69, 10, 10, 0.94)' : 'rgba(30, 12, 20, 0.94)';
+    ctx.fillRect(sx + 18, sosY, sw - 36, 46);
+    ctx.fillStyle = overridden ? '#f87171' : '#ef4444';
+    ctx.fillRect(sx + 18, sosY, sw - 36, 2);
+    ctx.fillRect(sx + 18, sosY + 44, sw - 36, 2);
+
+    if (!overridden) {
+      const sosPct = Math.min(0.88, Math.max(0, (t - 0.22) / (S4_OVERRIDE_AT - 0.22)) * 0.88);
+      ctx.font = '800 10.5px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#fecaca';
+      ctx.fillText(`TRANSMITTING COAST GUARD SOS … ${Math.round(sosPct * 100)}%`, sx + 30, sosY + 18);
+
+      // Progress bar + live VHF radio waveform bars on the right
+      const barW = sw - 166;
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(sx + 30, sosY + 26, barW, 12);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(sx + 30, sosY + 26, snap(barW * sosPct), 12);
+      ctx.fillStyle = '#fca5a5';
+      ctx.fillRect(sx + 30, sosY + 26, snap(barW * sosPct), 2);
+
+      for (let w = 0; w < 10; w++) {
+        const wh = snap(4 + Math.abs(Math.sin(t * 16 + w * 0.9)) * 14 * motion);
+        ctx.fillStyle = w % 2 === 0 ? '#f87171' : '#fde047';
+        ctx.fillRect(sx + sw - 118 + w * 9, sosY + 36 - wh, 6, wh);
+      }
+    } else {
+      const cancelFlash = t - S4_OVERRIDE_AT < 0.35 && Math.floor((t - S4_OVERRIDE_AT) * 20) % 2 === 0;
+      ctx.font = '900 11px "JetBrains Mono", monospace';
+      ctx.fillStyle = cancelFlash ? '#ffffff' : '#fca5a5';
+      ctx.fillText('✕ COAST GUARD SOS CANCELLED — "NOT ON THE Q1 ROADMAP"', sx + 30, sosY + 28);
+    }
+
+    // 4. Dim background cutaway & slam in Executive #all-managers Board Directive Broadcast!
+    if (overridden) {
+      const modAge = Math.max(0, t - (S4_OVERRIDE_AT + 0.16));
+      const pop = this.reducedMotion ? 1 : Math.min(1, modAge / 0.22);
+      if (pop > 0) {
+        ctx.fillStyle = `rgba(3, 9, 18, ${(0.76 * pop).toFixed(3)})`;
+        ctx.fillRect(sx, sy + 32, sw, 234);
+
+        const mw = 470;
+        const mh = 222;
+        const mx = sx + (sw - mw) * 0.5;
+        const my = sy + 38 + snap((1 - pop) * 16 * motion);
+
+        ctx.save();
+        ctx.globalAlpha = pop;
+
+        // Crisp 4px dark drop shadow + double-lined brass/navy executive broadcast frame
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(mx - 4, my - 4, mw + 8, mh + 8);
+        ctx.fillStyle = '#0b172a';
+        ctx.fillRect(mx, my, mw, mh);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(mx, my, mw, 2);
+        ctx.fillRect(mx, my + mh - 2, mw, 2);
+        ctx.fillRect(mx, my, 2, mh);
+        ctx.fillRect(mx + mw - 2, my, 2, mh);
+
+        // Channel header strip with 2x2 pixel Gold Board Crown icon
+        ctx.fillStyle = '#172554';
+        ctx.fillRect(mx + 2, my + 2, mw - 4, 28);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(mx + 2, my + 30, mw - 4, 2);
+        this.drawMonitorMiniIcon(ctx, 'crown', mx + 12, my + 8);
+        ctx.font = '900 11.5px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#fde047';
+        ctx.fillText('#c-level-rising · BOARD DIRECTIVE', mx + 34, my + 20);
+        ctx.fillStyle = '#1e3a8a';
+        ctx.fillRect(mx + mw - 68, my + 6, 56, 18);
+        ctx.font = '800 9.5px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#93c5fd';
+        ctx.fillText('PINNED', mx + mw - 58, my + 19);
+
+        // Directive headline
+        ctx.font = '900 12.5px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('"TAKING ON WATER REBRANDED AS LIQUIDITY EVENT"', mx + 14, my + 52);
+
+        // Staggered incentive breakdown rows with bespoke 2x2 pixel-art icons
+        const rows: ReadonlyArray<{
+          at: number;
+          ico: 'vibe' | 'fix' | 'heli';
+          label: string;
+          val: string;
+          col: string;
+          bg: string;
+        }> = [
+          {
+            at: 3.65,
+            ico: 'vibe',
+            label: 'VIBE',
+            val: 'LIQUID HAZARD BONUS',
+            col: '#4ade80',
+            bg: 'rgba(20, 83, 45, 0.56)',
+          },
+          {
+            at: 4.25,
+            ico: 'fix',
+            label: 'ENGINEER',
+            val: 'STANDARD PAY - VESTING AT PORT',
+            col: '#94a3b8',
+            bg: 'rgba(30, 41, 59, 0.68)',
+          },
+          {
+            at: 4.85,
+            ico: 'heli',
+            label: 'EXTRACTION CHOPPER',
+            val: 'ONE TRIP ONLY',
+            col: '#7dd3fc',
+            bg: 'rgba(12, 74, 110, 0.58)',
+          },
+        ];
+
+        rows.forEach((r, i) => {
+          if (t < r.at && !this.reducedMotion) return;
+          const rowAge = this.reducedMotion ? 1 : Math.min(1, (t - r.at) / 0.16);
+          const ry = my + 64 + i * 34 + snap((1 - rowAge) * 6 * motion);
+          ctx.save();
+          ctx.globalAlpha *= rowAge;
+          ctx.fillStyle = r.bg;
+          ctx.fillRect(mx + 14, ry, mw - 28, 28);
+          ctx.fillStyle = r.col;
+          ctx.fillRect(mx + 14, ry, 4, 28);
+          this.drawMonitorMiniIcon(ctx, r.ico, mx + 24, ry + 6);
+          ctx.font = '800 11.5px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#f1f5f9';
+          ctx.fillText(r.label, mx + 48, ry + 19);
+          ctx.font = '900 12px "JetBrains Mono", monospace';
+          ctx.fillStyle = r.col;
+          const vw = ctx.measureText(r.val).width;
+          ctx.fillText(r.val, mx + mw - 24 - vw, ry + 19);
+          ctx.restore();
+        });
+
+        // Live manager Slack reaction pills with bespoke 2x2 pixel icons (5.75s, 6.25s, 6.75s)
+        const pills: ReadonlyArray<{ at: number; ico: 'vibe' | 'bill' | 'heli'; tag: string; col: string }> = [
+          { at: 5.75, ico: 'vibe', tag: 'SHIP IT ×8', col: '#fde047' },
+          { at: 6.25, ico: 'bill', tag: 'LIQUID ×8', col: '#4ade80' },
+          { at: 6.75, ico: 'heli', tag: 'BAIL OUT ×8', col: '#7dd3fc' },
+        ];
+        let pxCursor = mx + 14;
+        const pyPill = my + 180;
+        for (const p of pills) {
+          if (t < p.at && !this.reducedMotion) continue;
+          const pAge = this.reducedMotion ? 1 : Math.max(0, t - p.at);
+          const count = this.reducedMotion ? 8 : Math.min(8, 1 + Math.floor(pAge * 14));
+          const text = p.tag.replace('×8', `×${count}`);
+          ctx.font = '800 10.5px "JetBrains Mono", monospace';
+          const tw = Math.ceil(ctx.measureText(text).width) + 42;
+          ctx.fillStyle = '#132038';
+          ctx.fillRect(pxCursor, pyPill, tw, 26);
+          ctx.fillStyle = p.col;
+          ctx.fillRect(pxCursor, pyPill, tw, 2);
+          ctx.fillRect(pxCursor, pyPill + 24, tw, 2);
+          ctx.fillRect(pxCursor, pyPill, 2, 26);
+          ctx.fillRect(pxCursor + tw - 2, pyPill, 2, 26);
+          this.drawMonitorMiniIcon(ctx, p.ico, pxCursor + 8, pyPill + 5);
+          ctx.fillStyle = p.col;
+          ctx.fillText(text, pxCursor + 30, pyPill + 17);
+          pxCursor += tw + 10;
+        }
+
+        ctx.restore();
+      }
+    }
+
+    // 5. Curved CRT Glass Specular Diagonal Reflection & Inner Bezel Rim Bounce
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const glassSheen = ctx.createLinearGradient(sx, sy, sx + 220, sy + 190);
+    glassSheen.addColorStop(0, 'rgba(224, 242, 254, 0.08)');
+    glassSheen.addColorStop(0.45, 'rgba(224, 242, 254, 0.03)');
+    glassSheen.addColorStop(0.5, 'rgba(224, 242, 254, 0)');
+    ctx.fillStyle = glassSheen;
+    ctx.fillRect(sx, sy, 260, 220);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  // ------------------------------------------------------------------ SCENE 5: THE INCIDENT ROOM
 
   private renderScene3Incident(ctx: CanvasRenderingContext2D, t: number, _dt: number): void {
     const u = Math.min(1, t / SCENE_DUR);
@@ -3246,23 +4684,23 @@ export class ColdOpen {
     ctx.restore();
 
     // 1b. Exterior Storm Sky, Iceberg & Waves clipped STRICTLY inside the circular brass porthole glass
-    // (porthole opening is x=1137..1164, y=247..337 surrounded by opaque brass frame; zero exterior bleed outside the hull!)
+    // (clean elliptical opening x=1134..1164, y=248..336 surrounded by opaque brass frame; zero exterior bleed!)
     ctx.save();
     ctx.beginPath();
-    ctx.rect(1122, 232, 62, 120);
+    ctx.rect(1124, 238, 52, 110);
     ctx.clip();
 
     if (this.loaded.s3_storm) {
-      // Frame a moonlit iceberg peak & churning swells directly inside the porthole window
-      const stormX = Math.round(865 + Math.sin(t * 1.1) * 10 * motion - u * 14 * motion);
-      const stormY = Math.round(168 + Math.cos(t * 1.4) * 6 * motion);
-      ctx.drawImage(this.imgs.s3_storm, stormX, stormY, 420, 240);
+      // Draw at exact 0.5x integer ratio (688x384) so 2x2 pixel-art lines never sub-sample into black noise
+      const stormX = Math.round(674 + Math.sin(t * 1.1) * 10 * motion - u * 14 * motion);
+      const stormY = Math.round(118 + Math.cos(t * 1.4) * 6 * motion);
+      ctx.drawImage(this.imgs.s3_storm, stormX, stormY, 688, 384);
     }
 
     // Rain droplets streaking down the porthole glass
     ctx.fillStyle = 'rgba(186, 230, 253, 0.52)';
     for (let pr = 0; pr < 7; pr++) {
-      const rx = 1138 + ((pr * 7) % 24);
+      const rx = 1136 + ((pr * 7) % 26);
       const ry = 248 + (((pr * 23 + t * 145 * motion) % 84));
       ctx.fillRect(rx, Math.round(ry / 2) * 2, 2, 8);
     }
@@ -3276,7 +4714,7 @@ export class ColdOpen {
         : 0;
     if (sheetFlash > 0) {
       ctx.fillStyle = `rgba(224, 242, 254, ${(sheetFlash * 0.65).toFixed(3)})`;
-      ctx.fillRect(1122, 232, 62, 120);
+      ctx.fillRect(1124, 238, 52, 110);
     }
     ctx.restore();
 
@@ -3545,7 +4983,7 @@ export class ColdOpen {
     ctx.rotate(-0.108);
     ctx.font = '800 11.5px "JetBrains Mono", monospace';
     ctx.fillStyle = '#4ade80';
-    ctx.fillText('VIBE BONUS: $100K ↗', 8, 14);
+    ctx.fillText('VIBE BONUS ↗', 8, 14);
     if (Math.sin(t * 14) > -0.5) {
       ctx.fillStyle = '#f87171';
       ctx.fillText('BUOYANCY: CRITICAL ↘', 8, 31);
@@ -3610,6 +5048,17 @@ export class ColdOpen {
         this.scheduleNote(a, master, f, ch.at + i * 0.045, ch.dur, i === 0 ? 'sawtooth' : 'triangle', i === 0 ? 0.035 : 0.03);
       });
     }
+
+    // Distant harbor firework mortar pops & sparkling crackle accents synced to Scene 1 shell bursts
+    const burstTimes = [0.68, 1.36, 2.28, 2.48, 2.70, 3.78, 4.44, 5.08, 5.62];
+    for (let idx = 0; idx < burstTimes.length; idx++) {
+      const bt = burstTimes[idx];
+      // Soft low-end distant harbor thump
+      this.scheduleNote(a, master, 118 - (idx % 3) * 12, bt, 0.22, 'sine', 0.045, 42);
+      // High crystalline sparkle crackle
+      this.scheduleNote(a, master, 1760 + (idx % 4) * 260, bt + 0.04, 0.11, 'triangle', 0.014, 1120);
+      this.scheduleNote(a, master, 2340 + (idx % 3) * 310, bt + 0.09, 0.09, 'sine', 0.011, 1480);
+    }
   }
 
   private playChampagneImpactSfx(): void {
@@ -3647,8 +5096,20 @@ export class ColdOpen {
     if (!a) return;
     const master = a.createGain();
     master.gain.value = 0.88;
-    master.connect(a.destination);
-    this.audioCleanup.push(() => master.disconnect());
+    // As the sea rises over the bridge in the dive to the keel, the bridge goes muffled and quiet
+    // instead of cutting off.
+    const muffle = a.createBiquadFilter();
+    muffle.type = 'lowpass';
+    const under = a.currentTime + BRIDGE_SCENE_DUR - PLUNGE_HALF;
+    muffle.frequency.setValueAtTime(18000, under);
+    muffle.frequency.exponentialRampToValueAtTime(320, a.currentTime + BRIDGE_SCENE_DUR);
+    master.gain.setValueAtTime(0.88, under);
+    master.gain.linearRampToValueAtTime(0.0001, a.currentTime + BRIDGE_SCENE_DUR - 0.03);
+    master.connect(muffle).connect(a.destination);
+    this.audioCleanup.push(() => {
+      master.disconnect();
+      muffle.disconnect();
+    });
 
     // Low nocturnal engine hum across the slower 7.4s bridge scene
     this.scheduleNote(a, master, 55.0, 0, BRIDGE_SCENE_DUR, 'triangle', 0.042);
@@ -3709,23 +5170,83 @@ export class ColdOpen {
   private playWaterPlungeSfx(): void {
     const a = audioContext();
     if (!a) return;
-    const len = Math.floor(a.sampleRate * 0.55);
+    // A slow wash as the surface closes overhead: swells in, then sinks into a low muffled roar.
+    const dur = 1.9;
+    const len = Math.floor(a.sampleRate * dur);
     const buf = a.createBuffer(1, len, a.sampleRate);
     const d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) {
       const u = i / len;
-      d[i] = (Math.random() * 2 - 1) * Math.sin(u * Math.PI);
+      d[i] = (Math.random() * 2 - 1) * Math.min(1, u * 3) * Math.pow(1 - u, 1.4);
     }
     const src = a.createBufferSource();
     src.buffer = buf;
     const lp = a.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(2200, a.currentTime);
-    lp.frequency.exponentialRampToValueAtTime(180, a.currentTime + 0.52);
+    lp.frequency.setValueAtTime(1800, a.currentTime);
+    lp.frequency.exponentialRampToValueAtTime(160, a.currentTime + dur * 0.7);
     const g = a.createGain();
-    g.gain.value = 0.18;
+    g.gain.value = 0.16;
     src.connect(lp).connect(g).connect(a.destination);
     src.start();
+    // A soft low "whump" as the camera goes under.
+    this.scheduleNote(a, a.destination, 74, 0.45, 0.9, 'sine', 0.07, 41);
+  }
+
+  /** The zoom-through: a whoosh that rises into the cut and falls away after it, with a thump at the cut. */
+  private playZoomThroughSfx(): void {
+    const a = audioContext();
+    if (!a) return;
+    const dur = ZOOM_IN_DUR + ZOOM_OUT_DUR;
+    const peak = ZOOM_IN_DUR / dur;
+    const len = Math.floor(a.sampleRate * dur);
+    const buf = a.createBuffer(1, len, a.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const u = i / len;
+      const env = u < peak ? Math.pow(u / peak, 2) : Math.pow((1 - u) / (1 - peak), 1.6);
+      d[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = a.createBufferSource();
+    src.buffer = buf;
+    const bp = a.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 1.1;
+    const t0 = a.currentTime;
+    bp.frequency.setValueAtTime(280, t0);
+    bp.frequency.exponentialRampToValueAtTime(2800, t0 + ZOOM_IN_DUR);
+    bp.frequency.exponentialRampToValueAtTime(320, t0 + dur);
+    const g = a.createGain();
+    g.gain.value = 0.11;
+    src.connect(bp).connect(g).connect(a.destination);
+    src.start();
+    this.scheduleNote(a, a.destination, 82, ZOOM_IN_DUR - 0.02, 0.5, 'sine', 0.09, 38);
+  }
+
+  /** The archive tape tearing: a stuttering crackle and a tape-stop drop into the war room's alarm. */
+  private playTapeGlitchSfx(): void {
+    const a = audioContext();
+    if (!a) return;
+    const dur = 0.7;
+    const len = Math.floor(a.sampleRate * dur);
+    const buf = a.createBuffer(1, len, a.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const u = i / len;
+      const stutter = Math.floor(u * 22) % 3 === 0 ? 0.25 : 1;
+      d[i] = (Math.random() * 2 - 1) * stutter * Math.sin(u * Math.PI);
+    }
+    const src = a.createBufferSource();
+    src.buffer = buf;
+    const bp = a.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 2400;
+    bp.Q.value = 0.8;
+    const g = a.createGain();
+    g.gain.value = 0.11;
+    src.connect(bp).connect(g).connect(a.destination);
+    src.start();
+    this.scheduleNote(a, a.destination, 220, 0.05, 0.4, 'sawtooth', 0.04, 55);
   }
 
   private playSparkZapSfx(): void {
@@ -3740,11 +5261,14 @@ export class ColdOpen {
     if (!a) return;
     const master = a.createGain();
     master.gain.value = 0.95;
+    // Eases out as the keel closes into the porthole, instead of cutting off.
+    master.gain.setValueAtTime(0.95, a.currentTime + SCENE_DUR - 0.6);
+    master.gain.linearRampToValueAtTime(0.0001, a.currentTime + SCENE_DUR - 0.02);
     master.connect(a.destination);
     this.audioCleanup.push(() => master.disconnect());
 
-    // Hard underwater smash-cut thud
-    this.scheduleNote(a, master, 118, 0, 0.55, 'sine', 0.18, 36);
+    // A soft underwater swell as the murk clears (the dive from the bridge has already gone under)
+    this.scheduleNote(a, master, 98, 0, 1.1, 'sine', 0.07, 41);
     // Low metallic hull groan across the full 7.4s scene
     this.scheduleNote(a, master, 65.4, 0.2, SCENE_DUR - 0.3, 'sawtooth', 0.032, 55.0);
     this.scheduleNote(a, master, 98.0, 0.35, SCENE_DUR - 0.5, 'triangle', 0.028, 82.4);
@@ -3760,7 +5284,9 @@ export class ColdOpen {
     lp.type = 'lowpass';
     lp.frequency.value = 190;
     const g = a.createGain();
-    g.gain.value = 0.11;
+    // The rumble swells in as the murk clears rather than starting at full.
+    g.gain.setValueAtTime(0.03, a.currentTime);
+    g.gain.linearRampToValueAtTime(0.11, a.currentTime + PLUNGE_HALF);
     src.connect(lp).connect(g).connect(master);
     src.start();
     this.audioCleanup.push(() => src.stop());
@@ -3774,6 +5300,83 @@ export class ColdOpen {
       this.scheduleNote(a, a.destination, 587.3, at, 0.16, 'sine', 0.055);
       this.scheduleNote(a, a.destination, 880.0, at + 0.14, i === 2 ? 0.72 : 0.58, 'triangle', 0.06, 311.1);
     });
+  }
+
+  /** Scene 4 (Board Directive): Urgent 9-room telemetry blips + tense synth bed before corporate override. */
+  private playSceneDirectiveAudio(): void {
+    const a = audioContext();
+    if (!a) return;
+    const master = a.createGain();
+    master.gain.value = 0.88;
+    // Drains away under the tape glitch into the war room, instead of cutting off.
+    master.gain.setValueAtTime(0.88, a.currentTime + S4_LEAD + DIRECTIVE_SCENE_DUR - ALARM_HALF);
+    master.gain.linearRampToValueAtTime(0.0001, a.currentTime + S4_LEAD + DIRECTIVE_SCENE_DUR - 0.02);
+    master.connect(a.destination);
+    this.audioCleanup.push(() => master.disconnect());
+
+    // Low cabin engine drone across the 8.8s scene
+    this.scheduleNote(a, master, 55.0, 0, S4_LEAD + DIRECTIVE_SCENE_DUR, 'triangle', 0.036);
+
+    // 9 compartment telemetry alert blips lighting up across 0.16s..1.84s
+    for (let i = 0; i < 9; i++) {
+      const at = S4_LEAD + 0.16 + i * 0.21;
+      this.scheduleNote(a, master, 784 + (i % 3) * 104, at, 0.11, 'sine', 0.028);
+    }
+
+    // Upbeat corporate synth pad warming in after Board Directive reclassifies the disaster (3.35s+)
+    [261.63, 329.63, 392.0, 493.88].forEach((f, i) => {
+      this.scheduleNote(a, master, f, S4_LEAD + S4_OVERRIDE_AT + 0.25 + i * 0.06, 4.8, 'triangle', 0.02);
+    });
+  }
+
+  private playDirectiveOverrideSfx(): void {
+    const a = audioContext();
+    if (!a) return;
+    // SOS cancel buzz + bright two-note executive Slack knock-brush chime!
+    this.scheduleNote(a, a.destination, 196.0, 0, 0.16, 'sawtooth', 0.05, 130.8);
+    this.scheduleNote(a, a.destination, 587.33, 0.16, 0.14, 'triangle', 0.06);
+    this.scheduleNote(a, a.destination, 880.0, 0.28, 0.32, 'sine', 0.065);
+  }
+
+  private playPhoneBuzzSfx(): void {
+    const a = audioContext();
+    if (!a) return;
+    // Double haptic desk-buzz + cash chime
+    this.scheduleNote(a, a.destination, 110.0, 0, 0.14, 'sawtooth', 0.055);
+    this.scheduleNote(a, a.destination, 110.0, 0.19, 0.14, 'sawtooth', 0.055);
+    this.scheduleNote(a, a.destination, 1046.5, 0.08, 0.18, 'sine', 0.045);
+    this.scheduleNote(a, a.destination, 1318.5, 0.18, 0.28, 'sine', 0.05);
+  }
+
+  private playReactionTickSfx(step: number): void {
+    const a = audioContext();
+    if (!a) return;
+    this.scheduleNote(a, a.destination, 660 + step * 110, 0, 0.08, 'sine', 0.032);
+  }
+
+  private playPortholeWaveSfx(): void {
+    const a = audioContext();
+    if (!a) return;
+    // Muffled heavy ocean swell slamming & sloshing across the thick brass porthole glass
+    this.scheduleNote(a, a.destination, 96, 0, 0.55, 'sine', 0.085, 42);
+    const len = Math.floor(a.sampleRate * 0.72);
+    const buf = a.createBuffer(1, len, a.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const u = i / len;
+      d[i] = (Math.random() * 2 - 1) * Math.sin(u * Math.PI) * (1 - u * 0.45);
+    }
+    const src = a.createBufferSource();
+    src.buffer = buf;
+    const lp = a.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(920, a.currentTime);
+    lp.frequency.exponentialRampToValueAtTime(190, a.currentTime + 0.68);
+    const g = a.createGain();
+    g.gain.value = 0.12;
+    src.connect(lp).connect(g).connect(a.destination);
+    src.start();
+    this.audioCleanup.push(() => src.stop());
   }
 
   /** Scene 3: Storm wind & tense low bass pulse under emergency klaxons. */

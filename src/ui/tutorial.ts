@@ -7,6 +7,7 @@ import { MANAGER_IDS, SeededRng, TUNING, pickCrew, type ManagerId } from '../cor
 import { savedCrewSize } from './title';
 import { TEMPERAMENTS } from '../core/rivals';
 import { roomArt } from './assets';
+import { hasRoomDiorama, renderRoomDiorama } from './roomDioramas';
 import { sfx } from './sound';
 import './tutorial.css';
 
@@ -26,23 +27,32 @@ const money = (k: number): string => (k === 0 ? '$0' : `$${k}K`);
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
 const mult = (x: number): string => `×${x.toFixed(2).replace(/\.?0+$/, '')}`;
 
-const room = (id: string, name: string, state: string, tag = '', extra = ''): string =>
-  `<div class="room s-${state} ${extra}" style="--img:url('${roomArt(id)}')">
+const room = (id: string, name: string, state: string, tag = '', extra = ''): string => {
+  const dio = hasRoomDiorama(id);
+  return `<div class="room ${dio ? 'has-diorama' : ''} s-${state} ${extra}" ${dio ? '' : `style="--img:url('${roomArt(id)}')"`}>
+    ${dio ? renderRoomDiorama(id) : ''}
     <div class="water"></div><div class="spray"></div><div class="tape"></div><div class="weld"></div><i class="actor"></i>
     <span class="rname">${name}</span>${tag ? `<span class="rtag">${tag}</span>` : ''}
   </div>`;
+};
 
 const deck = (total: number, bad: number, extra = ''): string =>
   `<div class="deck ${extra}">DECK ${'<span class="dc bad"></span>'.repeat(bad)}${'<span class="dc"></span>'.repeat(total - bad)}
     <b>${bad} of ${total} will burst</b></div>`;
 
-const hull = (on: number, losing = false): string =>
-  `<div class="hull">HULL ${Array.from({ length: TUNING.maxHull }, (_, i) => `<span class="pip ${i < on ? 'on' : ''} ${losing && i === on ? 'losing' : ''}"></span>`).join('')}</div>`;
+/** The hull: `on` points left, the last `owed` of them already owed to a vibe-coded medium leak. */
+const hull = (on: number, losing = false, owed = 0): string =>
+  `<div class="hull">HULL ${Array.from({ length: TUNING.maxHull }, (_, i) => `<span class="pip ${i < on ? 'on' : ''} ${i < on && i >= on - owed ? 'claim z-M' : ''} ${losing && i === on ? 'losing' : ''}"></span>`).join('')}</div>`;
 
-const risk = (odds: number): string =>
-  `<div class="risk ${odds >= 0.5 ? 'hot' : odds >= 0.25 ? 'warm' : ''}"><span>BURST RISK</span><div class="riskbar"><i style="width:${Math.round(odds * 100)}%"></i></div><b>${pct(odds)}</b></div>`;
+const risk = (odds: number, hullOdds = odds): string =>
+  `<div class="risk ${hullOdds >= 0.5 ? 'hot' : hullOdds >= 0.25 ? 'warm' : ''}"><span>NEXT FLIP</span><div class="riskbar"><i class="hit" style="width:${Math.round(hullOdds * 100)}%"></i><i class="graze" style="width:${Math.round((odds - hullOdds) * 100)}%"></i></div><b>${pct(odds)} burst</b><em>${pct(hullOdds)} hull</em></div>`;
 
-const ICON: Record<string, string> = { patch: '🤖', fix: '🔧', leave: '🚁' };
+const pxIcon = (name: string, cls = 'px-ico'): string => `<img class="${cls}" src="assets/fx/${name}.webp?v=2" alt="" />`;
+const ICON: Record<string, string> = {
+  patch: pxIcon('ico_vibe'),
+  fix: pxIcon('ico_fix'),
+  leave: '🚁',
+};
 
 export class Tutorial {
   private el: HTMLElement;
@@ -258,8 +268,8 @@ export class Tutorial {
             .join('');
           const result = v
             ? `<div class="tally">
-                <div class="side patch ${fixWins ? 'lose' : 'win'}"><b>${patchers.length}</b><span>🤖 VIBE</span><div class="faces">${faces(patchers)}</div></div>
-                <div class="side fix ${fixWins ? 'win' : 'lose'}"><b>${fixers.length}</b><span>🔧 ENGINEER</span><div class="faces">${faces(fixers)}</div></div>
+                <div class="side patch ${fixWins ? 'lose' : 'win'}"><b>${patchers.length}</b><span>${pxIcon('ico_vibe', 'px-ico-sm')}VIBE</span><div class="faces">${faces(patchers)}</div></div>
+                <div class="side fix ${fixWins ? 'win' : 'lose'}"><b>${fixers.length}</b><span>${pxIcon('ico_fix', 'px-ico-sm')}ENGINEER</span><div class="faces">${faces(fixers)}</div></div>
               </div>
               <p class="tverdict ${fixWins ? 'fix' : 'patch'}">${
                 fixWins
@@ -271,8 +281,8 @@ export class Tutorial {
             <div class="tcrew">${figures}</div><div class="tplanks"></div>
             ${result}
             <div class="tbtns">
-              <button class="choice patch ${v === 'patch' ? 'picked' : ''}" data-t="vote" data-v="patch"><i class="ico">🤖</i><b>VIBE</b><span>+${money(P)} if it wins</span></button>
-              <button class="choice fix ${v === 'fix' ? 'picked' : ''}" data-t="vote" data-v="fix"><i class="ico">🔧</i><b>ENGINEER</b><span>+${money(F)} if it wins</span></button>
+              <button class="choice patch ${v === 'patch' ? 'picked' : ''}" data-t="vote" data-v="patch"><i class="ico">${pxIcon('ico_vibe')}</i><b>VIBE</b><span>+${money(P)} if it wins</span></button>
+              <button class="choice fix ${v === 'fix' ? 'picked' : ''}" data-t="vote" data-v="fix"><i class="ico">${pxIcon('ico_fix')}</i><b>ENGINEER</b><span>+${money(F)} if it wins</span></button>
             </div>
           </div>`;
         },
@@ -282,12 +292,16 @@ export class Tutorial {
         title: 'Fast money on borrowed time.',
         body: [
           `If ${VC} wins, the AI slaps a patch on the leak and everyone who voted for it is paid <b>${money(P)}</b>, twice what a real fix pays.`,
-          `But the leak is not gone. Its card is <b>shuffled back into the deck</b>, and it turns amber so you can see it waiting in there.`,
+          `But the leak is not gone. Its card is <b>shuffled back into the deck</b>, where it shows coloured by its size (green small, amber medium, red large) so you can see it waiting.`,
         ],
         points: [
           `Vibe coding pays <b>double</b>.`,
           `The card <b>comes back</b> later in the same voyage.`,
           `A vibe-coded leak can <b>never be engineered</b> afterwards.`,
+          `Its room shows what its burst will cost (<b>-1 HULL</b>, <b>-2 HULL</b> or <b>-PAY</b>) and pulses faster as the next flip gets riskier.`,
+          ...(savedCrewSize() >= TUNING.firstVibeGrowsMinCrew
+            ? [`<b>Day-one debt:</b> at ${savedCrewSize()} players, the first leak vibe coded each voyage grows a size (small to medium, medium to large).`]
+            : []),
         ],
         stage: () => `<div class="tscene s-patch">
           <div class="tbar">${deck(8, 1, 'grow')}</div>
@@ -305,9 +319,10 @@ export class Tutorial {
           `It is the less exciting vote, and it is the only one that makes the ship safer. One fewer card that can ever hurt you.`,
         ],
         points: [
-          `Engineering pays a bit <b>under half</b> as much.`,
+          `Engineering pays a bit <b>under half</b> as much, or <b>${money(TUNING.cleanFixPayK)}</b> on a <b>clean start</b>: until anyone has vibe coded this voyage.`,
           `The room is <b>sealed</b> and the card never returns.`,
-          `Fewer cards left means the amber ones come up <b>sooner</b>.`,
+          `If she makes port with you aboard, each of your Engineer votes that won pays a small <b>port bonus</b> too.`,
+          `Fewer cards left means the vibe-coded ones come up <b>sooner</b>.`,
         ],
         stage: () => `<div class="tscene s-fix">
           <div class="tbar">${deck(7, 0)}</div>
@@ -320,13 +335,14 @@ export class Tutorial {
         kicker: 'LESSON 5 · THE BURST',
         title: 'When vibe code comes back, it bursts.',
         body: [
-          `When an amber card is flipped again, there is no vote. The patch <b>bursts</b> and the room floods.`,
-          `Every burst costs the ship one of her <b>${hl} hull points</b>, and everyone still aboard loses <b>${pct(loss)}</b> of the pay they have not banked yet.`,
+          `When a vibe-coded card is flipped again, there is no vote. The patch <b>bursts</b> and the room floods.`,
+          `A burst costs the ship some of her <b>${hl} hull points</b> (by the leak's size), and everyone still aboard loses <b>${pct(loss)}</b> of the pay they have not banked yet. Whoever vibe coded that leak loses a little more: <b>${pct(TUNING.burstBlameShare)}</b>.`,
         ],
         points: [
-          `Hull −1, and the room is lost.`,
-          `Everyone aboard loses <b>${pct(loss)}</b> of their unbanked pay.`,
-          `<b>Hazard Pay:</b> every burst raises all later pay by ${pct(haz)}. The worse it gets, the more staying is worth.`,
+          `Leaks come in three sizes, revealed when the card flips: <b>small</b> (half the Vibe pay; its burst costs no hull and only ${pct(TUNING.smallBurstLoss)} of pay), <b>medium</b> (1 hull) and <b>large</b> (1.5× pay, but <b>2 hull</b>).`,
+          `Hull −1 (or −2, or none), and the room is lost.`,
+          `Everyone aboard loses <b>${pct(loss)}</b> of their unbanked pay (${pct(TUNING.smallBurstLoss)} for a small leak). What it cost floats up out of the room.`,
+          `<b>Hazard Pay:</b> every medium or large burst raises all later pay by ${pct(haz)}. The worse it gets, the more staying is worth.`,
         ],
         stage: () => `<div class="tscene s-burst" data-k="${this.replay}">
           <div class="tbar">${hull(hl - 1, true)}<div class="pill dim paybump"><s>PAY ×1</s> PAY ${mult(1 + haz)}</div></div>
@@ -340,20 +356,21 @@ export class Tutorial {
         kicker: 'LESSON 6 · READING THE SHIP',
         title: 'Know how much trouble you are in.',
         body: [
-          `Three bursts sink the ship. So the number that matters is how many amber cards are in the deck compared with how much hull is left.`,
-          `The game does that sum for you. The <b>banner</b> under the top bar always says how much room there is, and it turns red when she is <b>doomed</b>: enough amber cards are waiting to sink her no matter what anyone does.`,
+          `When the hull runs out, the ship sinks. So the number that matters is how much hull the vibe-coded cards in the deck would take, compared with how much hull is left.`,
+          `The game does that sum for you. The <b>banner</b> under the top bar always says how much room there is, and it turns red when she is <b>doomed</b>: enough vibe-coded cards are waiting to sink her no matter what anyone does.`,
         ],
         points: [
-          `<b>Hull</b>: bursts she can still take.`,
-          `<b>Deck</b>: amber cards are bursts waiting to happen.`,
-          `<b>Burst risk</b>: the chance the very next card is one of them.`,
+          `<b>Hull</b>: green points are free. <b>Striped</b> amber or red points are already owed to vibe-coded medium or large leaks in the deck; when no green is left, she is doomed. (A small burst costs pay, not hull.)`,
+          `<b>Deck</b>: the coloured cards are bursts waiting to happen, with the hull they would take between them.`,
+          `<b>Next flip</b>: the chance the very next card is one of them, and the chance it costs hull (small ones only cost pay).`,
+          `<b>Before you vote</b>, hover or tab to Vibe or Engineer to preview the deck, the odds and the banner if that side wins. Each button also states your stake in dollars.`,
         ],
         stage: () => `<div class="tscene s-read">
-          <div class="tbar wrap">${hull(2)}${deck(6, 1)}${risk(1 / 6)}</div>
+          <div class="tbar wrap">${hull(2, false, 1)}${deck(6, 1)}${risk(1 / 6)}</div>
           <div class="tlamps">
-            <div class="tlamp in" style="--d:0.2s"><b class="c-fix">CALM</b><div class="read">Room for 1 more vibe-coded leak. One past that dooms her.</div></div>
-            <div class="tlamp in" style="--d:0.9s"><b class="c-patch">TIGHT</b><div class="read tight">One more vibe-coded leak dooms the ship.</div></div>
-            <div class="tlamp in" style="--d:1.6s"><b class="neg">DOOMED</b><div class="read doom">DOOMED: 2 vibe-coded leaks in the deck, 2 hull left. She will sink. Get paid, then resign.</div></div>
+            <div class="tlamp in" style="--d:0.2s"><b class="c-fix">CALM</b><div class="read">Vibe code can still take 1 more hull without dooming her. Medium 1, large 2, small 0 (pay only).</div></div>
+            <div class="tlamp in" style="--d:0.9s"><b class="c-patch">TIGHT</b><div class="read tight">One more medium or large vibe-coded leak dooms the ship. A small one costs pay, not hull.</div></div>
+            <div class="tlamp in" style="--d:1.6s"><b class="neg">DOOMED</b><div class="read doom">DOOMED: the vibe-coded leaks in the deck will take 2 hull, and 2 is left. She will sink. Get paid, then resign before the chopper goes.</div></div>
           </div>
           <div class="tcaption">Calm, tight, doomed: the banner tells you which</div>
         </div>`,
@@ -362,12 +379,12 @@ export class Tutorial {
         kicker: 'LESSON 7 · RESIGN · TRY IT',
         title: 'Take the money and fly.',
         body: [
-          `Pay you earn during a voyage is <b>at risk</b> until you bank it. At any vote you can ${RS}: you board the chopper and everything you have earned this voyage is <b>banked for good</b>.`,
-          `You are then out until the next voyage, while the others keep earning. If the ship sinks, <b>everyone still aboard loses that voyage's pay</b>. If the deck runs out first, she makes port and everyone aboard banks theirs.`,
+          `Pay you earn during a voyage is <b>at risk</b> until you bank it. To ${RS}, you board the chopper and everything you have earned this voyage is <b>banked for good</b>.`,
+          `There is <b>one chopper a voyage</b>. It lands after the <b>first burst</b>, and it makes one trip: everyone who resigns on the same vote leaves together, and then it is gone. Whoever is still aboard stays to the end: port, or the bottom of the sea.`,
         ],
         points: [
-          `Resign too early and you leave money on the table.`,
-          `Resign too late and you go down with it.`,
+          `No chopper until a patch bursts. Then it waits.`,
+          `Resign too early and you leave money on the table. Wait too long and it leaves without you.`,
           `Bursts only cost the people <b>still aboard</b>.`,
         ],
         stage: () => `<div class="tscene s-leave" data-k="${this.replay}">
@@ -411,7 +428,7 @@ export class Tutorial {
         kicker: 'LESSON 9 · THE CAREER',
         title: 'Five voyages, each richer and leakier.',
         body: [
-          `Each voyage pays more than the last, and each starts in worse shape: the previous crew's vibe-coded leaks are <b>already in the deck</b>, amber from the first card.`,
+          `Each voyage pays more than the last, and each starts in worse shape: the previous crew's vibe-coded leaks are <b>already in the deck</b>, showing from the first card.`,
           `Money you bank carries over. Money you lose with a sunk ship does not. After voyage ${TUNING.voyages}, the richest manager wins.`,
         ],
         points: [`Keys: <kbd>1</kbd> Vibe · <kbd>2</kbd> Engineer · <kbd>3</kbd> Resign · <kbd>Space</kbd> next card · <kbd>M</kbd> sound.`, `That is everything. Good luck out there.`],

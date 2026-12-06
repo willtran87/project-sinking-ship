@@ -7,17 +7,27 @@
  * Four, six or all eight managers sail together and vote on every leak.
  *
  * One voyage:
- *  - A deck holds one leak card per room. Each turn the top card flips.
+ *  - A deck holds one leak card per room. Each turn the top card flips. Each voyage deals the rooms
+ *    small, medium and large leaks: a bigger leak pays more either way and does more damage if it
+ *    bursts (small: no hull, medium: 1, large: 2). At 6 and 8 players, the first leak vibe coded
+ *    each voyage grows a size as it goes back in the deck (day-one debt). At 8, small leaks are
+ *    dealt toward the back of the deck, so late votes are more often a gamble on pay.
  *  - Fresh leak: everyone aboard secretly picks Patch, Fix or Leave.
  *      Patch  pays well, but the card is shuffled back into the deck.
- *      Fix    pays less, and the card is gone for good.
- *      Leave  banks your voyage pay and takes you off the ship.
+ *      Fix    pays less, and the card is gone for good (a little more until anyone has
+ *             vibe coded this voyage: the clean start).
+ *      Leave  banks your voyage pay and takes you off the ship (see the chopper, below).
  *    The majority decides what happens to the leak, and only the winning side is paid.
  *    A tie goes to the fix.
- *  - A patched leak that flips again bursts: the room floods, the hull loses a point and
- *    everyone aboard loses part of their unbanked pay. They then pick Stay or Leave.
+ *  - A patched leak that flips again bursts: the room floods, the hull loses points by its size,
+ *    and everyone aboard loses part of their unbanked pay, the managers who vibe coded that leak a
+ *    little more (a small burst costs less, and no hull). They then pick Stay or Leave.
+ *  - One chopper a voyage: nobody can resign until a patch has burst. Then everyone who resigns on
+ *    the same turn leaves on it together, and it does not come back.
  *  - Hull at zero sinks the ship: everyone still aboard loses their voyage pay.
- *  - An empty deck means the ship makes port: everyone aboard banks their pay.
+ *  See docs/balance-notes.md for how these numbers were tuned.
+ *  - An empty deck means the ship makes port: everyone aboard banks their pay, plus a small bonus
+ *    for each of their Engineer votes that carried.
  */
 
 export type ManagerId = 'justin' | 'brian' | 'michael' | 'travis' | 'tim' | 'girish' | 'jj' | 'evan';
@@ -29,6 +39,10 @@ export type RoomState = 'dry' | 'leaking' | 'patched' | 'fixed' | 'flooded';
 export type ManagerStatus = 'aboard' | 'left' | 'sunk' | 'port';
 export type VoyageOutcome = 'port' | 'sunk' | 'abandoned';
 export type CardKind = 'leak' | 'burst';
+/** How big a leak is: small, medium or large. */
+export type LeakSize = 'S' | 'M' | 'L';
+/** One size bigger (large stays large). */
+export const upsized = (z: LeakSize): LeakSize => (z === 'S' ? 'M' : 'L');
 
 export interface RoomDef {
   id: string;
@@ -57,10 +71,47 @@ export const TUNING = {
   maxHull: 3,
   patchPayK: 100,
   fixPayK: 45,
+  /**
+   * Leak sizes. Each voyage deals the nine rooms this many small, medium and large leaks. A bigger leak
+   * pays more either way, and does more damage if it is vibe coded and comes back.
+   */
+  sizeMix: { S: 3, M: 4, L: 2 } as Record<LeakSize, number>,
+  /** Per size: [Vibe pay ×, Engineer pay ×, hull points its burst takes]. */
+  sizeEffects: { S: [0.5, 1, 0], M: [1, 1, 1], L: [1.5, 1.4, 2] } as Record<LeakSize, [number, number, number]>,
+  /** A small leak bursting costs this share of unbanked pay instead, and does not raise Hazard Pay. */
+  smallBurstLoss: 0.15,
+  /** Clean start: what Engineer pays until anyone vibe codes this voyage (then it is fixPayK). */
+  cleanFixPayK: 50,
+  /**
+   * Day-one debt (the first vibe code grows the leak): at tables of at least this many managers, the first leak vibe
+   * coded each voyage grows a size (small to medium, medium to large) as it goes back in the deck. It
+   * pays at the size it was. This contests the opening at 6 and 8, where vibe coding the first leaks
+   * was nearly automatic; 4-player openings were already contested (see docs/balance-notes.md).
+   */
+  firstVibeGrowsMinCrew: 6,
+  /**
+   * Small leaks come late: at tables of at least this many managers, the voyage's small leaks are dealt
+   * toward the back of the deck (large and medium stay mixed), so late votes are more often a gamble on
+   * pay than a vote on doom. Each card's sort key is 1 for a small leak (0 otherwise) plus a random
+   * 0..smallLateNoise, so the higher the noise the milder the skew. Sizes stay hidden until the flip,
+   * so players never see the rule. Tuned at 8 only (see docs/balance-notes.md).
+   */
+  smallLateMinCrew: 8,
+  smallLateNoise: 3.5,
   /** Hazard Pay: everything pays this much more per burst so far. */
   hazardPerBurst: 0.3,
   /** Share of unbanked voyage pay everyone aboard loses when a patch bursts. */
   burstLossShare: 0.4,
+  /**
+   * "Your patch, your outage": the share of their unbanked pay the managers who voted Vibe on the leak
+   * that burst lose (everyone else aboard loses burstLossShare).
+   */
+  burstBlameShare: 0.41,
+  /**
+   * Making port pays everyone still aboard this much (times the voyage's pay step) for each of their
+   * Engineer votes that carried this voyage.
+   */
+  portBonusPerFixK: 3,
   /** Later voyages pay more. */
   voyagePayStep: 0.25,
   /** Leaks the previous team already patched, per voyage (index 0 = first voyage). */
@@ -117,6 +168,10 @@ export interface ManagerVoyageState {
   bankedK: number;
   /** Turn on which the manager left, if they did. */
   leftOnTurn: number | null;
+  /** Their Engineer votes that carried this voyage (for the port bonus). */
+  fixesWon: number;
+  /** The port bonus they were paid (0 unless they were aboard when she made port). */
+  portBonusK: number;
 }
 
 export interface TurnRecord {
@@ -152,6 +207,10 @@ export class Voyage {
   patched = new Set<string>();
   /** Rooms whose vibe-coded leak was inherited from the last team (still in the deck, or since burst). */
   inherited = new Set<string>();
+  /** Who voted Vibe on each leak now patched (none for an inherited one). */
+  patchedBy: Record<string, ManagerId[]> = {};
+  /** For the burst now showing: who vibe coded that leak (they lose burstBlameShare). */
+  burstAuthors: ManagerId[] = [];
   rooms: Record<string, RoomState> = {};
   /** The managers on this voyage, in seat order: everyone, unless a smaller crew was named. */
   readonly crew: ManagerId[];
@@ -171,6 +230,14 @@ export class Voyage {
     this.payMult = 1 + TUNING.voyagePayStep * (voyageNumber - 1);
     this.drawPile = this.rng.shuffle(ROOMS.map((r) => r.id));
     for (const r of ROOMS) this.rooms[r.id] = 'dry';
+    const bag = (['S', 'M', 'L'] as const).flatMap((k) => Array.from({ length: TUNING.sizeMix[k] }, () => k));
+    this.rng.shuffle(bag);
+    ROOMS.forEach((r, i) => (this.sizes[r.id] = bag[i] ?? 'M'));
+    if (this.crew.length >= TUNING.smallLateMinCrew) {
+      // Small leaks come late: deal the sizes by deck position, small ones toward the back.
+      const keyed = bag.map((z) => ({ z, k: (z === 'S' ? 1 : 0) + this.rng.next() * TUNING.smallLateNoise })).sort((a, b) => a.k - b.k);
+      this.drawPile.forEach((id, i) => (this.sizes[id] = keyed[i]?.z ?? 'M'));
+    }
     const legacy = TUNING.legacyPatches[Math.min(voyageNumber, TUNING.legacyPatches.length) - 1] ?? 0;
     const deeper = this.drawPile.slice(TUNING.inheritedSafeCards);
     for (const id of this.rng.shuffle(deeper).slice(0, legacy)) {
@@ -179,7 +246,7 @@ export class Voyage {
       this.rooms[id] = 'patched';
     }
     this.managers = Object.fromEntries(
-      this.crew.map((id) => [id, { id, status: 'aboard', payK: 0, lastChoice: null, bankedK: 0, leftOnTurn: null }]),
+      this.crew.map((id) => [id, { id, status: 'aboard', payK: 0, lastChoice: null, bankedK: 0, leftOnTurn: null, fixesWon: 0, portBonusK: 0 }]),
     ) as Record<ManagerId, ManagerVoyageState>;
     this.flip();
   }
@@ -192,19 +259,50 @@ export class Voyage {
     return this.crew.filter((id) => this.managers[id].status === 'aboard');
   }
 
-  /** Pay multiplier: later voyages pay more, and so does every burst so far (Hazard Pay). */
+  /** Pay multiplier: later voyages pay more, and so does every medium or large burst so far (Hazard Pay). */
   get hazardMult(): number {
-    return this.payMult * (1 + TUNING.hazardPerBurst * this.bursts);
+    return this.payMult * (1 + TUNING.hazardPerBurst * (this.bursts - this.smallBursts));
   }
+
+  /** Small leaks that have burst this voyage (they do not raise Hazard Pay). */
+  smallBursts = 0;
 
   /** Patched leaks still waiting in the deck. */
   get patchedInDeck(): number {
     return this.drawPile.filter((id) => this.patched.has(id)).length;
   }
 
+  /** Each room's leak size this voyage. */
+  sizes: Record<string, LeakSize> = {};
+
+  /** Hull points a burst in this room would take. */
+  damageOf(roomId: string): number {
+    return TUNING.sizeEffects[this.sizes[roomId]][2];
+  }
+
+  /** Hull points the vibe-coded leaks still in the deck would take between them. */
+  get patchedDamageInDeck(): number {
+    return this.drawPile.filter((id) => this.patched.has(id)).reduce((a, id) => a + this.damageOf(id), 0);
+  }
+
   /** Chance the next flip is a burst, given the deck as it stands now. */
   get burstOdds(): number {
     return this.drawPile.length === 0 ? 0 : this.patchedInDeck / this.drawPile.length;
+  }
+
+  /** Chance the next flip is a burst that costs hull (a medium or large vibe-coded leak; small ones cost none). */
+  get hullOdds(): number {
+    const n = this.drawPile.length;
+    return n === 0 ? 0 : this.drawPile.filter((id) => this.patched.has(id) && this.damageOf(id) > 0).length / n;
+  }
+
+  /** As hullOdds, if the leak now showing ends up patched or fixed. */
+  hullOddsIfCurrent(result: 'patched' | 'fixed'): number {
+    const hits = this.drawPile.filter((id) => this.patched.has(id) && this.damageOf(id) > 0).length;
+    const extra = result === 'patched' ? 1 : 0;
+    const hurts = extra && this.current && this.damageIfVibed > 0 ? 1 : 0;
+    const size = this.drawPile.length + extra;
+    return size === 0 ? 0 : (hits + hurts) / size;
   }
 
   /** Chance the next flip is a burst if the leak now showing ends up patched or fixed. */
@@ -219,16 +317,67 @@ export class Voyage {
   }
 
   preview(id: ManagerId): ChoicePreview {
+    // A bigger leak pays more either way.
+    const [vibeX, fixX] = this.current ? TUNING.sizeEffects[this.sizes[this.current.roomId]] : [1, 1];
     return {
-      patchK: this.round(TUNING.patchPayK * this.hazardMult),
-      fixK: this.round(TUNING.fixPayK * this.hazardMult),
+      patchK: this.round(TUNING.patchPayK * vibeX * this.hazardMult),
+      fixK: this.round((this.cleanStart ? TUNING.cleanFixPayK : TUNING.fixPayK) * fixX * this.hazardMult),
       leaveK: this.managers[id].payK,
     };
   }
 
+  /** The voyage's one chopper: not here until a patch has burst, then waiting, then gone for good. */
+  get chopper(): 'coming' | 'waiting' | 'gone' {
+    if (this.log.some((r) => r.leavers.length > 0)) return 'gone';
+    return this.bursts > 0 ? 'waiting' : 'coming';
+  }
+
+  /** Clean start: nobody has vibe coded this voyage yet, so Engineer pays cleanFixPayK. */
+  get cleanStart(): boolean {
+    return !this.log.some((r) => r.result === 'patched');
+  }
+
+  /**
+   * Whether vibe coding the leak now showing would grow it a size: it would be the first vibe code
+   * of the voyage at a table of firstVibeGrowsMinCrew or more, and the leak is not already large.
+   */
+  get growsIfVibed(): boolean {
+    return (
+      this.current?.kind === 'leak' &&
+      this.crew.length >= TUNING.firstVibeGrowsMinCrew &&
+      this.cleanStart &&
+      this.sizes[this.current.roomId] !== 'L'
+    );
+  }
+
+  /** The leak now showing's size if it is vibe coded (it may grow, see growsIfVibed). */
+  get sizeIfVibed(): LeakSize {
+    const z = this.current ? this.sizes[this.current.roomId] : 'M';
+    return this.growsIfVibed ? upsized(z) : z;
+  }
+
+  /** Hull points the leak now showing would take if it is vibe coded and later bursts. */
+  get damageIfVibed(): number {
+    return TUNING.sizeEffects[this.sizeIfVibed][2];
+  }
+
+  /** The room whose leak grew when it was first vibe coded this voyage, if any. */
+  grown: string | null = null;
+
+  /** Whether anyone can resign now: only while the chopper is waiting. */
+  get canResign(): boolean {
+    return this.chopper === 'waiting';
+  }
+
+  /** What the port bonus would pay this manager if she made port now. */
+  portBonusFor(id: ManagerId): number {
+    return Math.round(TUNING.portBonusPerFixK * this.payMult * this.managers[id].fixesWon);
+  }
+
   legalChoices(): Choice[] {
     if (this.over || !this.current) return [];
-    return this.current.kind === 'leak' ? ['patch', 'fix', 'leave'] : ['stay', 'leave'];
+    const choices: Choice[] = this.current.kind === 'leak' ? ['patch', 'fix', 'leave'] : ['stay', 'leave'];
+    return this.canResign ? choices : choices.filter((c) => c !== 'leave');
   }
 
   private blankRecord(roomId: string, kind: CardKind): TurnRecord {
@@ -255,6 +404,7 @@ export class Voyage {
     const roomId = this.drawPile.shift()!;
     this.turn += 1;
     this.burstLossK = {};
+    this.burstAuthors = [];
     if (!this.patched.has(roomId)) {
       this.rooms[roomId] = 'leaking';
       this.current = { roomId, kind: 'leak' };
@@ -262,7 +412,9 @@ export class Voyage {
     }
     this.patched.delete(roomId);
     this.rooms[roomId] = 'flooded';
-    this.hull -= 1;
+    const small = this.sizes[roomId] === 'S';
+    if (small) this.smallBursts += 1;
+    this.hull -= this.damageOf(roomId);
     this.bursts += 1;
     this.current = { roomId, kind: 'burst' };
     if (this.hull <= 0) {
@@ -270,9 +422,15 @@ export class Voyage {
       this.finish('sunk');
       return;
     }
+    const authors = this.patchedBy[roomId] ?? [];
+    delete this.patchedBy[roomId];
+    this.burstAuthors = authors;
     for (const id of this.aboard) {
       const m = this.managers[id];
-      const lost = this.round(m.payK * TUNING.burstLossShare);
+      const share = small
+        ? TUNING.smallBurstLoss
+        : authors.includes(id) ? TUNING.burstBlameShare : TUNING.burstLossShare;
+      const lost = this.round(m.payK * share);
       m.payK -= lost;
       this.burstLossK[id] = lost;
     }
@@ -310,6 +468,7 @@ export class Voyage {
         this.rooms[roomId] = 'flooded';
       } else if (fixers.length >= patchers.length) {
         for (const id of fixers) {
+          this.managers[id].fixesWon += 1;
           this.managers[id].payK += pv.fixK;
           rec.paidK[id] = pv.fixK;
         }
@@ -322,8 +481,13 @@ export class Voyage {
           rec.paidK[id] = pv.patchK;
         }
         for (const id of fixers) rec.paidK[id] = 0;
+        if (this.growsIfVibed) {
+          this.sizes[roomId] = upsized(this.sizes[roomId]);
+          this.grown = roomId;
+        }
         this.rooms[roomId] = 'patched';
         this.patched.add(roomId);
+        this.patchedBy[roomId] = patchers;
         this.drawPile.splice(this.rng.int(this.drawPile.length + 1), 0, roomId);
         rec.result = 'patched';
       }
@@ -357,6 +521,10 @@ export class Voyage {
         m.bankedK = 0;
       } else {
         m.status = 'port';
+        if (outcome === 'port') {
+          m.portBonusK = this.portBonusFor(id);
+          m.payK += m.portBonusK;
+        }
         m.bankedK = m.payK;
       }
     }
