@@ -25,7 +25,7 @@ A career is five voyages. The richest manager at the end wins.
 
 - **A vibe-coded leak can never be engineered later.** Once the deck holds as many vibe-coded leaks as the hull has points, the ship is certain to sink. The banner under the top bar always tells you how many more she can take.
 - **Hazard Pay:** every burst raises all pay by 30% for the rest of the voyage.
-- **Later voyages pay more** (up to double on the fifth) and start with leaks the last team already vibe-coded.
+- **Later voyages pay more** (up to double on the fifth). From the third, each starts with a vibe-coded leak **inherited** from the last team: its room is tagged INHERITED, and it will come back as a burst, though never among the first two cards. Knowing it is in the deck tends to make the table play safer.
 - **The deck is open information:** the top bar shows how many cards are left, how many are vibe-coded leaks, and the chance the next flip is a burst.
 - **The standings are always on show:** the crew panel re-sorts into career order at the start of each voyage, a crown marks the leader, and every card shows a live rank. Your own card tells you what resigning right now would bank and where it would leave you (for example, "Resign now → bank $120K, #2 of 8").
 

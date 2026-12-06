@@ -137,6 +137,19 @@ describe('a voyage', () => {
     expect(new Voyage(3, TUNING.voyages).patched.size).toBeGreaterThan(0);
   });
 
+  it('never puts an inherited leak among the first cards, so a voyage never opens with a burst', () => {
+    for (let seed = 1; seed <= 500; seed++) {
+      for (let n = 3; n <= TUNING.voyages; n++) {
+        const v = new Voyage(seed, n);
+        expect([...v.inherited]).toEqual([...v.patched]);
+        // The first card is already turned over; the second is on top of the deck.
+        expect(v.current?.kind).toBe('leak');
+        expect(v.inherited.has(v.current!.roomId)).toBe(false);
+        for (const id of v.drawPile.slice(0, TUNING.inheritedSafeCards - 1)) expect(v.inherited.has(id)).toBe(false);
+      }
+    }
+  });
+
   it('reports the burst odds from the deck', () => {
     const v = new Voyage(7, 1);
     expect(v.burstOdds).toBe(0);
