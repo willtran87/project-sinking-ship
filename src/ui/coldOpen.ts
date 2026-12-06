@@ -12,6 +12,8 @@ const SCENE_H = 768;
 const SCENE_DUR = 7.4;
 const BRIDGE_SCENE_DUR = 11.4;
 const DIRECTIVE_SCENE_DUR = 8.8;
+/** Scene 4's own timeline starts this late, so the escalated alert has the monitor to itself first. */
+const S4_LEAD = 1.0;
 const S1_SHATTER_AT = 2.25;
 const S2_GRAZE_AT = 6.1;
 const S2_CENTER_CRASH_AT = 9.15;
@@ -49,7 +51,7 @@ const SCENES: readonly SceneMeta[] = [
     exhibit: 'ARCHIVE 04 // BOARD DIRECTIVE',
     kicker: '01:12 UTC · #ALL-MANAGERS',
     caption: 'Distress call cancelled by the Board. Every leak now pays a $100K bonus — and the chopper makes one trip.',
-    dur: DIRECTIVE_SCENE_DUR,
+    dur: DIRECTIVE_SCENE_DUR + S4_LEAD,
   },
   {
     exhibit: 'ARCHIVE 05 // EXECUTIVE WAR ROOM',
@@ -60,6 +62,34 @@ const SCENES: readonly SceneMeta[] = [
 ];
 
 const TOTAL_DUR = SCENES.reduce((sum, s) => sum + s.dur, 0);
+
+/** The dive from the bridge (scene 2) down to the keel (scene 3): centred on the cut, this long each side. */
+const PLUNGE_CUT = SCENES[0].dur + SCENES[1].dur;
+const PLUNGE_HALF = 1.15;
+/**
+ * The keel (scene 3) to the stateroom (scene 4): a zoom-through. The camera rushes into the keel's
+ * HULLUCINATION DETECTED card, gathering speed; at the cut the stateroom opens just as close on the
+ * monitor's red SEV-0 FLOODING badge and rushes back out at that same speed, easing to rest. The zoom
+ * is eased in log scale, and the two durations and depths are matched so its speed never jumps.
+ */
+const ALERT_CUT = PLUNGE_CUT + SCENES[2].dur;
+const ZOOM_IN_DUR = 0.8;
+const ZOOM_IN_DEPTH = 5;
+const ZOOM_OUT_DUR = 1.1;
+/** Deep enough that the zoom out leaves the cut at the zoom in's speed (equal log-scale rate). */
+const ZOOM_OUT_DEPTH = Math.pow(ZOOM_IN_DEPTH, ZOOM_OUT_DUR / ZOOM_IN_DUR);
+/** Where each zoom heads: the keel's card at the keel's end, and the stateroom monitor's SEV-0 badge. */
+const KEEL_CARD_END = { x: 1047, y: 500 };
+const SEV0_BADGE = { x: 1120, y: 245 };
+/** A zoom blur and red alarm flash this long each side of the cut. */
+const ZOOM_BLUR_HALF = 0.3;
+/** The stateroom (scene 4) tears into the war room (scene 5) through an archive-tape glitch. */
+const ALARM_CUT = ALERT_CUT + SCENES[3].dur;
+const ALARM_HALF = 0.6;
+/** Every cut that has a crafted transition; the caption dips out and back in across each. */
+const CRAFTED_CUTS = [PLUNGE_CUT, ALERT_CUT, ALARM_CUT];
+const easeInOut = (u: number) => u * u * (3 - 2 * u);
+const easeOut = (u: number) => 1 - (1 - u) * (1 - u);
 
 function sceneAt(rawT: number): { idx: number; localT: number; dur: number } {
   const t = Math.max(0, rawT);
@@ -182,6 +212,8 @@ export class ColdOpen {
   private bridgeScrapePlayed = false;
   private bridgeCenterCrashPlayed = false;
   private plungeSfxPlayed = false;
+  private alertSfxPlayed = false;
+  private alarmSfxPlayed = false;
 
   // Scene 3 (Keel) FX state
   private bubbles: Bubble[] = [];
@@ -608,6 +640,10 @@ export class ColdOpen {
     const chars = this.reducedMotion ? fullText.length : Math.min(fullText.length, Math.floor((localT / typeSpan) * fullText.length) + 1);
     const txtEl = this.rootEl.querySelector('#co-cap-txt');
     if (txtEl) txtEl.textContent = fullText.slice(0, chars);
+    // The caption dips out and back in across each crafted transition.
+    const wrap = this.rootEl.querySelector<HTMLElement>('.co-caption-wrap');
+    const fromCut = Math.min(...CRAFTED_CUTS.map((c) => Math.abs(rawT - c)));
+    if (wrap) wrap.style.opacity = fromCut < 0.55 ? (fromCut / 0.55).toFixed(2) : '';
 
     // Update scene progress pips
     this.rootEl.querySelectorAll<HTMLElement>('[data-pip]').forEach((el) => {
@@ -624,6 +660,8 @@ export class ColdOpen {
     this.bridgeScrapePlayed = false;
     this.bridgeCenterCrashPlayed = false;
     this.plungeSfxPlayed = false;
+    this.alertSfxPlayed = false;
+    this.alarmSfxPlayed = false;
     this.ticketChimePlayed = false;
     this.directiveWaveSlamPlayed = false;
     this.directiveOverridePlayed = false;
@@ -809,49 +847,215 @@ export class ColdOpen {
 
     const { idx, localT } = sceneAt(t);
 
+    // The dive from the Autopilot Bridge (scene 2) to Below the Keel (scene 3): p runs -1..1 across
+    // the cut. The camera tilts down through it, so both scenes drift upward and are slightly enlarged.
+    const p = (t - PLUNGE_CUT) / PLUNGE_HALF;
+    const diving = Math.abs(p) < 1;
+    if (diving && !this.reducedMotion) {
+      const along = p < 0 ? -easeInOut(1 + p) : 1 - easeOut(p); // -1 at the cut from above, +1 just after
+      const camY = along * 48;
+      const zoom = 1 + 0.08 * (1 - Math.abs(p));
+      ctx.save();
+      ctx.translate(SCENE_W / 2, SCENE_H / 2 + camY);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-SCENE_W / 2, -SCENE_H / 2);
+    }
+
+    // The zoom-through from the keel to the stateroom (see ZOOM_IN_DUR).
+    const toAlert = t - ALERT_CUT;
+    let zoom = 1;
+    let focus = KEEL_CARD_END;
+    let depth = 1;
+    if (!this.reducedMotion && idx === 2 && toAlert > -ZOOM_IN_DUR) {
+      const u = (toAlert + ZOOM_IN_DUR) / ZOOM_IN_DUR;
+      depth = u * u; // gathering speed
+      zoom = Math.pow(ZOOM_IN_DEPTH, depth);
+    } else if (!this.reducedMotion && idx === 3 && toAlert < ZOOM_OUT_DUR) {
+      const v = toAlert / ZOOM_OUT_DUR;
+      depth = (1 - v) * (1 - v); // leaving at speed, easing to rest
+      zoom = Math.pow(ZOOM_OUT_DEPTH, depth);
+      focus = SEV0_BADGE;
+    }
+    const zooming = zoom > 1.0001;
+    if (zooming) {
+      ctx.save();
+      ctx.translate(SCENE_W / 2, SCENE_H / 2);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-(SCENE_W / 2 + (focus.x - SCENE_W / 2) * depth), -(SCENE_H / 2 + (focus.y - SCENE_H / 2) * depth));
+    }
+
     if (idx === 0) this.renderScene1Keynote(ctx, localT, dt);
     else if (idx === 1) this.renderSceneBridgeAutopilot(ctx, localT, dt);
     else if (idx === 2) this.renderScene2Keel(ctx, localT, dt);
-    else if (idx === 3) this.renderSceneDirective(ctx, localT, dt);
+    else if (idx === 3) this.renderSceneDirective(ctx, localT - S4_LEAD, dt);
     else this.renderScene3Incident(ctx, localT, dt);
+    if (zooming) ctx.restore();
 
-    // Whip-Plunge Waterline Transition bridging Scene 2 (Autopilot Bridge) -> Scene 3 (Below the Keel)
-    const plungeCut = SCENES[0].dur + SCENES[1].dur;
-    const plungeHalf = 0.38;
-    if (!this.reducedMotion && Math.abs(t - plungeCut) < plungeHalf) {
-      if (!this.plungeSfxPlayed) {
+    if (diving) {
+      if (!this.reducedMotion) ctx.restore();
+      if (p >= -0.45 && !this.plungeSfxPlayed) {
         this.plungeSfxPlayed = true;
         this.playWaterPlungeSfx();
       }
-      this.drawWaterlinePlungeTransition(ctx, (t - (plungeCut - plungeHalf)) / (plungeHalf * 2));
+      this.drawDiveTransition(ctx, p, t);
+    }
+
+    if (idx === 2 && toAlert > -ZOOM_IN_DUR && !this.alertSfxPlayed) {
+      this.alertSfxPlayed = true;
+      this.playZoomThroughSfx();
+    }
+
+    // With reduced motion, the two later transitions are a plain fade through the dark.
+    if (this.reducedMotion) {
+      const d = Math.min(Math.abs(t - ALERT_CUT), Math.abs(t - ALARM_CUT));
+      if (d < 0.5) {
+        ctx.fillStyle = `rgba(3, 7, 18, ${(1 - d / 0.5).toFixed(3)})`;
+        ctx.fillRect(-40, -40, SCENE_W + 80, SCENE_H + 80);
+      }
     }
 
     ctx.restore();
+
+    // Keel -> stateroom: a radial zoom blur and red alarm flash hide the cut at the zoom's fastest.
+    const blur = 1 - Math.abs(t - ALERT_CUT) / ZOOM_BLUR_HALF;
+    if (!this.reducedMotion && blur > 0) this.drawZoomBlur(ctx, blur, topPx, availH, fbW);
+
+    // Stateroom -> war room: the archive tape tears, flashes red and settles (in screen pixels).
+    const g = (t - ALARM_CUT) / ALARM_HALF;
+    if (!this.reducedMotion && Math.abs(g) < 1) {
+      if (g >= -0.5 && !this.alarmSfxPlayed) {
+        this.alarmSfxPlayed = true;
+        this.playTapeGlitchSfx();
+      }
+      this.drawAlarmGlitch(ctx, g, t, topPx, availH, fbW);
+    }
   }
 
-  private drawWaterlinePlungeTransition(ctx: CanvasRenderingContext2D, u: number): void {
-    // Foaming ocean surface curtain rushes UPWARD across the frame as the camera plunges underwater!
-    const bandH = 620;
-    const bandTop = Math.round(SCENE_H - u * (SCENE_H + bandH));
+  /**
+   * The zoom-through's blur (b: 1 at the cut, 0 at ZOOM_BLUR_HALF either side): the frame smeared
+   * outward from its centre in a few faint enlarged copies, washed with the alarm's red. Drawn in
+   * screen pixels over the cinema aperture.
+   */
+  private drawZoomBlur(ctx: CanvasRenderingContext2D, b: number, top: number, h: number, w: number): void {
+    const e = b * b * (3 - 2 * b);
     ctx.save();
-    const g = ctx.createLinearGradient(0, bandTop, 0, bandTop + bandH);
-    g.addColorStop(0, 'rgba(224, 242, 254, 0)');
-    g.addColorStop(0.18, 'rgba(224, 242, 254, 0.95)');
-    g.addColorStop(0.38, 'rgba(14, 116, 144, 0.98)');
-    g.addColorStop(0.75, 'rgba(3, 17, 36, 0.98)');
-    g.addColorStop(1, 'rgba(3, 17, 36, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(-40, bandTop, SCENE_W + 80, bandH);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath();
+    ctx.rect(0, top, w, h);
+    ctx.clip();
+    const cx = w / 2;
+    const cy = top + h / 2;
+    for (let i = 1; i <= 3; i++) {
+      const k = 1 + 0.045 * i * e;
+      ctx.globalAlpha = 0.3 * e;
+      ctx.drawImage(this.canvas, 0, top, w, h, cx - (w / 2) * k, cy - (h / 2) * k, w * k, h * k);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = `rgba(239, 68, 68, ${(0.38 * Math.pow(e, 1.5)).toFixed(3)})`;
+    ctx.fillRect(0, top, w, h);
+    ctx.restore();
+  }
 
-    // Chunky 2px pixel foam crests & bubbles tearing upward along the plunge front
-    for (let i = 0; i < 42; i++) {
-      const fx = ((i * 37) % 44) * 32 - 16;
-      const waveOff = Math.round(Math.sin(i * 0.9 + u * 16) * 18);
-      const fy = bandTop + 95 + waveOff;
-      ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#bae6fd';
-      ctx.fillRect(fx, Math.round(fy / 2) * 2, 34, 14);
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(fx + 4, Math.round((fy + 14) / 2) * 2, 26, 10);
+  /**
+   * The archive tape tears between the stateroom and the war room: g runs -1..1 across the cut. Slices
+   * of the picture shear sideways, scanlines and static build to a red alarm flash at the cut, and
+   * the war room settles out of the red wash. Drawn in screen pixels over the cinema aperture.
+   */
+  private drawAlarmGlitch(ctx: CanvasRenderingContext2D, g: number, t: number, top: number, h: number, w: number): void {
+    const I = Math.pow(1 - Math.abs(g), 1.6);
+    const frame = Math.floor(t * 24);
+    const rnd = (n: number) => {
+      const x = Math.sin(n * 127.1 + frame * 311.7) * 43758.5453;
+      return x - Math.floor(x);
+    };
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath();
+    ctx.rect(0, top, w, h);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = false;
+    // Torn slices.
+    for (let i = 0; i < 16; i++) {
+      if (rnd(i) > I * 1.1) continue;
+      const sh = Math.max(2, Math.round((4 + rnd(i + 40) * 46) * (h / 640)));
+      const y = Math.round(top + rnd(i + 80) * (h - sh));
+      const dx = Math.round((rnd(i + 120) - 0.5) * 2 * I * w * 0.09);
+      ctx.drawImage(this.canvas, 0, y, w, sh, dx, y, w, sh);
+    }
+    // Red alarm wash: building into the cut, then draining off the war room.
+    const red = g < 0 ? 0.3 * I * (0.7 + 0.3 * Math.sin(t * 40)) : 0.5 * Math.pow(1 - g, 1.4);
+    ctx.fillStyle = `rgba(220, 38, 38, ${red.toFixed(3)})`;
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillRect(0, top, w, h);
+    ctx.globalCompositeOperation = 'source-over';
+    // Scanlines.
+    const step = Math.max(3, Math.round(h / 180));
+    ctx.fillStyle = `rgba(0, 0, 0, ${(0.32 * I).toFixed(3)})`;
+    for (let y = top; y < top + h; y += step * 2) ctx.fillRect(0, y, w, step);
+    // Static right around the cut.
+    const snow = Math.max(0, 1 - Math.abs(g) / 0.3);
+    if (snow > 0) {
+      const b = Math.max(3, Math.round(w / 260));
+      for (let i = 0; i < 900; i++) {
+        const v = Math.floor(rnd(i + 200) * 255);
+        ctx.fillStyle = `rgba(${v}, ${v}, ${v}, ${(0.55 * snow).toFixed(3)})`;
+        ctx.fillRect(Math.floor(rnd(i + 1300) * w), Math.floor(top + rnd(i + 2600) * h), b * (1 + Math.floor(rnd(i + 3900) * 4)), b);
+      }
+      ctx.fillStyle = `rgba(254, 226, 226, ${(0.35 * snow).toFixed(3)})`;
+      ctx.fillRect(0, top, w, h);
+    }
+    ctx.restore();
+  }
+
+  /**
+   * The dive between the bridge and the keel. Before the cut (p < 0) the sea rises up the frame over
+   * the bridge, its surface rolling, the bridge dimming behind murky water. At the cut the frame is
+   * fully under. After it (p > 0) the murk clears onto the keel while bubbles stream up past. With
+   * reduced motion it is a plain fade through deep blue.
+   */
+  private drawDiveTransition(ctx: CanvasRenderingContext2D, p: number, t: number): void {
+    ctx.save();
+    if (this.reducedMotion) {
+      ctx.fillStyle = `rgba(3, 17, 36, ${(1 - Math.abs(p)).toFixed(3)})`;
+      ctx.fillRect(-40, -40, SCENE_W + 80, SCENE_H + 80);
+      ctx.restore();
+      return;
+    }
+    // Where the surface is: from below the frame up to above it at the cut, then gone.
+    const line = p < 0 ? SCENE_H + 40 - easeInOut(1 + p) * (SCENE_H + 140) : -100;
+    const murk = p < 0 ? 0.35 + 0.57 * easeInOut(1 + p) : 0.92 * (1 - easeOut(p));
+    const top = Math.max(-40, line);
+    if (top < SCENE_H + 40) {
+      const g = ctx.createLinearGradient(0, top, 0, SCENE_H + 40);
+      g.addColorStop(0, `rgba(14, 116, 144, ${(murk * 0.7).toFixed(3)})`);
+      g.addColorStop(0.35, `rgba(8, 47, 73, ${murk.toFixed(3)})`);
+      g.addColorStop(1, `rgba(3, 17, 36, ${Math.min(1, murk + 0.06).toFixed(3)})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(-40, top, SCENE_W + 80, SCENE_H + 80 - top);
+    }
+    // The rolling surface: 8px pixel columns with a light crest and a darker trough under it.
+    if (p < 0 && line > -40) {
+      for (let x = -40; x < SCENE_W + 40; x += 8) {
+        const y = Math.round((line + Math.sin(x * 0.018 + t * 5.2) * 9 + Math.sin(x * 0.047 - t * 3.1) * 4) / 2) * 2;
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+        ctx.fillRect(x, y - 4, 8, 4);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.fillRect(x, y, 8, 6);
+      }
+    }
+    // Bubbles streaming up through the water (only below the surface).
+    const fade = p < 0 ? 1 : 1 - easeOut(p) * 0.85;
+    for (let i = 0; i < 46; i++) {
+      const speed = 260 + ((i * 53) % 220);
+      const x = ((i * 97) % (SCENE_W + 60)) - 30 + Math.sin(t * 3 + i) * 6;
+      const y = SCENE_H + 40 - ((t * speed + i * 131) % (SCENE_H + 120));
+      if (y < top + 8) continue;
+      const s = 4 + (i % 3) * 2;
+      ctx.fillStyle = `rgba(186, 230, 253, ${(0.55 * fade).toFixed(3)})`;
+      ctx.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, s, s);
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.7 * fade).toFixed(3)})`;
+      ctx.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, 2, 2);
     }
     ctx.restore();
   }
@@ -3411,7 +3615,7 @@ export class ColdOpen {
     this.drawDirectiveCabinLife(ctx, t, waveWash, sheetFlash, overridden, buzzed, motion);
 
     // 4. Live Shipboard Cutaway Schematic & Board Directive UI inside Monitor (x=694..1203, y=229..558)
-    this.drawDirectiveMonitorUi(ctx, t, motion);
+    this.drawDirectiveMonitorUi(ctx, Math.max(0, t), motion);
 
     // 5. Desk Reflection under Monitor + Perspective Smartphone UI & Emerald Haptic Buzz
     ctx.save();
@@ -4581,8 +4785,20 @@ export class ColdOpen {
     if (!a) return;
     const master = a.createGain();
     master.gain.value = 0.88;
-    master.connect(a.destination);
-    this.audioCleanup.push(() => master.disconnect());
+    // As the sea rises over the bridge in the dive to the keel, the bridge goes muffled and quiet
+    // instead of cutting off.
+    const muffle = a.createBiquadFilter();
+    muffle.type = 'lowpass';
+    const under = a.currentTime + BRIDGE_SCENE_DUR - PLUNGE_HALF;
+    muffle.frequency.setValueAtTime(18000, under);
+    muffle.frequency.exponentialRampToValueAtTime(320, a.currentTime + BRIDGE_SCENE_DUR);
+    master.gain.setValueAtTime(0.88, under);
+    master.gain.linearRampToValueAtTime(0.0001, a.currentTime + BRIDGE_SCENE_DUR - 0.03);
+    master.connect(muffle).connect(a.destination);
+    this.audioCleanup.push(() => {
+      master.disconnect();
+      muffle.disconnect();
+    });
 
     // Low nocturnal engine hum across the slower 7.4s bridge scene
     this.scheduleNote(a, master, 55.0, 0, BRIDGE_SCENE_DUR, 'triangle', 0.042);
@@ -4643,23 +4859,83 @@ export class ColdOpen {
   private playWaterPlungeSfx(): void {
     const a = audioContext();
     if (!a) return;
-    const len = Math.floor(a.sampleRate * 0.55);
+    // A slow wash as the surface closes overhead: swells in, then sinks into a low muffled roar.
+    const dur = 1.9;
+    const len = Math.floor(a.sampleRate * dur);
     const buf = a.createBuffer(1, len, a.sampleRate);
     const d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) {
       const u = i / len;
-      d[i] = (Math.random() * 2 - 1) * Math.sin(u * Math.PI);
+      d[i] = (Math.random() * 2 - 1) * Math.min(1, u * 3) * Math.pow(1 - u, 1.4);
     }
     const src = a.createBufferSource();
     src.buffer = buf;
     const lp = a.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(2200, a.currentTime);
-    lp.frequency.exponentialRampToValueAtTime(180, a.currentTime + 0.52);
+    lp.frequency.setValueAtTime(1800, a.currentTime);
+    lp.frequency.exponentialRampToValueAtTime(160, a.currentTime + dur * 0.7);
     const g = a.createGain();
-    g.gain.value = 0.18;
+    g.gain.value = 0.16;
     src.connect(lp).connect(g).connect(a.destination);
     src.start();
+    // A soft low "whump" as the camera goes under.
+    this.scheduleNote(a, a.destination, 74, 0.45, 0.9, 'sine', 0.07, 41);
+  }
+
+  /** The zoom-through: a whoosh that rises into the cut and falls away after it, with a thump at the cut. */
+  private playZoomThroughSfx(): void {
+    const a = audioContext();
+    if (!a) return;
+    const dur = ZOOM_IN_DUR + ZOOM_OUT_DUR;
+    const peak = ZOOM_IN_DUR / dur;
+    const len = Math.floor(a.sampleRate * dur);
+    const buf = a.createBuffer(1, len, a.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const u = i / len;
+      const env = u < peak ? Math.pow(u / peak, 2) : Math.pow((1 - u) / (1 - peak), 1.6);
+      d[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = a.createBufferSource();
+    src.buffer = buf;
+    const bp = a.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 1.1;
+    const t0 = a.currentTime;
+    bp.frequency.setValueAtTime(280, t0);
+    bp.frequency.exponentialRampToValueAtTime(2800, t0 + ZOOM_IN_DUR);
+    bp.frequency.exponentialRampToValueAtTime(320, t0 + dur);
+    const g = a.createGain();
+    g.gain.value = 0.11;
+    src.connect(bp).connect(g).connect(a.destination);
+    src.start();
+    this.scheduleNote(a, a.destination, 82, ZOOM_IN_DUR - 0.02, 0.5, 'sine', 0.09, 38);
+  }
+
+  /** The archive tape tearing: a stuttering crackle and a tape-stop drop into the war room's alarm. */
+  private playTapeGlitchSfx(): void {
+    const a = audioContext();
+    if (!a) return;
+    const dur = 0.7;
+    const len = Math.floor(a.sampleRate * dur);
+    const buf = a.createBuffer(1, len, a.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const u = i / len;
+      const stutter = Math.floor(u * 22) % 3 === 0 ? 0.25 : 1;
+      d[i] = (Math.random() * 2 - 1) * stutter * Math.sin(u * Math.PI);
+    }
+    const src = a.createBufferSource();
+    src.buffer = buf;
+    const bp = a.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 2400;
+    bp.Q.value = 0.8;
+    const g = a.createGain();
+    g.gain.value = 0.11;
+    src.connect(bp).connect(g).connect(a.destination);
+    src.start();
+    this.scheduleNote(a, a.destination, 220, 0.05, 0.4, 'sawtooth', 0.04, 55);
   }
 
   private playSparkZapSfx(): void {
@@ -4674,11 +4950,14 @@ export class ColdOpen {
     if (!a) return;
     const master = a.createGain();
     master.gain.value = 0.95;
+    // Eases out as the keel closes into the porthole, instead of cutting off.
+    master.gain.setValueAtTime(0.95, a.currentTime + SCENE_DUR - 0.6);
+    master.gain.linearRampToValueAtTime(0.0001, a.currentTime + SCENE_DUR - 0.02);
     master.connect(a.destination);
     this.audioCleanup.push(() => master.disconnect());
 
-    // Hard underwater smash-cut thud
-    this.scheduleNote(a, master, 118, 0, 0.55, 'sine', 0.18, 36);
+    // A soft underwater swell as the murk clears (the dive from the bridge has already gone under)
+    this.scheduleNote(a, master, 98, 0, 1.1, 'sine', 0.07, 41);
     // Low metallic hull groan across the full 7.4s scene
     this.scheduleNote(a, master, 65.4, 0.2, SCENE_DUR - 0.3, 'sawtooth', 0.032, 55.0);
     this.scheduleNote(a, master, 98.0, 0.35, SCENE_DUR - 0.5, 'triangle', 0.028, 82.4);
@@ -4694,7 +4973,9 @@ export class ColdOpen {
     lp.type = 'lowpass';
     lp.frequency.value = 190;
     const g = a.createGain();
-    g.gain.value = 0.11;
+    // The rumble swells in as the murk clears rather than starting at full.
+    g.gain.setValueAtTime(0.03, a.currentTime);
+    g.gain.linearRampToValueAtTime(0.11, a.currentTime + PLUNGE_HALF);
     src.connect(lp).connect(g).connect(master);
     src.start();
     this.audioCleanup.push(() => src.stop());
@@ -4716,21 +4997,24 @@ export class ColdOpen {
     if (!a) return;
     const master = a.createGain();
     master.gain.value = 0.88;
+    // Drains away under the tape glitch into the war room, instead of cutting off.
+    master.gain.setValueAtTime(0.88, a.currentTime + S4_LEAD + DIRECTIVE_SCENE_DUR - ALARM_HALF);
+    master.gain.linearRampToValueAtTime(0.0001, a.currentTime + S4_LEAD + DIRECTIVE_SCENE_DUR - 0.02);
     master.connect(a.destination);
     this.audioCleanup.push(() => master.disconnect());
 
     // Low cabin engine drone across the 8.8s scene
-    this.scheduleNote(a, master, 55.0, 0, DIRECTIVE_SCENE_DUR, 'triangle', 0.036);
+    this.scheduleNote(a, master, 55.0, 0, S4_LEAD + DIRECTIVE_SCENE_DUR, 'triangle', 0.036);
 
     // 9 compartment telemetry alert blips lighting up across 0.16s..1.84s
     for (let i = 0; i < 9; i++) {
-      const at = 0.16 + i * 0.21;
+      const at = S4_LEAD + 0.16 + i * 0.21;
       this.scheduleNote(a, master, 784 + (i % 3) * 104, at, 0.11, 'sine', 0.028);
     }
 
     // Upbeat corporate synth pad warming in after Board Directive reclassifies the disaster (3.35s+)
     [261.63, 329.63, 392.0, 493.88].forEach((f, i) => {
-      this.scheduleNote(a, master, f, S4_OVERRIDE_AT + 0.25 + i * 0.06, 4.8, 'triangle', 0.02);
+      this.scheduleNote(a, master, f, S4_LEAD + S4_OVERRIDE_AT + 0.25 + i * 0.06, 4.8, 'triangle', 0.02);
     });
   }
 
