@@ -39,7 +39,8 @@ const TICKER = [
   '📦 #agile: Migrated to waterfall. Not by choice.',
   '💸 BILLING: Vibe pays $100K now. The invoice arrives as a burst.',
   '📟 #on-call: A vibe-coded leak can never be engineered later. Ask Travis.',
-  '🚁 FLIGHT OPS: The chopper leaves when you resign. Unbanked pay stays with the ship.',
+  '🚁 FLIGHT OPS: One chopper a voyage, after the first burst. It flies once. Unbanked pay stays with the ship.',
+  '📏 SIZING: Leaks are small, medium or large, revealed on the flip. Large ones take two hull points.',
   '💼 RECRUITING: Later voyages pay double. The last team’s vibe code is included at no charge.',
 ];
 

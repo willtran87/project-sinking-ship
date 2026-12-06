@@ -282,12 +282,16 @@ export class Tutorial {
         title: 'Fast money on borrowed time.',
         body: [
           `If ${VC} wins, the AI slaps a patch on the leak and everyone who voted for it is paid <b>${money(P)}</b>, twice what a real fix pays.`,
-          `But the leak is not gone. Its card is <b>shuffled back into the deck</b>, and it turns amber so you can see it waiting in there.`,
+          `But the leak is not gone. Its card is <b>shuffled back into the deck</b>, where it shows coloured by its size (green small, amber medium, red large) so you can see it waiting.`,
         ],
         points: [
           `Vibe coding pays <b>double</b>.`,
           `The card <b>comes back</b> later in the same voyage.`,
           `A vibe-coded leak can <b>never be engineered</b> afterwards.`,
+          `Its room shows what its burst will cost (<b>-1 HULL</b>, <b>-2 HULL</b> or <b>-PAY</b>) and pulses faster as the next flip gets riskier.`,
+          ...(savedCrewSize() >= TUNING.firstVibeGrowsMinCrew
+            ? [`At ${savedCrewSize()} players, the <b>first leak vibe coded each voyage grows a size</b> (small to medium, medium to large).`]
+            : []),
         ],
         stage: () => `<div class="tscene s-patch">
           <div class="tbar">${deck(8, 1, 'grow')}</div>
@@ -308,7 +312,7 @@ export class Tutorial {
           `Engineering pays a bit <b>under half</b> as much, or <b>${money(TUNING.cleanFixPayK)}</b> on a <b>clean start</b>: until anyone has vibe coded this voyage.`,
           `The room is <b>sealed</b> and the card never returns.`,
           `If she makes port with you aboard, each of your Engineer votes that won pays a small <b>port bonus</b> too.`,
-          `Fewer cards left means the amber ones come up <b>sooner</b>.`,
+          `Fewer cards left means the vibe-coded ones come up <b>sooner</b>.`,
         ],
         stage: () => `<div class="tscene s-fix">
           <div class="tbar">${deck(7, 0)}</div>
@@ -321,17 +325,13 @@ export class Tutorial {
         kicker: 'LESSON 5 · THE BURST',
         title: 'When vibe code comes back, it bursts.',
         body: [
-          `When an amber card is flipped again, there is no vote. The patch <b>bursts</b> and the room floods.`,
+          `When a vibe-coded card is flipped again, there is no vote. The patch <b>bursts</b> and the room floods.`,
           `A burst costs the ship some of her <b>${hl} hull points</b> (by the leak's size), and everyone still aboard loses <b>${pct(loss)}</b> of the pay they have not banked yet. Whoever vibe coded that leak loses a little more: <b>${pct(TUNING.burstBlameShare)}</b>.`,
         ],
         points: [
-          `Leaks come in three sizes, revealed when the card flips: <b>small</b> (half the Vibe pay; its burst costs no hull and only ${pct(TUNING.smallBurstLoss)} of pay), <b>medium</b> (1 hull) and <b>large</b> (1.5× pay, but <b>2 hull</b>).${
-            savedCrewSize() >= TUNING.firstVibeGrowsMinCrew
-              ? ` At ${savedCrewSize()} players, the <b>first leak vibe coded each voyage grows a size</b> (small to medium, medium to large), so opening with Vibe is a real risk.`
-              : ''
-          }`,
+          `Leaks come in three sizes, revealed when the card flips: <b>small</b> (half the Vibe pay; its burst costs no hull and only ${pct(TUNING.smallBurstLoss)} of pay), <b>medium</b> (1 hull) and <b>large</b> (1.5× pay, but <b>2 hull</b>).`,
           `Hull −1 (or −2, or none), and the room is lost.`,
-          `Everyone aboard loses <b>${pct(loss)}</b> of their unbanked pay.`,
+          `Everyone aboard loses <b>${pct(loss)}</b> of their unbanked pay (${pct(TUNING.smallBurstLoss)} for a small leak). What it cost floats up out of the room.`,
           `<b>Hazard Pay:</b> every medium or large burst raises all later pay by ${pct(haz)}. The worse it gets, the more staying is worth.`,
         ],
         stage: () => `<div class="tscene s-burst" data-k="${this.replay}">
@@ -346,19 +346,20 @@ export class Tutorial {
         kicker: 'LESSON 6 · READING THE SHIP',
         title: 'Know how much trouble you are in.',
         body: [
-          `When the hull runs out, the ship sinks. So the number that matters is how much hull the amber cards in the deck would take, compared with how much hull is left.`,
-          `The game does that sum for you. The <b>banner</b> under the top bar always says how much room there is, and it turns red when she is <b>doomed</b>: enough amber cards are waiting to sink her no matter what anyone does.`,
+          `When the hull runs out, the ship sinks. So the number that matters is how much hull the vibe-coded cards in the deck would take, compared with how much hull is left.`,
+          `The game does that sum for you. The <b>banner</b> under the top bar always says how much room there is, and it turns red when she is <b>doomed</b>: enough vibe-coded cards are waiting to sink her no matter what anyone does.`,
         ],
         points: [
-          `<b>Hull</b>: bursts she can still take.`,
-          `<b>Deck</b>: amber cards are bursts waiting to happen.`,
+          `<b>Hull</b>: points left. A medium burst takes 1, a large 2; a small one takes none, but still costs pay.`,
+          `<b>Deck</b>: the coloured cards are bursts waiting to happen, with the hull they would take between them.`,
           `<b>Next flip</b>: the chance the very next card is one of them, and the chance it costs hull (small ones only cost pay).`,
+          `<b>Before you vote</b>, hover or tab to Vibe or Engineer to preview the deck, the odds and the banner if that side wins. Each button also states your stake in dollars.`,
         ],
         stage: () => `<div class="tscene s-read">
           <div class="tbar wrap">${hull(2)}${deck(6, 1)}${risk(1 / 6)}</div>
           <div class="tlamps">
-            <div class="tlamp in" style="--d:0.2s"><b class="c-fix">CALM</b><div class="read">Vibe code can still take 1 more hull without dooming her. Medium leaks take 1, large 2, small none.</div></div>
-            <div class="tlamp in" style="--d:0.9s"><b class="c-patch">TIGHT</b><div class="read tight">One more medium or large vibe-coded leak dooms the ship. Small ones cannot hurt the hull.</div></div>
+            <div class="tlamp in" style="--d:0.2s"><b class="c-fix">CALM</b><div class="read">Vibe code can still take 1 more hull without dooming her. Medium 1, large 2, small 0 (pay only).</div></div>
+            <div class="tlamp in" style="--d:0.9s"><b class="c-patch">TIGHT</b><div class="read tight">One more medium or large vibe-coded leak dooms the ship. A small one costs pay, not hull.</div></div>
             <div class="tlamp in" style="--d:1.6s"><b class="neg">DOOMED</b><div class="read doom">DOOMED: the vibe-coded leaks in the deck will take 2 hull, and 2 is left. She will sink. Get paid, then resign before the chopper goes.</div></div>
           </div>
           <div class="tcaption">Calm, tight, doomed: the banner tells you which</div>
@@ -373,7 +374,7 @@ export class Tutorial {
         ],
         points: [
           `No chopper until a patch bursts. Then it waits.`,
-          `Resign too early and you leave money on the table. Wait too long and someone else takes the chopper.`,
+          `Resign too early and you leave money on the table. Wait too long and it leaves without you.`,
           `Bursts only cost the people <b>still aboard</b>.`,
         ],
         stage: () => `<div class="tscene s-leave" data-k="${this.replay}">
@@ -417,7 +418,7 @@ export class Tutorial {
         kicker: 'LESSON 9 · THE CAREER',
         title: 'Five voyages, each richer and leakier.',
         body: [
-          `Each voyage pays more than the last, and each starts in worse shape: the previous crew's vibe-coded leaks are <b>already in the deck</b>, amber from the first card.`,
+          `Each voyage pays more than the last, and each starts in worse shape: the previous crew's vibe-coded leaks are <b>already in the deck</b>, showing from the first card.`,
           `Money you bank carries over. Money you lose with a sunk ship does not. After voyage ${TUNING.voyages}, the richest manager wins.`,
         ],
         points: [`Keys: <kbd>1</kbd> Vibe · <kbd>2</kbd> Engineer · <kbd>3</kbd> Resign · <kbd>Space</kbd> next card · <kbd>M</kbd> sound.`, `That is everything. Good luck out there.`],

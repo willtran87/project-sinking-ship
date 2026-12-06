@@ -3812,7 +3812,7 @@ tr.me td {
 }
 
 /* --- Leak sizes: a chip just under the room's name, SMALL, MEDIUM or LARGE (revealed when its card flips). Small
-   leaks cannot hurt the hull; large ones take two hull points if their vibe code bursts. */
+   leaks cost pay, not hull (unless they grew); large ones take two hull points if their vibe code bursts. */
 .room .rsize {
   position: absolute;
   z-index: 3;

@@ -32,7 +32,7 @@ A career is five voyages. The richest manager at the end wins.
 
 ### Things worth knowing
 
-- **A vibe-coded leak can never be engineered later.** Once the vibe-coded leaks in the deck would take as much hull as she has left, the ship is certain to sink. The banner under the top bar always tells you how much more she can take. Small leaks never count: they cannot hurt the hull, so they stay worth a gamble all voyage.
+- **A vibe-coded leak can never be engineered later.** Once the vibe-coded leaks in the deck would take as much hull as she has left, the ship is certain to sink. The banner under the top bar always tells you how much more she can take. A small leak's burst costs pay, not hull, so small leaks stay worth a gamble all voyage, except as a voyage's first vibe code at 6 or 8 players, when the leak grows to medium.
 - **Hazard Pay:** every medium or large burst raises all pay by 30% for the rest of the voyage.
 - **Later voyages pay more** (up to double on the fifth). From the third, each starts with a vibe-coded leak **inherited** from the last team: its room is tagged INHERITED, and it will come back as a burst, though never among the first two cards. Knowing it is in the deck tends to make the table play safer.
 - **The chopper:** the top bar shows whether it is **NOT YET** here, **WAITING** on the pad, or **GONE**. When the ship is doomed and the chopper is waiting, everyone wants to be on it; once it has gone, a doomed ship takes everyone left down with her.

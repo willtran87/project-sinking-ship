@@ -849,8 +849,20 @@ export class App {
         }`,
       };
     }
-    if (slack === 1) return { cls: 'tight', text: 'One more medium or large vibe-coded leak dooms the ship. Small ones cannot hurt the hull.' };
-    return { cls: '', text: `Vibe code can still take ${slack - 1} more hull without dooming her. Medium leaks take 1, large 2, small none.` };
+    // At 6 and 8 the voyage's first vibe code grows the leak a size, so even a small one can cost hull.
+    const grows = v.cleanStart && v.crew.length >= TUNING.firstVibeGrowsMinCrew;
+    if (slack === 1) {
+      return {
+        cls: 'tight',
+        text: grows
+          ? 'One more medium or large vibe-coded leak dooms her. So would a small one: the first vibe code grows it.'
+          : 'One more medium or large vibe-coded leak dooms the ship. A small one costs pay, not hull.',
+      };
+    }
+    return {
+      cls: '',
+      text: `Vibe code can still take ${slack - 1} more hull without dooming her. Medium 1, large 2, small 0 (pay only).${grows ? ' First vibe code grows a size.' : ''}`,
+    };
   }
 
   private coachLine(): string {
