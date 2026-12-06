@@ -1570,7 +1570,8 @@ export class ColdOpen {
     for (let band = 0; band < 2; band++) {
       const baseOffY = band === 0 ? 276 : 244;
       const spd = band === 0 ? 0.62 : -0.44;
-      for (let x = 76; x <= 1296; x += PX * 2) {
+      // Solid 2px columns (a gap between columns read as hatching across the glass).
+      for (let x = 76; x <= 1296; x += PX) {
         // Taper gently around central peak (688) so the looming iceberg crest remains crisp
         const centerDist = Math.abs(x - 688);
         const crestMask = centerDist < 145 ? 0.32 + (centerDist / 145) * 0.68 : 1;
@@ -1580,8 +1581,9 @@ export class ColdOpen {
         const shim = 0.52 + 0.48 * Math.sin(x * 0.036 + t * 1.5 * motion + band * 2.4);
         const colH = Math.round((34 + shim * 36) / PX) * PX;
         const yBot = Math.round((baseOffY + wave) / PX) * PX;
-        const baseA = (band === 0 ? 0.13 : 0.085) * shim * crestMask;
-        if (baseA < 0.02) continue;
+        // Half the old strength: the columns are now solid, so the same light covers twice the area.
+        const baseA = (band === 0 ? 0.13 : 0.085) * shim * crestMask * 0.5;
+        if (baseA < 0.01) continue;
 
         // Bright lower emerald hem
         ctx.fillStyle = `rgba(52, 211, 153, ${(baseA * 1.55).toFixed(3)})`;
@@ -1600,19 +1602,26 @@ export class ColdOpen {
   private drawBridgeFrostAndBeads(ctx: CanvasRenderingContext2D, t: number, u: number, motion: number): void {
     const PX = 2;
     const creep = Math.round((26 + u * 14 * motion) / PX) * PX;
-    // 8 panoramic pane inner corners: [cornerX, cornerY, dirX, dirY]
+    // The glass corners, measured from the transparent window holes in sb_bridge.webp:
+    // [cornerX, cornerY, dirX, dirY], dir pointing into the glass. Each frost patch starts a few pixels
+    // behind its corner, under the frame, so it grows out of the corner instead of floating near it.
     const corners: ReadonlyArray<[number, number, number, number]> = [
-      [86, 212, 1, 1],
-      [374, 224, -1, 1],
-      [122, 478, 1, -1],
-      [456, 238, 1, 1],
-      [920, 238, -1, 1],
-      [1004, 220, 1, 1],
-      [1288, 216, -1, 1],
-      [1250, 476, -1, -1],
+      [77, 191, 1, 1],
+      [367, 233, -1, 1],
+      [132, 488, 1, -1],
+      [402, 460, -1, -1],
+      [457, 236, 1, 1],
+      [920, 237, -1, 1],
+      [1006, 235, 1, 1],
+      [1299, 191, -1, 1],
+      [973, 461, 1, -1],
+      [1244, 486, -1, -1],
     ];
+    const TUCK = 6;
 
-    for (const [cx, cy, dx, dy] of corners) {
+    for (const [cx0, cy0, dx, dy] of corners) {
+      const cx = cx0 - dx * TUCK;
+      const cy = cy0 - dy * TUCK;
       for (let oy = 0; oy < creep; oy += PX) {
         for (let ox = 0; ox < creep - oy; ox += PX) {
           const dist = ox + oy;
@@ -3699,20 +3708,37 @@ export class ColdOpen {
     // 2. Volumetric porthole beam (shifts icy moonlight -> deep cyan-teal when wave submerges porthole!)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    // The light rises from nothing at the porthole's glass (no seam across it), peaks just clear of the
+    // brass rim and fades into the cabin. Its edges are feathered by stacking slightly wider, fainter
+    // copies, so there is no hard outline on the rim or the wall.
     const shaftA = 0.05 + sheetFlash * 0.2 + waveWash * 0.08;
     const beamRgb = waveWash > 0.25 ? '34, 211, 238' : '186, 230, 253';
-    const pg = ctx.createLinearGradient(238, 340, 650, 505);
-    pg.addColorStop(0, `rgba(${beamRgb}, ${shaftA.toFixed(3)})`);
-    pg.addColorStop(0.55, `rgba(${beamRgb}, ${(shaftA * 0.38).toFixed(3)})`);
-    pg.addColorStop(1, `rgba(${beamRgb}, 0)`);
-    ctx.fillStyle = pg;
+    const FEATHER = 6;
+    for (let k = 0; k < FEATHER; k++) {
+      const spread = k * 9;
+      const a = (shaftA * 1.15) / FEATHER;
+      const pg = ctx.createLinearGradient(250, 340, 660, 500);
+      pg.addColorStop(0, `rgba(${beamRgb}, 0)`);
+      pg.addColorStop(0.16, `rgba(${beamRgb}, ${a.toFixed(4)})`);
+      pg.addColorStop(0.55, `rgba(${beamRgb}, ${(a * 0.4).toFixed(4)})`);
+      pg.addColorStop(1, `rgba(${beamRgb}, 0)`);
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.moveTo(262, 262 - spread * 0.5);
+      ctx.lineTo(665, 392 - spread);
+      ctx.lineTo(620, 576 + spread);
+      ctx.lineTo(262, 424 + spread * 0.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // The glass itself glows evenly with the outside light (a lightning flash or the wave's teal).
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(240, 244);
-    ctx.lineTo(665, 392);
-    ctx.lineTo(620, 576);
-    ctx.lineTo(240, 442);
-    ctx.closePath();
-    ctx.fill();
+    ctx.ellipse(239, 342, 58, 101, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = `rgba(${beamRgb}, ${(shaftA * 0.6).toFixed(3)})`;
+    ctx.fillRect(181, 241, 116, 202);
+    ctx.restore();
 
     // Red emergency bulkhead strobe (111, 128) + rotating crimson sweep cone
     const strobeStrength = overridden
