@@ -1,7 +1,8 @@
 import './coldOpen.css';
 import { audioContext, isMuted, sfx, toggleMute } from './sound';
+import { music } from './music';
+import { TitleParallaxBackdrop } from '../visuals/TitleParallaxBackdrop';
 
-const INTRO_SEEN_KEY = 'ss_pfl_intro_seen_v1';
 
 /** Base pixel art frame dimensions matching TitleSplashAnimator (1376 x 768). */
 const SCENE_W = 1376;
@@ -101,25 +102,21 @@ interface Bubble {
   fore: boolean;
 }
 
-/** True when the Cold Open should appear before the Title Screen on initial page load. */
+/**
+ * True when the Cold Open should appear before the Title Screen: every time the game loads (a first
+ * visit, a refresh or a new tab), unless the address asks to skip it (`?intro=0`) or goes straight
+ * to a screen (`?preview=` or `?seed=`). It opens on its "Press to board" plaque, which also offers
+ * a skip straight to the Title Screen.
+ */
 export function shouldShowColdOpen(): boolean {
   const q = new URLSearchParams(location.search);
-  if (q.get('intro') === '1') return true;
-  if (q.get('intro') === '0' || q.has('preview') || q.has('seed')) return false;
-  return localStorage.getItem(INTRO_SEEN_KEY) !== '1';
-}
-
-export function markColdOpenSeen(): void {
-  try {
-    localStorage.setItem(INTRO_SEEN_KEY, '1');
-  } catch {
-    /* ignore private browsing quota errors */
-  }
+  return !(q.get('intro') === '0' || q.has('preview') || q.has('seed'));
 }
 
 /**
  * Cinematic 3-Scene Multi-Layered Cold Open ("The Keynote vs. The Keel"):
- *  - Mode 'gate': riveted brass archive plaque ("▶ PRESS TO BOARD") unlocking WebAudio on first visit
+ *  - Mode 'gate': riveted brass archive plaque ("▶ PRESS TO BOARD"), shown every time the opening is
+ *    shown (first visit or a replay), which also unlocks WebAudio
  *  - Mode 'playing': 3 multi-plane 1376x768 pixel-art scenes + live 60fps Canvas FX & procedural score
  *  - Handoff: lightning flash whites out Scene 3 and reveals TitleScreen's live chopper crane-down (Beat 4)
  */
@@ -131,6 +128,12 @@ export class ColdOpen {
   private lastNow = 0;
   private elapsed = 0;
   private gateTime = 0;
+  /** The gate's sea and sky (the title's own, without the distress flare). */
+  private gateSea = (() => {
+    const sea = new TitleParallaxBackdrop();
+    sea.showFlare = false;
+    return sea;
+  })();
   private currentSceneIdx = -1;
   private reducedMotion = false;
 
@@ -146,6 +149,8 @@ export class ColdOpen {
   /** Extracted steering wheel central AI lens + bezel ring recolored for crimson impact & amber alert. */
   private sbWheelRedHub: HTMLCanvasElement | null = null;
   private sbWheelAmberHub: HTMLCanvasElement | null = null;
+  /** Half-res (688x384 = exact 2x2 pixel grid) offscreen buffer for floodwater-masked specular reflections. */
+  private s3ReflCanvas: HTMLCanvasElement | null = null;
 
   // Scene 1 FX state
   private confetti: ConfettiPiece[] = [];
@@ -313,22 +318,23 @@ export class ColdOpen {
     this.sbWheelAmberHub = makeTinted('amber');
   }
 
-  /** Show the Cold Open (`skipGate = true` when replaying from the Title Screen's 🎬 Intro button). */
-  public show(skipGate = false): void {
+  /**
+   * Show the Cold Open. It always opens on its "Press to board" plaque, on a first visit and when
+   * replayed from the Title Screen's 🎬 Intro button alike, and plays when that is pressed.
+   */
+  public show(): void {
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     this.preloadAssets();
     this.stopAudio();
     this.rootEl.classList.remove('hidden', 'flash-handoff');
-
-    if (skipGate) {
-      this.beginPlayback();
-    } else {
-      this.mode = 'gate';
-      this.gateTime = 0;
-      this.renderGateDom();
-      this.syncCanvasSize();
-      this.startLoop();
-    }
+    this.mode = 'gate';
+    this.gateTime = 0;
+    this.renderGateDom();
+    this.syncCanvasSize();
+    this.startLoop();
+    // A calm lullaby while the gate waits (heard once the browser allows sound: after any click or
+    // key press, so straight away on a replay from the Title Screen).
+    music.play('gate');
   }
 
   public hide(): void {
@@ -341,6 +347,8 @@ export class ColdOpen {
   }
 
   private beginPlayback(): void {
+    // The opening has its own score.
+    music.stop();
     this.mode = 'playing';
     this.elapsed = 0;
     this.currentSceneIdx = -1;
@@ -354,7 +362,6 @@ export class ColdOpen {
   private skip(): void {
     if (this.mode === 'hidden' || this.mode === 'handoff') return;
     sfx.click();
-    markColdOpenSeen();
     this.hide();
     this.onComplete('skip');
   }
@@ -362,7 +369,6 @@ export class ColdOpen {
   private triggerLightningHandoff(): void {
     if (this.mode === 'handoff') return;
     this.mode = 'handoff';
-    markColdOpenSeen();
     this.stopAudio();
     // Play crisp thunderclap as lightning bridges Scene 3 into TitleScreen's hovering chopper!
     this.playThunderBridge();
@@ -639,7 +645,7 @@ export class ColdOpen {
 
       if (this.mode === 'gate') {
         this.gateTime += dt;
-        this.drawGateBackdrop(this.gateTime);
+        this.drawGateBackdrop(this.gateTime, dt);
       } else if (this.mode === 'playing') {
         this.elapsed += dt;
         if (this.elapsed >= TOTAL_DUR) {
@@ -661,39 +667,33 @@ export class ColdOpen {
     }
   }
 
-  private drawGateBackdrop(t: number): void {
+  /**
+   * The gate's backdrop: the game's own night at sea (moon, aurora, clouds, icebergs and rolling
+   * waves), calm and clear: no rain, lightning, flare or ship.
+   */
+  private drawGateBackdrop(t: number, dt: number): void {
     const ctx = this.canvas.getContext('2d');
     if (!ctx) return;
     const w = this.canvas.width;
     const h = this.canvas.height;
+    const dpr = Math.min(2.25, Math.max(1, window.devicePixelRatio || 1));
+    const cssW = w / dpr;
+    const cssH = h / dpr;
+    // The painted scene is 1376 x 768. Fill the window, keeping the sea along the bottom edge.
+    const scale = Math.max(cssW / 1376, cssH / 768);
+    const offX = (cssW - 1376 * scale) / 2;
+    const offY = cssH - 768 * scale;
+    const sea = this.gateSea;
+    sea.setExtents(-offX / scale - 40, -offY / scale - 40, (cssW - offX) / scale + 40);
+    const tr = sea.stepAndComputeTransform(t, dt);
+
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#030712');
-    grad.addColorStop(0.65, '#07142b');
-    grad.addColorStop(1, '#0c2348');
-    ctx.fillStyle = grad;
+    ctx.fillStyle = '#040814';
     ctx.fillRect(0, 0, w, h);
-
-    // Subtle pixel stars & gentle horizon moon-glint ribbons
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
-    for (let i = 0; i < 42; i++) {
-      const sx = ((i * 311) % 997) * (w / 997);
-      const sy = ((i * 173) % 600) * (h * 0.62 / 600);
-      const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * 1.4 + i));
-      ctx.globalAlpha = tw * 0.65;
-      ctx.fillRect(Math.round(sx), Math.round(sy), 3, 3);
-    }
-    ctx.globalAlpha = 1;
-
-    const seaTop = Math.round(h * 0.72);
-    for (let r = 0; r < 12; r++) {
-      const ry = seaTop + r * Math.round((h - seaTop) / 12);
-      const waveX = Math.sin(t * 1.1 + r * 0.7) * 28;
-      ctx.fillStyle = r % 2 === 0 ? 'rgba(56, 189, 248, 0.09)' : 'rgba(14, 116, 144, 0.12)';
-      ctx.fillRect(Math.round(w * 0.25 + waveX), ry, Math.round(w * 0.5), 3);
-    }
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * offX, dpr * offY);
+    ctx.imageSmoothingEnabled = false;
+    sea.drawBackgroundAndBehindShipOcean(ctx, t, tr);
+    sea.drawHullContactAndForegroundWaves(ctx, t, tr, false);
   }
 
   private drawPlayingScene(rawT: number, dt: number): void {
@@ -1786,7 +1786,7 @@ export class ColdOpen {
     const cy = 334;
     const hw = 148;
     const hh = 86;
-    const col = grazed ? '#fbbf24' : '#38bdf8';
+    const col = grazed ? '#fbbf24' : '#4ade80';
 
     ctx.save();
     ctx.strokeStyle = col;
@@ -3136,48 +3136,65 @@ export class ColdOpen {
     sheetFlash: number,
     motion: number,
   ): void {
-    const PX = 2;
+    const cw = SCENE_W >> 1; // 688 -> 1px here = exact 2x2 screen texel grid
+    const ch = SCENE_H >> 1; // 384
+    if (!this.s3ReflCanvas) {
+      this.s3ReflCanvas = document.createElement('canvas');
+      this.s3ReflCanvas.width = cw;
+      this.s3ReflCanvas.height = ch;
+    }
+    const rctx = this.s3ReflCanvas.getContext('2d');
+    if (!rctx) return;
 
-    // Ripple-distorted Klaxon & Projector Chart Specular Reflections on the rising floodwater (#13)
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    rctx.globalCompositeOperation = 'source-over';
+    rctx.clearRect(0, 0, cw, ch);
+    rctx.imageSmoothingEnabled = false;
+
     const reflSources: ReadonlyArray<[number, number, string, number]> = [
       [236, 118, '239, 68, 68', klaxonAlpha * 2.4], // Left crimson klaxon reflection
       [608, 92, '74, 222, 128', 0.22], // Green VIBE BONUS chart reflection
       [748, 86, '248, 113, 113', 0.24], // Red BUOYANCY chart reflection
       [1086, 124, '239, 68, 68', klaxonAlpha * 2.5], // Right crimson klaxon reflection
     ];
+
     if (sheetFlash > 0) {
-      // Bright icy porthole reflection column during lightning strikes
       for (let r = 0; r < 11; r++) {
         const rx = 1090 + Math.sin(t * 7 + r * 1.3) * 22 * motion;
         const ry = this.floodCrestAt(rx, surgeY, sloshX) + 18 + r * 14;
         if (ry > SCENE_H + 16) continue;
         const rw = Math.max(16, 68 - r * 4);
-        ctx.fillStyle = `rgba(224, 242, 254, ${(sheetFlash * (0.48 - r * 0.035)).toFixed(3)})`;
-        ctx.fillRect(Math.round((rx - rw * 0.5) / PX) * PX, Math.round(ry / PX) * PX, Math.round(rw / PX) * PX, PX * 2);
+        rctx.fillStyle = `rgba(224, 242, 254, ${(sheetFlash * (0.48 - r * 0.035)).toFixed(3)})`;
+        rctx.fillRect(Math.round((rx - rw * 0.5) * 0.5), Math.round(ry * 0.5), Math.round(rw * 0.5), 2);
       }
     }
 
     for (let s = 0; s < reflSources.length; s++) {
       const [cx, baseW, rgb, strength] = reflSources[s];
-      for (let r = 0; r < 10; r++) {
-        const wig = Math.sin(t * 4.8 * motion + r * 1.15 + s * 2) * (10 + r * 2.2) * motion;
+      for (let r = 0; r < 12; r++) {
+        const wig = Math.sin(t * 3.8 * motion + r * 1.15 + s * 2) * (10 + r * 2.2) * motion;
         const rx = cx + wig;
-        const ry = this.floodCrestAt(rx, surgeY, sloshX) + 14 + r * 13;
+        const ry = this.floodCrestAt(rx, surgeY, sloshX) + 8 + r * 13;
         if (ry > SCENE_H + 16) continue;
-        const rw = Math.max(14, baseW - r * 7 + Math.cos(t * 3.5 + r) * 12 * motion);
-        const a = Math.max(0, strength * (1 - r / 10.5));
+        const rw = Math.max(14, baseW - r * 6 + Math.cos(t * 2.8 + r) * 12 * motion);
+        const a = Math.max(0, strength * (1 - r / 12.5));
         if (a <= 0.015) continue;
-        ctx.fillStyle = `rgba(${rgb}, ${a.toFixed(3)})`;
-        ctx.fillRect(
-          Math.round((rx - rw * 0.5) / PX) * PX,
-          Math.round(ry / PX) * PX,
-          Math.round(rw / PX) * PX,
-          PX * 2,
-        );
+        rctx.fillStyle = `rgba(${rgb}, ${a.toFixed(3)})`;
+        rctx.fillRect(Math.round((rx - rw * 0.5) * 0.5), Math.round(ry * 0.5), Math.round(rw * 0.5), 2);
       }
     }
+
+    // Mask strictly to s3_flood's exact opaque water silhouette (plus 8px below the white foam lip)
+    // so zero reflection pixels can ever appear outside the water layer!
+    const fx = (sloshX - 18) * 0.5;
+    const fw = (SCENE_W + 36) * 0.5;
+    rctx.globalCompositeOperation = 'destination-in';
+    rctx.drawImage(this.imgs.s3_flood, fx, surgeY * 0.5, fw, ch);
+    rctx.drawImage(this.imgs.s3_flood, fx, (surgeY + 8) * 0.5, fw, ch);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.s3ReflCanvas, 0, 0, SCENE_W, SCENE_H);
     ctx.restore();
   }
 
