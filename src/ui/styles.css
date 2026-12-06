@@ -2873,11 +2873,17 @@ tr.me td {
   .flyby .trotor { width: 28px; height: 28px; left: calc(95.5% - 14px); top: calc(43% - 14px); }
 }
 
-/* A rotation of choppers: one for each manager who resigned, taking turns to cross. */
-.flyby.of2, .flyby.of3, .flyby.of4 { animation-timing-function: linear; animation-delay: calc(var(--k) * 6.5s); animation-fill-mode: backwards; }
+/* A rotation of choppers: one for each manager who resigned, taking turns to cross (each gets 6.5s
+   of an N x 6.5s loop). Up to eight at a full table; without a turn, they would all cross at once,
+   stacked, with their name tags piled on top of each other. */
+.flyby.of2, .flyby.of3, .flyby.of4, .flyby.of5, .flyby.of6, .flyby.of7, .flyby.of8 { animation-timing-function: linear; animation-delay: calc(var(--k) * 6.5s); animation-fill-mode: backwards; }
 .flyby.of2 { animation-name: flyTurn2; animation-duration: 13s; }
 .flyby.of3 { animation-name: flyTurn3; animation-duration: 19.5s; }
 .flyby.of4 { animation-name: flyTurn4; animation-duration: 26s; }
+.flyby.of5 { animation-name: flyTurn5; animation-duration: 32.5s; }
+.flyby.of6 { animation-name: flyTurn6; animation-duration: 39s; }
+.flyby.of7 { animation-name: flyTurn7; animation-duration: 45.5s; }
+.flyby.of8 { animation-name: flyTurn8; animation-duration: 52s; }
 
 .flyname {
   position: absolute;
@@ -2910,6 +2916,30 @@ tr.me td {
   0% { transform: translate(0, 30px) rotate(-7deg); }
   11.25% { transform: translate(calc(-55vw - 200px), -18px) rotate(-5deg); }
   25.00%, 100% { transform: translate(calc(-100vw - 720px), 10px) rotate(-8deg); }
+}
+
+@keyframes flyTurn5 {
+  0% { transform: translate(0, 30px) rotate(-7deg); }
+  9.000% { transform: translate(calc(-55vw - 200px), -18px) rotate(-5deg); }
+  20.000%, 100% { transform: translate(calc(-100vw - 720px), 10px) rotate(-8deg); }
+}
+
+@keyframes flyTurn6 {
+  0% { transform: translate(0, 30px) rotate(-7deg); }
+  7.500% { transform: translate(calc(-55vw - 200px), -18px) rotate(-5deg); }
+  16.667%, 100% { transform: translate(calc(-100vw - 720px), 10px) rotate(-8deg); }
+}
+
+@keyframes flyTurn7 {
+  0% { transform: translate(0, 30px) rotate(-7deg); }
+  6.429% { transform: translate(calc(-55vw - 200px), -18px) rotate(-5deg); }
+  14.286%, 100% { transform: translate(calc(-100vw - 720px), 10px) rotate(-8deg); }
+}
+
+@keyframes flyTurn8 {
+  0% { transform: translate(0, 30px) rotate(-7deg); }
+  5.625% { transform: translate(calc(-55vw - 200px), -18px) rotate(-5deg); }
+  12.500%, 100% { transform: translate(calc(-100vw - 720px), 10px) rotate(-8deg); }
 }
 
 /* The name rides under the tail boom, clear of the summary sheet below. */
