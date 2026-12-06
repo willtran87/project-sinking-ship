@@ -23,6 +23,7 @@ import { roomArt } from './assets';
 import { Tutorial } from './tutorial';
 import { isWiping, waveWipe } from './wipe';
 import { isMuted, sfx, toggleMute } from './sound';
+import { ColdOpen, shouldShowColdOpen } from './coldOpen';
 import { TitleScreen, savedCrewSize } from './title';
 
 type Phase = 'title' | 'tutorial' | 'choose' | 'reveal' | 'watch' | 'summary' | 'final';
@@ -122,6 +123,7 @@ export class App {
   /** True for the first render of a voyage, so the screen assembles itself once. */
   private arriving = false;
   private title: TitleScreen;
+  private coldOpen: ColdOpen;
   private sea = new SeaBackdrop();
   private tutorial!: Tutorial;
   private endScene = new EndScene();
@@ -161,6 +163,15 @@ export class App {
         return s.careers ? `Careers ${s.careers} · Wins ${s.wins} · Best ${money(s.bestK)}` : 'No careers played yet';
       },
       (id) => this.showTutorial(id),
+      () => {
+        music.stop();
+        this.coldOpen.show(true);
+      },
+    );
+    this.coldOpen = new ColdOpen(
+      document.body,
+      (kind) => this.showTitle(kind === 'handoff'),
+      () => music.refresh(),
     );
     this.tutorial = new Tutorial(
       document.body,
@@ -168,7 +179,10 @@ export class App {
       () => waveWipe(() => this.showTitle()),
       () => waveWipe(() => this.startCareer(this.me), `VOYAGE 1 OF ${TUNING.voyages}`, VOYAGE_LINE[0]),
     );
-    if (!this.previewFromUrl()) this.showTitle();
+    if (!this.previewFromUrl()) {
+      if (shouldShowColdOpen()) this.coldOpen.show(false);
+      else this.showTitle();
+    }
   }
 
   /**
@@ -209,14 +223,14 @@ export class App {
     this.tutorial.show();
   }
 
-  private showTitle(): void {
+  private showTitle(fromColdOpen = false): void {
     clearTimeout(this.timer);
     this.tutorial.hide();
     this.sea.stop();
     this.root.classList.remove('in-game');
     this.phase = 'title';
     this.root.innerHTML = '';
-    this.title.show();
+    this.title.show({ fromColdOpen });
   }
 
   private startCareer(me: ManagerId): void {

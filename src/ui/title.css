@@ -781,8 +781,24 @@
   .ts-overlay.intro::after,
   .ts-overlay.intro .ts-logo-lockup,
   .ts-overlay.intro .ts-roster-box,
-  .ts-overlay.intro .ts-menu-stack { animation: none; }
+  .ts-overlay.intro .ts-menu-stack,
+  .ts-overlay.crane-intro .ts-logo-lockup,
+  .ts-overlay.crane-intro .ts-roster-box,
+  .ts-overlay.crane-intro .ts-menu-stack,
+  .ts-overlay.crane-intro .ts-top-utils,
+  .ts-overlay.crane-intro .ts-ticker-bar { animation: none; }
   .ts-overlay.intro::after { display: none; }
+}
+
+/* Handoff from Cold Open lightning cut: keep sky unobstructed while camera cranes down from chopper. */
+.ts-overlay.crane-intro .ts-logo-lockup {
+  animation: tsPlateDrop 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) 1.5s backwards;
+}
+.ts-overlay.crane-intro .ts-roster-box,
+.ts-overlay.crane-intro .ts-menu-stack,
+.ts-overlay.crane-intro .ts-top-utils,
+.ts-overlay.crane-intro .ts-ticker-bar {
+  animation: tsMenuRise 0.5s ease-out 2.05s backwards;
 }
 
 /* On the fixed design frame the menu has one size; title.ts scales it with the window. */

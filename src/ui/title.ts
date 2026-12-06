@@ -52,12 +52,15 @@ export class TitleScreen {
   private artOnly = false;
   private launching = false;
   private intro = false;
+  private craneIntro = false;
+  private introTimers: number[] = [];
 
   constructor(
     parent: HTMLElement,
     private onStart: (id: ManagerId, crewSize: CrewSize) => void,
     private recordLine: () => string,
     private onTutorial: (id: ManagerId) => void = () => undefined,
+    private onReplayIntro: () => void = () => undefined,
   ) {
     const saved = localStorage.getItem(PICK_KEY) as ManagerId | null;
     this.selectedId = saved && MANAGER_IDS.includes(saved) ? saved : 'justin';
@@ -81,17 +84,30 @@ export class TitleScreen {
     return !this.rootEl.classList.contains('hidden');
   }
 
-  show(): void {
+  private clearIntroTimers(): void {
+    while (this.introTimers.length) window.clearTimeout(this.introTimers.pop());
+  }
+
+  show(opts?: { fromColdOpen?: boolean }): void {
+    this.clearIntroTimers();
     this.artOnly = false;
     this.launching = false;
-    this.rootEl.classList.remove('hidden', 'launching-dive');
-    // Opening moment: fade up from black, then the logo plate drops into place.
-    this.intro = true;
-    window.setTimeout(() => soundAllowed() && sfx.clang(), 1250);
-    window.setTimeout(() => {
-      this.intro = false;
-      this.rootEl.classList.remove('intro');
-    }, 2700);
+    this.rootEl.classList.remove('hidden', 'launching-dive', 'intro', 'crane-intro');
+
+    const fromColdOpen = Boolean(opts?.fromColdOpen);
+    this.intro = !fromColdOpen;
+    this.craneIntro = fromColdOpen;
+    const clangDelay = fromColdOpen ? 1920 : 1250;
+    const clearDelay = fromColdOpen ? 3100 : 2700;
+
+    this.introTimers.push(window.setTimeout(() => this.visible && soundAllowed() && sfx.clang(), clangDelay));
+    this.introTimers.push(
+      window.setTimeout(() => {
+        this.intro = false;
+        this.craneIntro = false;
+        this.rootEl.classList.remove('intro', 'crane-intro');
+      }, clearDelay),
+    );
     ambience.muted = isMuted();
     ambience.startTitleAmbience();
     music.play('title');
@@ -105,15 +121,19 @@ export class TitleScreen {
     // Thunder follows each lightning strike after a beat, as it would from a distance.
     this.animator.onLightning = () => window.setTimeout(() => titleAudio.thunder(), 900);
     this.render();
+    if (fromColdOpen) this.animator.playChopperCraneIn(2.35);
   }
 
   hide(): void {
+    this.clearIntroTimers();
     ambience.stopTitleAmbience();
     titleAudio.stop();
     this.animator.stop();
     this.launching = false;
+    this.intro = false;
+    this.craneIntro = false;
     this.rootEl.classList.add('hidden');
-    this.rootEl.classList.remove('launching-dive');
+    this.rootEl.classList.remove('launching-dive', 'intro', 'crane-intro');
     this.rootEl.innerHTML = '';
   }
 
@@ -263,7 +283,7 @@ export class TitleScreen {
     }
 
     const mode = this.artOnly ? 'mode-art' : 'mode-splash';
-    this.rootEl.className = `ts-overlay ${mode}${this.launching ? ' launching-dive' : ''}${this.intro ? ' intro' : ''}`;
+    this.rootEl.className = `ts-overlay ${mode}${this.launching ? ' launching-dive' : ''}${this.intro ? ' intro' : ''}${this.craneIntro ? ' crane-intro' : ''}`;
     const ticker = [...TICKER, ...TICKER]
       .map((t) => `<span class="ts-tick-item">${t}</span><span class="ts-tick-sep">◆</span>`)
       .join('');
@@ -273,6 +293,7 @@ export class TitleScreen {
         this.artOnly
           ? ''
           : `<div class="ts-top-utils">
+              <button class="ts-util-pill" id="ts-btn-intro" title="Replay the opening sequence">🎬 Intro</button>
               <button class="ts-util-pill" id="ts-btn-art" title="Hide the menu and watch the scene">🖼 Live Scene</button>
               <button class="ts-util-pill ${isMuted() ? 'muted' : ''}" id="ts-btn-mute">${isMuted() ? '🔇 Muted' : '🔊 Audio'}</button>
             </div>`
@@ -323,6 +344,12 @@ export class TitleScreen {
     }
     this.rootEl.onclick = null;
 
+    on('ts-btn-intro', (e) => {
+      e.stopPropagation();
+      sfx.click();
+      this.hide();
+      this.onReplayIntro();
+    });
     on('ts-btn-art', (e) => {
       e.stopPropagation();
       sfx.click();

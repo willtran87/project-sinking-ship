@@ -764,6 +764,10 @@ export class TitleSplashAnimator {
   private launchDiveProgress = 0;
   private launchDiveDoneCb: (() => void) | null = null;
 
+  private craneInActive = false;
+  private craneInProgress = 1;
+  private craneInDuration = 2.35;
+
   private wisps: VaporWisp[] = [];
   private emitAccum = 0;
 
@@ -1174,6 +1178,21 @@ export class TitleSplashAnimator {
     this.launchDiveDoneCb = onComplete;
   }
 
+  /**
+   * Beat 4 of the Cold Open: starts framed high on the hovering extraction chopper and crescent moon,
+   * then smoothly cranes down onto the listing deck over `durationSec`.
+   */
+  public playChopperCraneIn(durationSec = 2.35): void {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      this.craneInActive = false;
+      this.craneInProgress = 1;
+      return;
+    }
+    this.craneInActive = true;
+    this.craneInProgress = 0;
+    this.craneInDuration = Math.max(0.4, durationSec);
+  }
+
   private answerBack(speaker: ManagerId): void {
     const from = this.actors[speaker];
     if (!from) return;
@@ -1364,9 +1383,9 @@ export class TitleSplashAnimator {
       }
     }
     this.parallax.setExtents(
-      -this.viewOffsetX / this.viewScale - 40,
-      -this.viewOffsetY / this.viewScale - 40,
-      (cssW - this.viewOffsetX) / this.viewScale + 40,
+      -this.viewOffsetX / this.viewScale - (this.craneInActive ? 320 : 40),
+      Math.min(-this.viewOffsetY / this.viewScale - 40, this.craneInActive ? -360 : -70),
+      (cssW - this.viewOffsetX) / this.viewScale + (this.craneInActive ? 320 : 40),
     );
 
     const fbW = Math.round(cssW * dpr);
@@ -1387,6 +1406,11 @@ export class TitleSplashAnimator {
     const spotEase = Math.min(1, dt * 8.0);
     this.spotlightCurrX += (desiredSpotX - this.spotlightCurrX) * spotEase;
     this.spotlightCurrY += (desiredSpotY - this.spotlightCurrY) * spotEase;
+
+    if (this.craneInActive) {
+      this.craneInProgress = Math.min(1, this.craneInProgress + dt / this.craneInDuration);
+      if (this.craneInProgress >= 1) this.craneInActive = false;
+    }
 
     if (this.launchDiveActive) {
       this.launchDiveProgress = Math.min(1, this.launchDiveProgress + dt / 0.58);
@@ -1569,6 +1593,18 @@ export class TitleSplashAnimator {
     ctx.scale(dpr, dpr);
     ctx.translate(this.viewOffsetX, this.viewOffsetY);
     ctx.scale(this.viewScale, this.viewScale);
+
+    if (this.craneInActive && this.craneInProgress < 1) {
+      const u = this.craneInProgress;
+      const ease = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      const rem = 1 - ease;
+      const zoom = 1 + rem * 0.56;
+      const focusX = 1045;
+      const focusY = 128;
+      ctx.translate(focusX - rem * 185, focusY + rem * 225);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-focusX, -focusY);
+    }
 
     if (this.launchDiveActive && this.launchDiveProgress > 0) {
       const u = this.launchDiveProgress;
