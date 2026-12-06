@@ -945,7 +945,8 @@ tr.me td {
   background: linear-gradient(180deg, #2a3558 0%, #1a2342 22%, #0f1730 100%);
   border: 3px solid #6b7aa6;
   border-top: 0;
-  border-radius: 6px 6px 150px 34px / 6px 6px 78px 34px;
+  /* Top corners match the deck planks laid over them (10px stern, 26px bow). */
+  border-radius: 10px 26px 150px 34px / 10px 26px 78px 34px;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6), inset 0 -12px 0 #7f1d1d, inset 0 -15px 0 #e2e8f0;
   overflow: visible;
 }
@@ -1062,6 +1063,17 @@ tr.me td {
   border-radius: 6px;
   border-color: #3b4a78;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 22px rgba(0, 0, 0, 0.55);
+}
+
+/* The bow-side bottom room follows the hull's curve (150px x 78px, less the 15px side and 19px bottom
+   between the hull's edge and the rooms), so its corner does not poke out past the waterline. */
+.rooms > .room:last-child {
+  border-bottom-right-radius: 135px 59px;
+}
+
+/* Likewise the stern-side bottom room, in the hull's 34px stern corner. */
+.rooms > .room:nth-last-child(3) {
+  border-bottom-left-radius: 19px 15px;
 }
 
 .rname {

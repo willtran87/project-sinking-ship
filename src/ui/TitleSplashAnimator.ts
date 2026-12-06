@@ -1296,7 +1296,8 @@ export class TitleSplashAnimator {
     if (this.inspectArtOnly) {
       this.viewScale = Math.min(cssW / imgW, cssH / imgH);
       this.viewOffsetX = Math.round((cssW - imgW * this.viewScale) * 0.5);
-      this.viewOffsetY = Math.round((cssH - imgH * this.viewScale) * 0.5);
+      // Anchored to the bottom, so the waves meet the bottom edge; a taller window gets more sky.
+      this.viewOffsetY = Math.round(cssH - imgH * this.viewScale);
     } else {
       const frame = titleFrame(cssW, cssH);
       if (frame.fixed) {
