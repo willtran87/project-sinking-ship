@@ -3272,9 +3272,9 @@ tr.me td {
 /* The chopper does not go down with her: it lifts clear. */
 .ship.sinking .heli { animation: flee 1.5s ease-in 0.3s forwards; }
 
-/* Before she goes under, the rooms lose everything that makes them boxes: names, status tags, tape,
-   welds, water effects, outlines and inner shadows fade away, so the hull sinks as one shape. The sink
-   itself (and what follows it) waits for that. */
+/* Before she goes under, the rooms lose their labels: names, status tags, tape, welds and water
+   effects fade away, and the status colours on their frames settle back to plain steel. The frames
+   themselves stay, so they still look like rooms. The sink (and what follows it) waits for that. */
 .ship.sinking .rname,
 .ship.sinking .rtag,
 .ship.sinking .tape,
@@ -3287,24 +3287,15 @@ tr.me td {
 }
 
 .ship.sinking .room {
-  animation: boxAway 0.6s ease-out forwards;
+  animation: statusAway 0.6s ease-out forwards;
 }
 
 @keyframes fadeAway {
   to { opacity: 0; }
 }
 
-/* The rooms close up into one picture: no gaps between them and no rounded corners. */
-.ship.sinking .rooms {
-  animation: gapAway 0.6s ease-out forwards;
-}
-
-@keyframes boxAway {
-  to { border-color: transparent; border-width: 0; box-shadow: none; outline-color: transparent; border-radius: 0; }
-}
-
-@keyframes gapAway {
-  to { gap: 0; }
+@keyframes statusAway {
+  to { border-color: #3b4a78; outline-color: transparent; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3313,8 +3304,7 @@ tr.me td {
     animation: none;
     opacity: 0;
   }
-  .ship.sinking .room { animation: none; border-color: transparent; border-width: 0; box-shadow: none; outline-color: transparent; border-radius: 0; }
-  .ship.sinking .rooms { animation: none; gap: 0; }
+  .ship.sinking .room { animation: none; border-color: #3b4a78; outline-color: transparent; }
 }
 
 .ship.sinking { animation-delay: 0.7s; animation-fill-mode: both; }
