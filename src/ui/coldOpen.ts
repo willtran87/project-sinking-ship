@@ -206,7 +206,6 @@ export class ColdOpen {
       's2_abyss',
       's2_hull',
       's2_girders',
-      's2_flute',
       's3_storm',
       's3_room',
       's3_flood',
@@ -2333,17 +2332,12 @@ export class ColdOpen {
       this.drawScene2HullCausticMesh(ctx, t, motion);
     }
 
-    // 2a-ter. Tumbling Pixel Champagne Flute (`s2_flute.webp`) & Ray-Lit Drifting Confetti in the open water!
-    if (this.loaded.s2_flute) {
-      const fluteX = 1246 + Math.sin(t * 1.3) * 12 * motion;
+    // 2a-ter. Clean 2x2-Grid Pixel-Art Tumbling Champagne Flute & Ray-Lit Drifting Confetti in the open water!
+    {
+      const fluteX = 1246 + Math.sin(t * 1.1) * 12 * motion;
       const fluteY = 205 + u * 165 * (0.35 + 0.65 * motion);
-      ctx.save();
-      ctx.translate(Math.round(fluteX), Math.round(fluteY));
-      ctx.rotate(t * 0.55 * motion);
-      ctx.imageSmoothingEnabled = false;
-      const fImg = this.imgs.s2_flute;
-      ctx.drawImage(fImg, Math.round(-fImg.naturalWidth * 0.5), Math.round(-fImg.naturalHeight * 0.5));
-      ctx.restore();
+      const fluteAngle = 0.72 + t * 0.38 * motion;
+      this.drawHiresChampagneFlute(ctx, fluteX, fluteY, fluteAngle, t, motion);
 
       // Tiny sinking confetti flecks brightening as they cross abyssal god-rays (#10)
       const fleckCols = ['#38bdf8', '#fb923c', '#fde047', '#f472b6'];
@@ -2514,6 +2508,121 @@ export class ColdOpen {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.s2CausticCanvas, 0, 0, SCENE_W, SCENE_H);
     ctx.restore();
+  }
+
+  /**
+   * Artifact-free 2x2-pixel crystal champagne flute locked to the screen's 2px grid at any tumble angle
+   * (replaces the noisy s2_flute.webp cutout that carried stray diagonal sun-ray stripes).
+   */
+  private drawHiresChampagneFlute(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    angleRad: number,
+    t: number,
+    motion: number,
+  ): void {
+    const PX = 2;
+    const ca = Math.cos(angleRad);
+    const sa = Math.sin(angleRad);
+    const gxC = Math.round(cx / PX);
+    const gyC = Math.round(cy / PX);
+    const span = 24;
+    const cells = new Map<number, string>();
+
+    for (let gy = gyC - span; gy <= gyC + span; gy++) {
+      for (let gx = gxC - span; gx <= gxC + span; gx++) {
+        const wx = (gx + 0.5) * PX - cx;
+        const wy = (gy + 0.5) * PX - cy;
+        const u = (wx * ca + wy * sa) / PX;
+        const v = (-wx * sa + wy * ca) / PX;
+
+        if (v < -18 || v > 17.4) continue;
+
+        let hw: number;
+        if (v <= 2) {
+          // Tapered tulip crystal bowl (v = -18 rim down to v = +2 stem collar)
+          hw = 1.3 + 4.9 * Math.sin(((2 - v) / 20) * Math.PI * 0.62);
+        } else if (v < 14.6) {
+          // Slender stem + subtle collar/base flare
+          hw = v < 3.4 || v > 13.4 ? 1.65 : 1.05;
+        } else {
+          // Elliptical crystal foot disc
+          const nv = (v - 16.0) / 1.45;
+          if (Math.abs(nv) > 1) continue;
+          hw = 5.8 * Math.sqrt(1 - nv * nv);
+        }
+
+        if (Math.abs(u) > hw) continue;
+
+        const key = gy * 2048 + gx;
+        const normU = u / Math.max(1, hw);
+        const dither = ((gx + gy) & 1) === 0;
+
+        if (v > 2) {
+          // Stem & foot crystal shading
+          cells.set(key, normU < 0 ? '#e0f2fe' : '#7dd3fc');
+          continue;
+        }
+
+        // Rim lip & outer crystal wall
+        if (v < -16.7 || v > 0.7 || Math.abs(u) > hw - 1.15) {
+          cells.set(key, normU < 0.15 ? '#e0f2fe' : '#7dd3fc');
+          continue;
+        }
+
+        // Left crystal specular glint ribbon
+        if (normU > -0.7 && normU < -0.35 && v > -15.5 && v < -1.2) {
+          cells.set(key, '#ffffff');
+          continue;
+        }
+
+        // Residual golden champagne sloshing in the lower half of the bowl
+        const meniscus = -6.2 + Math.sin(angleRad) * u * 0.35;
+        if (v >= meniscus) {
+          if (v < meniscus + 1.3) {
+            cells.set(key, '#fef9c3');
+          } else {
+            cells.set(key, normU < -0.15 ? '#fde047' : dither ? '#eab308' : '#ca8a04');
+          }
+        } else {
+          // Translucent crystal interior letting abyssal water & sun-rays show through
+          cells.set(key, 'rgba(125, 211, 252, 0.36)');
+        }
+      }
+    }
+
+    // Crisp 2px dark abyssal outline around the entire glass silhouette
+    ctx.fillStyle = '#051626';
+    for (const key of cells.keys()) {
+      const gx = key % 2048;
+      const gy = Math.floor(key / 2048);
+      for (const [dx, dy] of [
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+        [0, 1],
+      ]) {
+        const nk = (gy + dy) * 2048 + (gx + dx);
+        if (!cells.has(nk)) ctx.fillRect((gx + dx) * PX, (gy + dy) * PX, PX, PX);
+      }
+    }
+
+    for (const [key, col] of cells.entries()) {
+      ctx.fillStyle = col;
+      ctx.fillRect((key % 2048) * PX, Math.floor(key / 2048) * PX, PX, PX);
+    }
+
+    // Tiny effervescent 2x2 bubbles escaping upward from the open flute rim
+    const rimX = cx + sa * 36;
+    const rimY = cy - ca * 36;
+    for (let b = 0; b < 3; b++) {
+      const age = ((t * 0.85 * (0.3 + 0.7 * motion) + b * 0.33) % 1);
+      const bx = rimX + Math.sin(t * 3 + b * 2) * 4 - b * 2;
+      const by = rimY - age * 28;
+      ctx.fillStyle = `rgba(224, 242, 254, ${((1 - age) * 0.8).toFixed(3)})`;
+      ctx.fillRect(Math.round(bx / PX) * PX, Math.round(by / PX) * PX, PX, PX);
+    }
   }
 
   /**
