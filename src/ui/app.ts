@@ -1,4 +1,5 @@
 import './styles.css';
+import './visualPolish.css';
 import {
   Career,
   MANAGER_IDS,
@@ -21,6 +22,7 @@ import { EndScene } from './endScene';
 import { music } from './music';
 import { SeaBackdrop } from './seaBackdrop';
 import { roomArt } from './assets';
+import { hasRoomDiorama, renderRoomDiorama } from './roomDioramas';
 import { Tutorial } from './tutorial';
 import { isWiping, waveWipe } from './wipe';
 import { isMuted, sfx, toggleMute } from './sound';
@@ -58,7 +60,13 @@ const DEAL_MS = 620;
 /** How far up the rooms the sea is laid over them after no, one and two breaches, as a share of their height. */
 const FLOOD_LEVELS = [0, 0.33, 1];
 
-const VOTE_ICON: Record<Choice, string> = { patch: '🤖', fix: '🔧', leave: '🚁', stay: '⚓' };
+const pxIcon = (name: string, cls = 'px-ico'): string => `<img class="${cls}" src="assets/fx/${name}.webp?v=2" alt="" />`;
+const VOTE_ICON: Record<Choice, string> = {
+  patch: pxIcon('ico_vibe'),
+  fix: pxIcon('ico_fix'),
+  leave: '🚁',
+  stay: '⚓',
+};
 const VOTE_LABEL: Record<Choice, string> = { patch: 'VIBE', fix: 'ENGINEER', leave: 'RESIGN', stay: 'STAY' };
 /** Leak sizes, as shown on the rooms and in the prompt. */
 const SIZE_WORD = { S: 'SMALL', M: 'MEDIUM', L: 'LARGE' } as const;
@@ -985,7 +993,9 @@ export class App {
         dmg = `<div class="dmg" aria-hidden="true"><b class="${d ? 'hurt' : 'graze'}">${d ? `-${d} HULL` : 'NO HULL'}</b>${lost ? `<i>-${money(lost)}${mine}</i>` : ''}</div>`;
       }
       // A leak's size is a surprise until its card flips (inherited leaks are already known).
-      return `<div class="room s-${st} ${st === 'dry' ? '' : `z-${z}`} ${bomb ? 'bomb' : ''} ${now ? 'now' : ''} ${dealing ? 'dealing' : fx}" data-fx="${fx}" data-kind="${v.current?.kind ?? ''}" style="--img:url('${roomArt(r.id)}');${tick}">
+      const dio = hasRoomDiorama(r.id);
+      return `<div class="room ${dio ? 'has-diorama' : ''} s-${st} ${st === 'dry' ? '' : `z-${z}`} ${bomb ? 'bomb' : ''} ${now ? 'now' : ''} ${dealing ? 'dealing' : fx}" data-fx="${fx}" data-kind="${v.current?.kind ?? ''}" data-size="${z}" style="${dio ? '' : `--img:url('${roomArt(r.id)}');`}${tick}">
+        ${dio ? renderRoomDiorama(r.id) : ''}
         <div class="water"></div><div class="spray"></div><div class="tape"></div><div class="weld"></div><i class="actor"></i>
         <span class="rname">${r.name}</span>${tag ? `<span class="rtag">${tag}</span>` : ''}
         ${chip}${dmg}
@@ -1193,9 +1203,9 @@ export class App {
     const pvOdds = (r: 'patched' | 'fixed') => `If it wins, next flip: ${pct(v.oddsIfCurrent(r))} burst, ${pct(v.hullOddsIfCurrent(r))} hull.`;
     return `<div class="ptext"><h3>${SIZE_WORD[size]} LEAK in the ${room}</h3>${growNote || `<p>${rule}</p>`}${this.coachLine()}</div>
       <div class="choices">
-        <button class="choice patch" data-act="choose" data-c="patch" title="${pvOdds('patched')}">${this.peek('2')}<kbd>1</kbd><i class="ico">🤖</i><b>VIBE</b>
+        <button class="choice patch" data-act="choose" data-c="patch" title="${pvOdds('patched')}">${this.peek('2')}<kbd>1</kbd><i class="ico">${pxIcon('ico_vibe')}</i><b>VIBE</b>
           <span>+${money(pv.patchK)} if it wins</span><small>${grows ? `Day-one debt: grows to ${SIZE_WORD[v.sizeIfVibed]}. ` : 'Back in the deck. '}${vibeStake}</small></button>
-        <button class="choice fix" data-act="choose" data-c="fix" title="${pvOdds('fixed')}">${this.peek('0')}<kbd>2</kbd><i class="ico">🔧</i><b>ENGINEER</b>
+        <button class="choice fix" data-act="choose" data-c="fix" title="${pvOdds('fixed')}">${this.peek('0')}<kbd>2</kbd><i class="ico">${pxIcon('ico_fix')}</i><b>ENGINEER</b>
           <span>+${money(pv.fixK)} if it wins</span><small>${v.cleanStart ? 'Clean start pay. ' : ''}Gone for good, no burst · +${money(portBonus)} at port</small></button>
         ${leave}
       </div>`;
@@ -1248,8 +1258,8 @@ export class App {
     const tally =
       rec.kind === 'leak' && patch.length + fix.length > 0
         ? `<div class="tally">
-            <div class="side patch ${rec.result === 'patched' ? 'win' : 'lose'}"><b>${patch.length}</b><span>🤖 VIBE</span><div class="faces">${faces(patch)}</div></div>
-            <div class="side fix ${rec.result === 'fixed' ? 'win' : 'lose'}"><b>${fix.length}</b><span>🔧 ENGINEER</span><div class="faces">${faces(fix)}</div></div>
+            <div class="side patch ${rec.result === 'patched' ? 'win' : 'lose'}"><b>${patch.length}</b><span>${pxIcon('ico_vibe', 'px-ico-sm')}VIBE</span><div class="faces">${faces(patch)}</div></div>
+            <div class="side fix ${rec.result === 'fixed' ? 'win' : 'lose'}"><b>${fix.length}</b><span>${pxIcon('ico_fix', 'px-ico-sm')}ENGINEER</span><div class="faces">${faces(fix)}</div></div>
           </div>`
         : '';
     return `<div class="ptext result ${cls}"><h3>${head}</h3>${tally}<p>${body}</p></div>

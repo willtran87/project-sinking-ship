@@ -1,0 +1,1443 @@
+/* ==========================================================================
+   AI / SEALED PIXEL-ART ICONS & ROOM PATCHES + 3D INCIDENT / BURST CARD FLIP
+   (GPU-compositor optimized: zero runtime CSS `filter: drop-shadow`, and
+    inactive room overlays set to `display: none` so dry rooms paint nothing)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. AI (Vibe) & Sealed (Engineer) Pixel-Art Icons
+   -------------------------------------------------------------------------- */
+.px-ico {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  display: block;
+  pointer-events: none;
+}
+
+/* Pre-baked drop-shadow in ico_vibe.webp / ico_fix.webp avoids runtime filter convolution during hover `nudge` */
+.choice .ico:has(.px-ico) {
+  filter: none;
+}
+
+.vb .px-ico {
+  width: 17px;
+  height: 17px;
+}
+
+.px-ico-sm {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  vertical-align: -3px;
+  margin-right: 3px;
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   2. AI (Vibe Coded) & Sealed (Engineered) Pixel-Art Room Overlays
+   -------------------------------------------------------------------------- */
+
+/* Skip painting inactive overlays across the 3x3 grid entirely */
+.room:not(.s-patched) .tape,
+.room:not(.s-fixed) .weld,
+.room:not(.fx-patched):not(.fx-fixed) .actor {
+  display: none !important;
+}
+
+/* --- VIBE CODED (s-patched): Cold-Open Vaporware Hologram Wireframe & Peeling Duct Tape --- */
+.room.s-patched .tape {
+  inset: 0;
+  opacity: 1;
+  mask: none;
+  -webkit-mask: none;
+  background: radial-gradient(
+    ellipse 48% 48% at 50% 54%,
+    rgba(34, 211, 238, 0.2),
+    rgba(232, 121, 249, 0.1) 52%,
+    transparent 74%
+  );
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition: none;
+}
+
+.room.s-patched .tape::before {
+  content: '';
+  position: relative;
+  left: auto;
+  top: 4px;
+  height: 84%;
+  width: auto;
+  max-width: 80%;
+  aspect-ratio: 424 / 419;
+  /* Drop-shadow and cyan/magenta bloom are pre-baked into vibe_patch.webp — zero runtime CSS filter! */
+  background: url('/assets/fx/vibe_patch.webp?v=5') center / contain no-repeat;
+  image-rendering: pixelated;
+  filter: none;
+  animation: vaporwarePulse var(--tick, 2.2s) ease-in-out infinite;
+  will-change: transform;
+}
+
+.room.s-patched .tape::after {
+  content: none;
+}
+
+/* Pure GPU compositor transform-only animation (zero repaint / zero blur convolution per frame) */
+@keyframes vaporwarePulse {
+  0%, 84%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  44% {
+    transform: translate3d(0, -1px, 0) scale(1.04);
+  }
+  88% {
+    transform: translate3d(2px, 0, 0) scale(1.015);
+  }
+  92% {
+    transform: translate3d(-2px, 0, 0) scale(1.01);
+  }
+}
+
+/* --- ENGINEERED (s-fixed): Open-Center Riveted Steel X-Truss, Brass Gussets & Emerald CAD Grid --- */
+.room.s-fixed .weld {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 1;
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(
+    ellipse 48% 48% at 50% 54%,
+    rgba(52, 211, 153, 0.16),
+    rgba(16, 185, 129, 0.05) 55%,
+    transparent 74%
+  );
+  box-shadow: none;
+  display: grid;
+  place-items: center;
+  animation: none;
+  pointer-events: none;
+}
+
+.room.s-fixed .weld::before {
+  content: '';
+  position: relative;
+  inset: auto;
+  top: 4px;
+  height: 78%;
+  width: auto;
+  max-width: 76%;
+  aspect-ratio: 324 / 324;
+  transform: none;
+  /* Drop-shadow and emerald bloom are pre-baked into eng_clamp.webp — zero runtime CSS filter! */
+  background: url('/assets/fx/eng_clamp.webp?v=4') center / contain no-repeat;
+  image-rendering: pixelated;
+  filter: none;
+}
+
+.room.fx-fixed .weld::before {
+  animation: clampBoltIn 0.5s cubic-bezier(0.22, 1.45, 0.4, 1) both;
+}
+
+@keyframes clampBoltIn {
+  from {
+    transform: scale(1.36);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.room.s-fixed .weld::after {
+  content: none;
+}
+
+/* --- Room Action Stamp Actor (CRT AI Bot / Brass Pipe Wrench) --- */
+.room .actor {
+  width: 54px;
+  height: 54px;
+  margin-left: -27px;
+  margin-top: -27px;
+  font-size: 0;
+  filter: none;
+}
+
+.room.fx-patched .actor::before,
+.room.fx-fixed .actor::before {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.room.fx-patched .actor::before {
+  background: url('/assets/fx/ico_vibe.webp?v=2') center / contain no-repeat;
+}
+
+.room.fx-fixed .actor::before {
+  background: url('/assets/fx/ico_fix.webp?v=2') center / contain no-repeat;
+}
+
+/* --------------------------------------------------------------------------
+   3. Two-Sided 3D Incident / Burst Card Flip (.dealcard)
+   -------------------------------------------------------------------------- */
+.dealcard {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  perspective: 900px;
+  transition: opacity 0.22s ease-out !important;
+}
+
+.dealcard.turned {
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+.dealcard.dissolve {
+  opacity: 0 !important;
+}
+
+.dealcard-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 0.28s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+.dealcard.turned .dealcard-inner {
+  transform: rotateY(180deg);
+}
+
+.dc-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px;
+  text-align: center;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.65);
+}
+
+/* Back face: Ornate Brass & Navy S.S. Synergy Deck Crest */
+.dc-back {
+  border: 3px solid #fbbf24;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(251, 191, 36, 0.2), transparent 62%),
+    repeating-linear-gradient(45deg, rgba(253, 230, 138, 0.1) 0 7px, transparent 7px 14px),
+    linear-gradient(135deg, #1e2f5d, #0b132b);
+  box-shadow:
+    0 12px 24px rgba(0, 0, 0, 0.65),
+    inset 0 0 0 4px #0b132b,
+    inset 0 0 0 6px rgba(251, 191, 36, 0.55);
+}
+
+.dc-back .dc-crest {
+  font: 400 11px var(--pixel);
+  color: #fde68a;
+  letter-spacing: 1px;
+  text-shadow: 0 2px 0 #000;
+}
+
+.dc-back small {
+  font: 800 9px 'JetBrains Mono', monospace;
+  color: #93c5fd;
+  letter-spacing: 1.5px;
+}
+
+/* Front face: Incident Blueprint (Small / Medium / Large Leak) or Crimson Klaxon BURST! */
+.dc-front {
+  transform: rotateY(180deg);
+  border: 3px solid #38bdf8;
+  background:
+    repeating-linear-gradient(0deg, rgba(56, 189, 248, 0.08) 0 1px, transparent 1px 14px),
+    repeating-linear-gradient(90deg, rgba(56, 189, 248, 0.08) 0 1px, transparent 1px 14px),
+    linear-gradient(160deg, #0f294a, #08142c);
+}
+
+.dealcard-inner.z-S .dc-front {
+  border-color: #6ee7b7;
+}
+
+.dealcard-inner.z-M .dc-front {
+  border-color: #fbbf24;
+}
+
+.dealcard-inner.z-L .dc-front {
+  border-color: #f87171;
+}
+
+.dealcard-inner.k-burst .dc-front {
+  border-color: #ef4444;
+  background:
+    repeating-linear-gradient(135deg, rgba(239, 68, 68, 0.22) 0 10px, rgba(69, 10, 10, 0.4) 10px 20px),
+    linear-gradient(160deg, #7f1d1d, #2a080c);
+}
+
+.dc-front .dc-kicker {
+  font: 800 10px 'JetBrains Mono', monospace;
+  letter-spacing: 1px;
+  color: #bae6fd;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(2, 6, 23, 0.65);
+}
+
+.dealcard-inner.k-burst .dc-front .dc-kicker {
+  color: #fecaca;
+}
+
+.dc-front b {
+  opacity: 1 !important;
+  font: 400 clamp(14px, 1.6vw, 20px) var(--pixel) !important;
+  color: #fef08a !important;
+  text-shadow: 0 2px 0 #000;
+}
+
+.dealcard-inner.k-burst .dc-front b {
+  color: #ffffff !important;
+  text-shadow: 0 2px 0 #450a0a;
+}
+
+.dc-front small {
+  font: 700 11px 'JetBrains Mono', monospace;
+  color: #e2e8f0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room.s-patched .tape::before,
+  .room.fx-fixed .weld::before,
+  .rstage *,
+  .rstage .lp-sea::before,
+  .rstage .rd-sea::before {
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   4. BESPOKE LIVING ROOM DIORAMA PROTOTYPE — AI LOUNGE (`lounge`)
+   100% GPU-compositor driven (`transform` & `opacity` only, `filter: none`)
+   ========================================================================== */
+
+.room.has-diorama {
+  container-type: size;
+}
+
+/* Bypass parent `filter` offscreen FBO passes on multi-layer dioramas:
+   - Dry dimming uses the zero-filter `.lp-power` wash (`opacity: 0.16`) instead of parent `filter: saturate/brightness`.
+   - Leak pulsing uses `.room.s-leaking::after`'s opacity strobe instead of parent `throb` (`filter: brightness`).
+   - `.water` skips `backdrop-filter: blur(1px)` over moving buoyant sprites (matching `.s-flooded .water`). */
+.room.has-diorama.s-dry,
+.room.has-diorama.s-leaking {
+  filter: none;
+}
+
+.room.has-diorama.s-leaking {
+  animation: none;
+}
+
+.room.has-diorama.fx-leak,
+.room.has-diorama.z-S.fx-leak,
+.room.has-diorama.z-L.fx-leak {
+  animation: flipIn 0.55s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+.room.has-diorama.s-leaking .water {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.room.has-diorama::before {
+  display: none;
+}
+
+.rstage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  min-width: 100%;
+  min-height: 100%;
+  aspect-ratio: 640 / 360;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+.rstage img {
+  position: absolute;
+  display: block;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* Backing shell with healed walls/floor and cut-out brass porthole */
+.rstage-lounge .lp-bg {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* --- 4a. Generic Static Blue Porthole Glass Behind the Cut-Out Brass Frame --- */
+.rstage-lounge .lp-sea {
+  position: absolute;
+  left: 14.5%;
+  top: 40%;
+  width: 4.4%;
+  height: 16%;
+  background:
+    linear-gradient(135deg, transparent 22%, rgba(186, 230, 253, 0.24) 24% 34%, transparent 36% 48%, rgba(186, 230, 253, 0.12) 50% 56%, transparent 58%),
+    linear-gradient(180deg, #1d4ed8 0%, #1e40af 55%, #0f295c 100%);
+}
+
+/* --- 4b. Overhead Center AI Monitor Live Code Stream --- */
+.rstage-lounge .lp-screen {
+  position: absolute;
+  left: 54.4%;
+  top: 38.2%;
+  width: 5.6%;
+  height: 9.6%;
+  overflow: hidden;
+  background: rgba(6, 22, 44, 0.72);
+}
+
+.rstage-lounge .lp-screen i {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 0;
+  height: 200%;
+  background:
+    linear-gradient(90deg, #38bdf8 0 68%, transparent 68%) 0 2px / 100% 2px no-repeat,
+    linear-gradient(90deg, #7dd3fc 0 42%, transparent 42%) 0 6px / 100% 2px no-repeat,
+    linear-gradient(90deg, #38bdf8 0 84%, transparent 84%) 0 10px / 100% 2px no-repeat,
+    linear-gradient(90deg, #e879f9 0 55%, transparent 55%) 0 14px / 100% 2px no-repeat,
+    linear-gradient(90deg, #38bdf8 0 74%, transparent 74%) 0 18px / 100% 2px no-repeat,
+    linear-gradient(90deg, #7dd3fc 0 48%, transparent 48%) 0 22px / 100% 2px no-repeat,
+    linear-gradient(90deg, #38bdf8 0 68%, transparent 68%) 0 26px / 100% 2px no-repeat,
+    linear-gradient(90deg, #7dd3fc 0 42%, transparent 42%) 0 30px / 100% 2px no-repeat;
+  will-change: transform;
+  animation: lpCodeScroll 3.6s steps(8) infinite;
+}
+
+.room.s-patched .rstage-lounge .lp-screen i {
+  animation-duration: 0.95s;
+}
+
+.room.s-leaking .rstage-lounge .lp-screen {
+  background: rgba(127, 29, 29, 0.78);
+}
+
+.room.s-leaking .rstage-lounge .lp-screen i {
+  background: repeating-linear-gradient(180deg, #fca5a5 0 3px, transparent 3px 6px);
+  animation: lpBrainFlicker 0.45s steps(2) infinite;
+}
+
+.room.s-fixed .rstage-lounge .lp-screen i {
+  background:
+    linear-gradient(90deg, #34d399 0 82%, transparent 82%) 0 3px / 100% 2px no-repeat,
+    linear-gradient(90deg, #a7f3d0 0 60%, transparent 60%) 0 8px / 100% 2px no-repeat,
+    linear-gradient(90deg, #34d399 0 90%, transparent 90%) 0 13px / 100% 2px no-repeat;
+  animation: none;
+}
+
+.room.s-flooded .rstage-lounge .lp-screen {
+  background: rgba(4, 10, 24, 0.88);
+}
+
+.room.s-flooded .rstage-lounge .lp-screen i {
+  display: none;
+}
+
+@keyframes lpCodeScroll {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, -50%, 0); }
+}
+
+/* --- 4c. Decoupled Cyan-Magenta Neon Brain Sign --- */
+.rstage-lounge .lp-brain {
+  left: 26.719%;
+  top: 37.5%;
+  width: 10.781%;
+  height: 16.667%;
+  will-change: transform, opacity;
+  animation: lpBrainHum 3.4s ease-in-out infinite alternate;
+}
+
+.room.s-leaking .rstage-lounge .lp-brain {
+  animation: lpBrainFlicker 0.55s steps(2, jump-none) infinite;
+}
+
+.room.s-patched .rstage-lounge .lp-brain {
+  animation: lpBrainOverclock var(--tick, 1.8s) ease-in-out infinite;
+}
+
+.room.s-fixed .rstage-lounge .lp-brain {
+  animation: none;
+  will-change: auto;
+  opacity: 0.96;
+}
+
+.room.s-flooded .rstage-lounge .lp-brain {
+  animation: lpBrainShort 4.2s steps(2, jump-none) infinite;
+}
+
+@keyframes lpBrainHum {
+  from { opacity: 0.78; transform: translate3d(0, 0, 0) scale(0.99); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1.015); }
+}
+
+@keyframes lpBrainFlicker {
+  0%, 100% { opacity: 1; }
+  35% { opacity: 0.25; }
+  65% { opacity: 0.92; }
+  80% { opacity: 0.18; }
+}
+
+@keyframes lpBrainOverclock {
+  0%, 82%, 100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  45% { opacity: 0.88; transform: translate3d(0, -1px, 0) scale(1.04); }
+  88% { opacity: 1; transform: translate3d(1.5px, 0, 0) scale(1.03); }
+  93% { opacity: 0.7; transform: translate3d(-1.5px, 0, 0) scale(1); }
+}
+
+@keyframes lpBrainShort {
+  0%, 91%, 95%, 100% { opacity: 0.14; }
+  93%, 97% { opacity: 0.62; }
+}
+
+/* --- 4d. Three Decoupled Hanging Edison Pendant Fixtures (Ceiling Pendulums) --- */
+.rstage-lounge .lp-pend {
+  transform-origin: 50% 0%;
+  will-change: transform, opacity;
+}
+
+.rstage-lounge .lp-pend.p-left {
+  left: 22.031%;
+  top: 22.778%;
+  width: 6.094%;
+  height: 16.944%;
+  animation: lpPendSwayA 3.3s ease-in-out infinite alternate;
+}
+
+.rstage-lounge .lp-pend.p-pair {
+  left: 68.125%;
+  top: 23.333%;
+  width: 6.094%;
+  height: 20.556%;
+  animation: lpPendSwayA 3.7s ease-in-out -1.1s infinite alternate;
+}
+
+.rstage-lounge .lp-pend.p-solo {
+  left: 77.656%;
+  top: 18.333%;
+  width: 3.906%;
+  height: 25.556%;
+  animation: lpPendSwayB 4.2s ease-in-out -2.3s infinite alternate;
+}
+
+.room.s-leaking .rstage-lounge .lp-pend {
+  animation: lpPendRough 1.15s ease-in-out infinite alternate;
+}
+
+.room.s-leaking .rstage-lounge .lp-pend.p-solo {
+  animation-delay: -0.45s;
+}
+
+/* Hull burst shock: all 3 pendant fixtures whip violently and damp out! */
+.ship.lurch .rstage-lounge .lp-pend {
+  animation: lpPendWhip 2.4s cubic-bezier(0.25, 0.8, 0.3, 1) both;
+}
+
+.game.dealt .ship.lurch .rstage-lounge .lp-pend {
+  animation-delay: 0.62s;
+}
+
+.room.s-flooded .rstage-lounge .lp-pend {
+  opacity: 0.38;
+  animation: lpPendUnderwater 5.6s ease-in-out infinite alternate;
+}
+
+@keyframes lpPendSwayA {
+  from { transform: rotate(-2.8deg); }
+  to { transform: rotate(3.2deg); }
+}
+
+@keyframes lpPendSwayB {
+  from { transform: rotate(3.6deg); }
+  to { transform: rotate(-3.2deg); }
+}
+
+@keyframes lpPendRough {
+  from { transform: rotate(-9.5deg); }
+  to { transform: rotate(10.5deg); }
+}
+
+@keyframes lpPendWhip {
+  0% { transform: rotate(0deg); }
+  18% { transform: rotate(18deg); }
+  38% { transform: rotate(-14deg); }
+  58% { transform: rotate(8deg); }
+  78% { transform: rotate(-4deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes lpPendUnderwater {
+  from { transform: rotate(-4.5deg); }
+  to { transform: rotate(5.5deg); }
+}
+
+/* --- 4e. Espresso Bar Ceramic Mug & Rising Pixel Steam --- */
+.rstage-lounge .lp-steam {
+  position: absolute;
+  left: 75.3%;
+  top: 57.5%;
+  width: 1.6%;
+  height: 5%;
+}
+
+.room.z-L.s-leaking .rstage-lounge .lp-steam,
+.room.s-flooded .rstage-lounge .lp-steam {
+  display: none;
+}
+
+.rstage-lounge .lp-steam i {
+  position: absolute;
+  bottom: 0;
+  left: 20%;
+  width: 2px;
+  height: 3px;
+  background: rgba(226, 232, 240, 0.65);
+  will-change: transform, opacity;
+  animation: lpSteamRise 2.4s ease-out infinite;
+}
+
+.rstage-lounge .lp-steam i + i {
+  left: 62%;
+  animation-delay: -1.2s;
+}
+
+@keyframes lpSteamRise {
+  0% { opacity: 0; transform: translate3d(0, 2px, 0); }
+  30% { opacity: 0.75; }
+  100% { opacity: 0; transform: translate3d(-2px, -11px, 0); }
+}
+
+.rstage-lounge .lp-mug {
+  left: 75.156%;
+  top: 62.5%;
+  width: 1.562%;
+  height: 3.056%;
+}
+
+.ship.lurch .room:not(.s-flooded):not(.z-L.s-leaking) .rstage-lounge .lp-mug {
+  animation: lpMugSlide 2.2s ease-out both;
+}
+
+.game.dealt .ship.lurch .room:not(.s-flooded):not(.z-L.s-leaking) .rstage-lounge .lp-mug {
+  animation-delay: 0.62s;
+}
+
+/* Large leak (44% water, y = 56..62.6cqh): torrent reaches the 62.5% bar counter and floats the mug! */
+.room.z-L.s-leaking .rstage-lounge .lp-mug {
+  animation: lpMugLeakL 6s ease-in-out infinite alternate;
+}
+
+.room.s-flooded .rstage-lounge .lp-mug {
+  animation: lpMugFloat 11.4s linear infinite;
+}
+
+@keyframes lpMugSlide {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  26% { transform: translate3d(-420%, -18%, 0) rotate(-8deg); }
+  65% { transform: translate3d(-260%, -10%, 0) rotate(0deg); }
+}
+
+@keyframes lpMugLeakL {
+  0%   { transform: translate3d(-60%, min(0px, calc(12.6cqh - max(13.5cqh, 7.59cqw))), 0) rotate(-10deg); }
+  25%  { transform: translate3d(-320%, min(0px, calc(6cqh - max(13.5cqh, 7.59cqw))), 0) rotate(14deg); }
+  50%  { transform: translate3d(-620%, min(0px, calc(12.6cqh - max(13.5cqh, 7.59cqw))), 0) rotate(-12deg); }
+  75%  { transform: translate3d(-920%, min(0px, calc(6cqh - max(13.5cqh, 7.59cqw))), 0) rotate(16deg); }
+  100% { transform: translate3d(-1180%, min(0px, calc(12.6cqh - max(13.5cqh, 7.59cqw))), 0) rotate(-14deg); }
+}
+
+@keyframes lpMugFloat {
+  0%   { transform: translate3d(-300%, calc(-14cqh - max(13.5cqh, 7.59cqw)), 0) rotate(0deg); }
+  25%  { transform: translate3d(-1750%, calc(-26cqh - max(13.5cqh, 7.59cqw)), 0) rotate(-90deg); }
+  50%  { transform: translate3d(-3050%, calc(-16cqh - max(13.5cqh, 7.59cqw)), 0) rotate(-180deg); }
+  75%  { transform: translate3d(-1550%, calc(-4cqh - max(13.5cqh, 7.59cqw)), 0) rotate(-270deg); }
+  100% { transform: translate3d(-300%, calc(-14cqh - max(13.5cqh, 7.59cqw)), 0) rotate(-360deg); }
+}
+
+/* --- 4f. Water-Level-Aware Buoyant Room Furniture & Debris
+   Each item tracks `.water`'s actual height (`cqh` of `.room`) relative to `.rstage` (`max(100cqh, 56.25cqw)`)
+   and clamps against the floor (`min(floorCap, waterOffset)`) so nothing EVER hovers in air above shallow leaks:
+     • Small leak (`.z-S.s-leaking`, 17% water -> surface 83.0..85.55cqh, 4s swell):
+       Ankle-deep floor puddle. Heavy furniture stays grounded; loose papers skim low along the puddle.
+     • Medium leak (`.s-leaking` default / `.z-M`, 27% water -> surface 73.0..77.05cqh, 2.8s swell):
+       Knee-deep sloshing pool. Beanbag, tipped stool, tipped trash bin & papers bob IN the 73..77cqh waterline.
+     • Large leak (`.z-L.s-leaking`, 44% water -> surface 56.0..62.6cqh, 1.5s swell):
+       Waist-deep torrent up to the bar. All floor props + espresso mug ride high on the 56..62.6cqh waterline.
+     • Flooded (`.s-flooded`, 100% water -> submerged below 11cqh ceiling air pocket):
+       All items drift & tumble freely underwater below the 11cqh surface. --- */
+
+/* Only promote buoyant/skidding props to GPU layers while actively moving (zero idle VRAM bloat) */
+.room.s-leaking .rstage-lounge .lp-papers,
+.room.s-leaking .rstage-lounge .lp-beanbag,
+.room.s-leaking:not(.z-S):not(.z-L) .rstage-lounge .lp-stool,
+.room.s-leaking:not(.z-S):not(.z-L) .rstage-lounge .lp-trash,
+.room.z-L.s-leaking .rstage-lounge .lp-stool,
+.room.z-L.s-leaking .rstage-lounge .lp-trash,
+.room.z-L.s-leaking .rstage-lounge .lp-mug,
+.room.s-flooded .rstage-lounge .lp-papers,
+.room.s-flooded .rstage-lounge .lp-stool,
+.room.s-flooded .rstage-lounge .lp-trash,
+.room.s-flooded .rstage-lounge .lp-beanbag,
+.room.s-flooded .rstage-lounge .lp-mug,
+.ship.lurch .rstage-lounge .lp-stool,
+.ship.lurch .rstage-lounge .lp-trash,
+.ship.lurch .rstage-lounge .lp-beanbag,
+.ship.lurch .rstage-lounge .lp-mug {
+  will-change: transform;
+}
+
+/* 1) Scattered White Sprint Papers (rest top: 78.056%, h: 3.889%, draft B = 0.802 -> 30.2cqh / 16.99cqw) */
+.rstage-lounge .lp-papers {
+  left: 30.625%;
+  top: 78.056%;
+  width: 4.375%;
+  height: 3.889%;
+}
+
+.room.s-leaking .rstage-lounge .lp-papers {
+  animation: lpPapersLeakM 5.6s ease-in-out infinite alternate;
+}
+
+.room.z-S.s-leaking .rstage-lounge .lp-papers {
+  animation: lpPapersLeakS 8s ease-in-out infinite alternate;
+}
+
+.room.z-L.s-leaking .rstage-lounge .lp-papers {
+  animation: lpPapersLeakL 6s ease-in-out infinite alternate;
+}
+
+.room.s-flooded .rstage-lounge .lp-papers {
+  animation: lpPapersFloodDrift 9.4s ease-in-out infinite;
+}
+
+@keyframes lpPapersLeakS {
+  0%   { transform: translate3d(-90%, min(max(3.2cqh, 1.8cqw), calc(35.55cqh - max(30.2cqh, 16.99cqw))), 0) rotate(-6deg); }
+  50%  { transform: translate3d(180%, min(max(3.2cqh, 1.8cqw), calc(33cqh - max(30.2cqh, 16.99cqw))), 0) rotate(5deg); }
+  100% { transform: translate3d(460%, min(max(3.2cqh, 1.8cqw), calc(35.55cqh - max(30.2cqh, 16.99cqw))), 0) rotate(-8deg); }
+}
+
+@keyframes lpPapersLeakM {
+  0%   { transform: translate3d(-150%, min(max(3.2cqh, 1.8cqw), calc(27.05cqh - max(30.2cqh, 16.99cqw))), 0) rotate(-12deg); }
+  50%  { transform: translate3d(330%, min(max(3.2cqh, 1.8cqw), calc(23cqh - max(30.2cqh, 16.99cqw))), 0) rotate(9deg); }
+  100% { transform: translate3d(800%, min(max(3.2cqh, 1.8cqw), calc(27.05cqh - max(30.2cqh, 16.99cqw))), 0) rotate(-14deg); }
+}
+
+@keyframes lpPapersLeakL {
+  0%   { transform: translate3d(-160%, min(max(3.2cqh, 1.8cqw), calc(12.6cqh - max(30.2cqh, 16.99cqw))), 0) rotate(-16deg); }
+  25%  { transform: translate3d(110%, min(max(3.2cqh, 1.8cqw), calc(6cqh - max(30.2cqh, 16.99cqw))), 0) rotate(12deg); }
+  50%  { transform: translate3d(380%, min(max(3.2cqh, 1.8cqw), calc(12.6cqh - max(30.2cqh, 16.99cqw))), 0) rotate(-11deg); }
+  75%  { transform: translate3d(640%, min(max(3.2cqh, 1.8cqw), calc(6cqh - max(30.2cqh, 16.99cqw))), 0) rotate(15deg); }
+  100% { transform: translate3d(860%, min(max(3.2cqh, 1.8cqw), calc(12.6cqh - max(30.2cqh, 16.99cqw))), 0) rotate(-18deg); }
+}
+
+@keyframes lpPapersFloodDrift {
+  0%, 100% { transform: translate3d(-140%, calc(-2cqh - max(30.2cqh, 16.99cqw)), 0) rotate(-24deg); }
+  28%      { transform: translate3d(460%, calc(-22cqh - max(30.2cqh, 16.99cqw)), 0) rotate(22deg); }
+  58%      { transform: translate3d(960%, calc(-10cqh - max(30.2cqh, 16.99cqw)), 0) rotate(-18deg); }
+  82%      { transform: translate3d(380%, calc(6cqh - max(30.2cqh, 16.99cqw)), 0) rotate(14deg); }
+}
+
+/* 2) Wooden-Top Barstool (rest top: 69.167%, h: 10.278%, sideways draft B = 0.728 -> 22.8cqh / 12.83cqw) */
+.rstage-lounge .lp-stool {
+  left: 69.375%;
+  top: 69.167%;
+  width: 3.594%;
+  height: 10.278%;
+}
+
+.ship.lurch .room:not(.s-flooded):not(.s-leaking) .rstage-lounge .lp-stool,
+.ship.lurch .room.z-S.s-leaking .rstage-lounge .lp-stool {
+  animation: lpBeanSkid 2.1s ease-out both;
+}
+
+/* Medium leak: tips onto its side and bobs 70% submerged in the 73..77cqh waterline */
+.room.s-leaking:not(.z-S):not(.z-L) .rstage-lounge .lp-stool {
+  animation: lpStoolLeakM 5.6s ease-in-out infinite alternate;
+}
+
+/* Large leak: rides high on the 56..62.6cqh torrent */
+.room.z-L.s-leaking .rstage-lounge .lp-stool {
+  animation: lpStoolLeakL 6s ease-in-out infinite alternate;
+}
+
+.room.s-flooded .rstage-lounge .lp-stool {
+  animation: lpStoolFloodDrift 12.2s ease-in-out infinite;
+}
+
+@keyframes lpStoolLeakM {
+  0%   { transform: translate3d(-580%, min(max(4cqh, 2.25cqw), calc(27.05cqh - max(22.8cqh, 12.83cqw))), 0) rotate(-68deg); }
+  50%  { transform: translate3d(-230%, min(max(4cqh, 2.25cqw), calc(23cqh - max(22.8cqh, 12.83cqw))), 0) rotate(-54deg); }
+  100% { transform: translate3d(95%, min(max(4cqh, 2.25cqw), calc(27.05cqh - max(22.8cqh, 12.83cqw))), 0) rotate(-72deg); }
+}
+
+@keyframes lpStoolLeakL {
+  0%   { transform: translate3d(-640%, min(max(4cqh, 2.25cqw), calc(12.6cqh - max(22.8cqh, 12.83cqw))), 0) rotate(-70deg); }
+  25%  { transform: translate3d(-440%, min(max(4cqh, 2.25cqw), calc(6cqh - max(22.8cqh, 12.83cqw))), 0) rotate(-52deg); }
+  50%  { transform: translate3d(-220%, min(max(4cqh, 2.25cqw), calc(12.6cqh - max(22.8cqh, 12.83cqw))), 0) rotate(-74deg); }
+  75%  { transform: translate3d(-30%, min(max(4cqh, 2.25cqw), calc(6cqh - max(22.8cqh, 12.83cqw))), 0) rotate(-56deg); }
+  100% { transform: translate3d(115%, min(max(4cqh, 2.25cqw), calc(12.6cqh - max(22.8cqh, 12.83cqw))), 0) rotate(-76deg); }
+}
+
+@keyframes lpStoolFloodDrift {
+  0%, 100% { transform: translate3d(60%, calc(-6cqh - max(22.8cqh, 12.83cqw)), 0) rotate(142deg); }
+  26%      { transform: translate3d(-520%, calc(-21cqh - max(22.8cqh, 12.83cqw)), 0) rotate(196deg); }
+  54%      { transform: translate3d(-1160%, calc(-8cqh - max(22.8cqh, 12.83cqw)), 0) rotate(162deg); }
+  80%      { transform: translate3d(-600%, calc(6cqh - max(22.8cqh, 12.83cqw)), 0) rotate(125deg); }
+}
+
+/* 3) Overflowing Metal Trash Bin (rest top: 71.944%, h: 8.889%, sideways draft B = 0.748 -> 24.8cqh / 13.95cqw) */
+.rstage-lounge .lp-trash {
+  left: 79.219%;
+  top: 71.944%;
+  width: 3.906%;
+  height: 8.889%;
+}
+
+.ship.lurch .room:not(.s-flooded):not(.s-leaking) .rstage-lounge .lp-trash,
+.ship.lurch .room.z-S.s-leaking .rstage-lounge .lp-trash {
+  animation: lpBeanSkid 2.3s ease-out both;
+}
+
+/* Medium leak: tips onto its side (drifting opposite phase in X from stool) in the 73..77cqh waterline */
+.room.s-leaking:not(.z-S):not(.z-L) .rstage-lounge .lp-trash {
+  animation: lpTrashLeakM 5.6s ease-in-out infinite alternate;
+}
+
+/* Large leak: rides high on the 56..62.6cqh torrent */
+.room.z-L.s-leaking .rstage-lounge .lp-trash {
+  animation: lpTrashLeakL 6s ease-in-out infinite alternate;
+}
+
+.room.s-flooded .rstage-lounge .lp-trash {
+  animation: lpTrashFloodDrift 13.6s linear infinite;
+}
+
+@keyframes lpTrashLeakM {
+  0%   { transform: translate3d(-40%, min(max(2.4cqh, 1.35cqw), calc(27.05cqh - max(24.8cqh, 13.95cqw))), 0) rotate(-78deg); }
+  50%  { transform: translate3d(-250%, min(max(2.4cqh, 1.35cqw), calc(23cqh - max(24.8cqh, 13.95cqw))), 0) rotate(-66deg); }
+  100% { transform: translate3d(-470%, min(max(2.4cqh, 1.35cqw), calc(27.05cqh - max(24.8cqh, 13.95cqw))), 0) rotate(-82deg); }
+}
+
+@keyframes lpTrashLeakL {
+  0%   { transform: translate3d(-30%, min(max(2.4cqh, 1.35cqw), calc(12.6cqh - max(24.8cqh, 13.95cqw))), 0) rotate(-80deg); }
+  25%  { transform: translate3d(-180%, min(max(2.4cqh, 1.35cqw), calc(6cqh - max(24.8cqh, 13.95cqw))), 0) rotate(-64deg); }
+  50%  { transform: translate3d(-340%, min(max(2.4cqh, 1.35cqw), calc(12.6cqh - max(24.8cqh, 13.95cqw))), 0) rotate(-84deg); }
+  75%  { transform: translate3d(-480%, min(max(2.4cqh, 1.35cqw), calc(6cqh - max(24.8cqh, 13.95cqw))), 0) rotate(-66deg); }
+  100% { transform: translate3d(-580%, min(max(2.4cqh, 1.35cqw), calc(12.6cqh - max(24.8cqh, 13.95cqw))), 0) rotate(-86deg); }
+}
+
+@keyframes lpTrashFloodDrift {
+  0%   { transform: translate3d(-120%, calc(-2cqh - max(24.8cqh, 13.95cqw)), 0) rotate(0deg); }
+  25%  { transform: translate3d(-720%, calc(-20cqh - max(24.8cqh, 13.95cqw)), 0) rotate(90deg); }
+  50%  { transform: translate3d(-1300%, calc(-8cqh - max(24.8cqh, 13.95cqw)), 0) rotate(180deg); }
+  75%  { transform: translate3d(-660%, calc(8cqh - max(24.8cqh, 13.95cqw)), 0) rotate(270deg); }
+  100% { transform: translate3d(-120%, calc(-2cqh - max(24.8cqh, 13.95cqw)), 0) rotate(360deg); }
+}
+
+/* 4) Big Foreground Teal Beanbag (rest top: 67.222%, h: 14.444%, draft B = 0.765 -> 26.5cqh / 14.91cqw) */
+.rstage-lounge .lp-beanbag {
+  left: 39.062%;
+  top: 67.222%;
+  width: 12.5%;
+  height: 14.444%;
+}
+
+.ship.lurch .room:not(.s-flooded):not(.s-leaking) .rstage-lounge .lp-beanbag {
+  animation: lpBeanSkid 2.2s ease-out both;
+}
+
+.game.dealt .ship.lurch .room:not(.s-flooded):not(.s-leaking) .rstage-lounge .lp-beanbag {
+  animation-delay: 0.62s;
+}
+
+/* Small leak: grounded on the floor (`min(0px, ...)` stays at 0px unless window is super-wide), subtle puddle rock */
+.room.z-S.s-leaking .rstage-lounge .lp-beanbag {
+  animation: lpBeanLeakS 8s ease-in-out infinite alternate;
+}
+
+/* Medium leak: bottom third submerged IN the 73..77cqh waterline, drifting across the lounge */
+.room.s-leaking:not(.z-S):not(.z-L) .rstage-lounge .lp-beanbag {
+  animation: lpBeanLeakM 5.6s ease-in-out infinite alternate;
+}
+
+/* Large leak: lifted high onto the 56..62.6cqh torrent, surging faster across the room */
+.room.z-L.s-leaking .rstage-lounge .lp-beanbag {
+  animation: lpBeanLeakL 6s ease-in-out infinite alternate;
+}
+
+/* Flooded room: buoyant beanbag cruises underwater safely below the 11cqh ceiling air pocket */
+.room.s-flooded .rstage-lounge .lp-beanbag {
+  animation: lpBeanFloodDrift 10.8s ease-in-out infinite;
+}
+
+@keyframes lpBeanSkid {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  25% { transform: translate3d(-16%, 1%, 0) rotate(-4deg); }
+  55% { transform: translate3d(5%, 0, 0) rotate(1.5deg); }
+}
+
+@keyframes lpBeanLeakS {
+  0%   { transform: translate3d(-8%, min(0px, calc(35.55cqh - max(26.5cqh, 14.91cqw))), 0) rotate(-1.5deg); }
+  50%  { transform: translate3d(4%, min(0px, calc(33cqh - max(26.5cqh, 14.91cqw))), 0) rotate(1.8deg); }
+  100% { transform: translate3d(12%, min(0px, calc(35.55cqh - max(26.5cqh, 14.91cqw))), 0) rotate(-1.2deg); }
+}
+
+@keyframes lpBeanLeakM {
+  0%   { transform: translate3d(-105%, min(0px, calc(27.05cqh - max(26.5cqh, 14.91cqw))), 0) rotate(-9deg); }
+  50%  { transform: translate3d(25%, min(0px, calc(23cqh - max(26.5cqh, 14.91cqw))), 0) rotate(5deg); }
+  100% { transform: translate3d(155%, min(0px, calc(27.05cqh - max(26.5cqh, 14.91cqw))), 0) rotate(10deg); }
+}
+
+@keyframes lpBeanLeakL {
+  0%   { transform: translate3d(-120%, min(0px, calc(12.6cqh - max(26.5cqh, 14.91cqw))), 0) rotate(-13deg); }
+  25%  { transform: translate3d(-45%, min(0px, calc(6cqh - max(26.5cqh, 14.91cqw))), 0) rotate(6deg); }
+  50%  { transform: translate3d(35%, min(0px, calc(12.6cqh - max(26.5cqh, 14.91cqw))), 0) rotate(-10deg); }
+  75%  { transform: translate3d(105%, min(0px, calc(6cqh - max(26.5cqh, 14.91cqw))), 0) rotate(12deg); }
+  100% { transform: translate3d(170%, min(0px, calc(12.6cqh - max(26.5cqh, 14.91cqw))), 0) rotate(-11deg); }
+}
+
+@keyframes lpBeanFloodDrift {
+  0%, 100% { transform: translate3d(-145%, calc(-22cqh - max(26.5cqh, 14.91cqw)), 0) rotate(-18deg); }
+  26%      { transform: translate3d(20%, calc(-29cqh - max(26.5cqh, 14.91cqw)), 0) rotate(7deg); }
+  54%      { transform: translate3d(185%, calc(-20cqh - max(26.5cqh, 14.91cqw)), 0) rotate(16deg); }
+  78%      { transform: translate3d(15%, calc(-12cqh - max(26.5cqh, 14.91cqw)), 0) rotate(-9deg); }
+}
+
+/* --- 4g. Zero-Filter Power Dip Overlay on Hull Hit --- */
+.rstage-lounge .lp-power,
+.rstage-dio .rd-power {
+  position: absolute;
+  inset: 0;
+  background: #030712;
+  display: none;
+  opacity: 0;
+}
+
+.room.s-dry .rstage-lounge .lp-power,
+.room.s-flooded .rstage-lounge .lp-power,
+.room.s-dry .rstage-dio .rd-power,
+.room.s-flooded .rstage-dio .rd-power {
+  display: block;
+  opacity: 0.16;
+}
+
+.ship.lurch .rstage-lounge .lp-power,
+.ship.lurch .rstage-dio .rd-power {
+  display: block;
+  animation: lpPowerDip 1.6s linear both;
+}
+
+.game.dealt .ship.lurch .rstage-lounge .lp-power,
+.game.dealt .ship.lurch .rstage-dio .rd-power {
+  animation-delay: 0.62s;
+}
+
+@keyframes lpPowerDip {
+  0%, 100% { opacity: 0; }
+  8%, 22% { opacity: 0.62; }
+  15%, 46% { opacity: 0.1; }
+  38% { opacity: 0.42; }
+}
+
+/* ==========================================================================
+   5. SHARED LIVING DIORAMA ENGINE FOR ALL 8 REMAINING SHIP ROOMS
+   (`promenade`, `comms`, `server`, `galley`, `platform`, `infra`, `bilge`, `cargo`)
+   Strictly compositor-only (`transform` & `opacity`, `filter: none`, scoped `will-change`)
+   ========================================================================== */
+
+.rstage-dio .rd-bg {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* --- 5a. Shared Generic Static Blue Porthole Glass (`.rd-sea`) --- */
+.rstage-dio .rd-sea {
+  position: absolute;
+  background:
+    linear-gradient(135deg, transparent 22%, rgba(186, 230, 253, 0.24) 24% 34%, transparent 36% 48%, rgba(186, 230, 253, 0.12) 50% 56%, transparent 58%),
+    linear-gradient(180deg, #1d4ed8 0%, #1e40af 55%, #0f295c 100%);
+}
+
+/* --- 5b. Shared Hanging Pendulums (Lamps, Galley Skillets/Ladle, Radio Headsets) --- */
+.rstage-dio .rd-pend {
+  transform-origin: 50% 0%;
+}
+
+.rstage-dio .rd-pend.p1 {
+  animation: lpPendSwayA 3.4s ease-in-out -0.6s infinite alternate;
+}
+
+.rstage-dio .rd-pend.p2 {
+  animation: lpPendSwayB 3.9s ease-in-out -1.8s infinite alternate;
+}
+
+.rstage-dio .rd-pend.p3 {
+  animation: lpPendSwayA 4.3s ease-in-out -2.9s infinite alternate;
+}
+
+.room.s-leaking .rstage-dio .rd-pend {
+  animation: lpPendRough 1.2s ease-in-out infinite alternate;
+}
+
+.room.s-leaking .rstage-dio .rd-pend.p2 {
+  animation-delay: -0.45s;
+}
+
+.ship.lurch .rstage-dio .rd-pend {
+  animation: lpPendWhip 2.4s cubic-bezier(0.25, 0.8, 0.3, 1) both;
+}
+
+.game.dealt .ship.lurch .rstage-dio .rd-pend {
+  animation-delay: 0.62s;
+}
+
+.room.s-flooded .rstage-dio .rd-pend {
+  opacity: 0.42;
+  animation: lpPendUnderwater 5.8s ease-in-out infinite alternate;
+}
+
+/* Wall-peg items (lifebuoy, clipboard) swing gently on hull lurch when dry */
+.rstage-dio .rd-peg {
+  transform-origin: 50% 10%;
+}
+
+.ship.lurch .room:not(.s-flooded):not(.z-L.s-leaking) .rstage-dio .rd-peg {
+  animation: lpPendWhip 2.1s cubic-bezier(0.25, 0.8, 0.3, 1) both;
+}
+
+/* --- 5c. Shared Steam Plumes, Pipe Drips, Valves, Screens & Telemetry --- */
+.rstage-dio .rd-steam {
+  position: absolute;
+}
+
+.room.z-L.s-leaking .rstage-dio:not(.rstage-infra) .rd-steam,
+.room.s-flooded .rstage-dio .rd-steam {
+  display: none;
+}
+
+.rstage-dio .rd-steam i {
+  position: absolute;
+  bottom: 0;
+  left: 22%;
+  width: 2px;
+  height: 3px;
+  background: rgba(226, 232, 240, 0.68);
+  animation: lpSteamRise 2.3s ease-out infinite;
+}
+
+.rstage-dio .rd-steam i + i {
+  left: 64%;
+  animation-delay: -1.15s;
+}
+
+.rstage-dio .rd-steam.s2 i {
+  animation-duration: 2.7s;
+  animation-delay: -0.5s;
+}
+
+.rstage-dio .rd-steam.big i {
+  width: 3px;
+  height: 4px;
+  background: rgba(241, 245, 249, 0.78);
+  animation-duration: 1.5s;
+}
+
+.room.s-leaking .rstage-infra .rd-steam.big i {
+  animation-duration: 0.75s;
+}
+
+/* Promenade (`Roadmap Deck`) warm festoon string-light shimmer */
+.rstage-promenade .rd-festoon {
+  position: absolute;
+  left: 4%;
+  right: 2%;
+  top: 18%;
+  height: 11%;
+}
+
+.room.s-flooded .rstage-promenade .rd-festoon {
+  display: none;
+}
+
+.rstage-promenade .rd-festoon i,
+.rstage-promenade .rd-festoon b {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.42) 0 28%, transparent 70%) 0 40% / 14% 70% repeat-x;
+  animation: rdFestoonGlow 2.8s ease-in-out infinite alternate;
+}
+
+.rstage-promenade .rd-festoon b {
+  background-position: 7% 55%;
+  animation-delay: -1.4s;
+}
+
+.room.s-leaking .rstage-promenade .rd-festoon i,
+.room.s-leaking .rstage-promenade .rd-festoon b {
+  animation: lpBrainFlicker 0.55s steps(2, jump-none) infinite;
+}
+
+@keyframes rdFestoonGlow {
+  from { opacity: 0.25; }
+  to { opacity: 0.88; }
+}
+
+/* Comms (`Networking Room`) CRT Radar Sweep / Alert Overlay */
+.rstage-comms .rd-radar {
+  position: absolute;
+  left: 63.9%;
+  top: 50.8%;
+  width: 3.4%;
+  height: 6.1%;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.room.s-flooded .rstage-comms .rd-radar {
+  display: none;
+}
+
+.rstage-comms .rd-radar i {
+  position: absolute;
+  inset: -10%;
+  background: conic-gradient(from 0deg, transparent 0deg 270deg, rgba(74, 222, 128, 0.68) 345deg, rgba(187, 247, 208, 0.9) 360deg);
+  animation: rdRadarSpin 2.6s linear infinite;
+}
+
+.room.s-patched .rstage-comms .rd-radar i {
+  background: conic-gradient(from 0deg, transparent 0deg 250deg, rgba(56, 189, 248, 0.72) 330deg, rgba(232, 121, 249, 0.92) 360deg);
+  animation-duration: 1.05s;
+}
+
+.room.s-leaking .rstage-comms .rd-radar i {
+  background: radial-gradient(circle, rgba(248, 113, 113, 0.85), rgba(185, 28, 28, 0.4));
+  animation: lpBrainFlicker 0.45s steps(2, jump-none) infinite;
+}
+
+@keyframes rdRadarSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* Server (`Server Room`) Blinking Rack Telemetry LEDs */
+.rstage-server .rd-rack-leds {
+  position: absolute;
+  left: 28.8%;
+  top: 43.0%;
+  width: 25.8%;
+  height: 33.5%;
+}
+
+.room.s-flooded .rstage-server .rd-rack-leds {
+  display: none;
+}
+
+.rstage-server .rd-rack-leds i,
+.rstage-server .rd-rack-leds b {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle, #4ade80 1px, transparent 1.6px) 3px 4px / 18px 14px repeat,
+    radial-gradient(circle, #fbbf24 1px, transparent 1.6px) 11px 11px / 22px 18px repeat;
+  animation: rdFestoonGlow 1.6s steps(2, jump-none) infinite alternate;
+}
+
+.rstage-server .rd-rack-leds b {
+  background:
+    radial-gradient(circle, #38bdf8 1px, transparent 1.6px) 8px 6px / 20px 16px repeat,
+    radial-gradient(circle, #4ade80 1px, transparent 1.6px) 15px 13px / 24px 20px repeat;
+  animation-duration: 2.1s;
+  animation-delay: -0.9s;
+}
+
+.room.s-patched .rstage-server .rd-rack-leds i,
+.room.s-patched .rstage-server .rd-rack-leds b {
+  background:
+    radial-gradient(circle, #22d3ee 1.2px, transparent 1.8px) 4px 4px / 16px 13px repeat,
+    radial-gradient(circle, #e879f9 1.2px, transparent 1.8px) 11px 10px / 18px 15px repeat;
+  animation-duration: 0.55s;
+}
+
+.room.s-leaking .rstage-server .rd-rack-leds i,
+.room.s-leaking .rstage-server .rd-rack-leds b {
+  background: radial-gradient(circle, #f87171 1.4px, transparent 2px) 4px 5px / 16px 12px repeat;
+  animation: lpBrainFlicker 0.4s steps(2, jump-none) infinite;
+}
+
+.room.s-fixed .rstage-server .rd-rack-leds b {
+  display: none;
+}
+
+.room.s-fixed .rstage-server .rd-rack-leds i {
+  animation: none;
+  opacity: 0.85;
+}
+
+/* Platform (`Platform`) Live Code Screen Stream */
+.rstage-platform .rd-mon {
+  position: absolute;
+  left: 18.2%;
+  top: 46.2%;
+  width: 3.9%;
+  height: 8.2%;
+  overflow: hidden;
+  background: rgba(6, 28, 38, 0.72);
+}
+
+.room.s-flooded .rstage-platform .rd-mon {
+  display: none;
+}
+
+.rstage-platform .rd-mon i {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 0;
+  height: 200%;
+  background:
+    linear-gradient(90deg, #4ade80 0 72%, transparent 72%) 0 2px / 100% 2px no-repeat,
+    linear-gradient(90deg, #38bdf8 0 48%, transparent 48%) 0 6px / 100% 2px no-repeat,
+    linear-gradient(90deg, #a7f3d0 0 84%, transparent 84%) 0 10px / 100% 2px no-repeat,
+    linear-gradient(90deg, #4ade80 0 58%, transparent 58%) 0 14px / 100% 2px no-repeat,
+    linear-gradient(90deg, #38bdf8 0 76%, transparent 76%) 0 18px / 100% 2px no-repeat,
+    linear-gradient(90deg, #4ade80 0 72%, transparent 72%) 0 22px / 100% 2px no-repeat;
+  animation: lpCodeScroll 3.2s steps(6) infinite;
+}
+
+.room.s-patched .rstage-platform .rd-mon i {
+  animation-duration: 0.85s;
+}
+
+.room.s-leaking .rstage-platform .rd-mon {
+  background: rgba(127, 29, 29, 0.78);
+}
+
+.room.s-leaking .rstage-platform .rd-mon i {
+  background: repeating-linear-gradient(180deg, #fca5a5 0 2px, transparent 2px 5px);
+  animation: lpBrainFlicker 0.45s steps(2, jump-none) infinite;
+}
+
+/* Infra (`Infra Engine`) Spinning Cast-Iron Handwheel Valves & Boiler Peephole */
+.rstage-infra .rd-valve {
+  transform-origin: 50% 50%;
+}
+
+.rstage-infra .rd-valve.v1 {
+  animation: rdValveTurn 4.2s ease-in-out infinite alternate;
+}
+
+.rstage-infra .rd-valve.v2 {
+  animation: rdValveTurn 5.1s ease-in-out -1.7s infinite alternate-reverse;
+}
+
+.rstage-infra .rd-valve.v3 {
+  animation: rdValveTurn 3.7s ease-in-out -0.9s infinite alternate;
+}
+
+.room.s-leaking .rstage-infra .rd-valve,
+.room.s-patched .rstage-infra .rd-valve {
+  animation: rdRadarSpin 1.35s linear infinite;
+}
+
+.room.s-fixed .rstage-infra .rd-valve {
+  animation: none;
+}
+
+.room.s-flooded .rstage-infra .rd-valve {
+  animation: rdValveTurn 8.5s ease-in-out infinite alternate;
+}
+
+@keyframes rdValveTurn {
+  from { transform: rotate(-28deg); }
+  to { transform: rotate(28deg); }
+}
+
+.rstage-infra .rd-furnace {
+  position: absolute;
+  left: 38.4%;
+  top: 51.6%;
+  width: 1.4%;
+  height: 3.6%;
+  border-radius: 2px;
+  background: #fb923c;
+  animation: rdFestoonGlow 0.9s ease-in-out infinite alternate;
+}
+
+.room.s-flooded .rstage-infra .rd-furnace {
+  display: none;
+}
+
+/* Bilge (`Data Pipeline`) Dripping Overhead Pipes, Emerald Beacon & Chugging Pump Handle */
+.rstage-bilge .rd-drip {
+  position: absolute;
+  width: 2px;
+  height: 4px;
+  background: #7dd3fc;
+  animation: rdDripFall 2.4s cubic-bezier(0.5, 0, 0.85, 0.85) infinite;
+}
+
+.rstage-bilge .rd-drip.d2 {
+  background: #6ee7b7;
+  animation-duration: 3.1s;
+  animation-delay: -1.3s;
+}
+
+.room.s-fixed .rstage-bilge .rd-drip,
+.room.s-flooded .rstage-bilge .rd-drip {
+  display: none;
+}
+
+@keyframes rdDripFall {
+  0%   { opacity: 0; transform: translate3d(0, 0, 0) scaleY(0.6); }
+  12%  { opacity: 0.9; transform: translate3d(0, 2px, 0) scaleY(1); }
+  85%  { opacity: 0.85; transform: translate3d(0, 52cqh, 0) scaleY(1.2); }
+  100% { opacity: 0; transform: translate3d(0, 56cqh, 0) scaleY(0.4); }
+}
+
+.rstage-bilge .rd-beacon {
+  animation: lpBrainHum 2.8s ease-in-out infinite alternate;
+}
+
+.room.s-leaking .rstage-bilge .rd-beacon {
+  animation: lpBrainFlicker 0.5s steps(2, jump-none) infinite;
+}
+
+.room.s-patched .rstage-bilge .rd-beacon {
+  animation: lpBrainOverclock var(--tick, 1.8s) ease-in-out infinite;
+}
+
+.room.s-fixed .rstage-bilge .rd-beacon {
+  animation: none;
+}
+
+.room.s-flooded .rstage-bilge .rd-beacon {
+  animation: lpBrainShort 4.4s steps(2, jump-none) infinite;
+}
+
+.rstage-bilge .rd-pump {
+  transform-origin: 50% 100%;
+  animation: rdPumpChug 1.1s ease-in-out infinite alternate;
+}
+
+.room.s-leaking .rstage-bilge .rd-pump {
+  animation-duration: 0.38s;
+}
+
+.room.s-flooded .rstage-bilge .rd-pump {
+  animation: none;
+}
+
+@keyframes rdPumpChug {
+  from { transform: translate3d(0, 0, 0) rotate(-3deg); }
+  to { transform: translate3d(0, 1.5px, 0) rotate(3deg); }
+}
+
+/* --- 5d. Shared 4-Tier Archimedes Water-Level Buoyancy Engine (`.rd-buoy`)
+   Each prop sets static `--kcqh`, `--kcqw`, `--cap`, `--dx0..2`, `--r0..1`, `--fdx0..1`, `--fy0..1`, `--fr0..1`:
+     • `.b-skim`: skims ankle-deep 17% Small puddles (83..85.55cqh) + Medium + Large + Flooded
+     • `.b-mid` : stays grounded in Small puddles; floats in 27% Medium (73..77.05cqh), 44% Large & Flooded
+     • `.b-high`: stays dry on counters/walls in Small & Medium; lifts off in 44% Large (56..62.6cqh) & Flooded
+     • `.b-flood`: stays dry atop high stacks until 100% Flooded (cruises underwater below 11cqh air pocket) --- */
+
+/* Strict `will-change` scoping: zero idle GPU layers on dry/patched/fixed rooms! */
+.room.s-leaking .rstage-dio .rd-buoy.b-skim,
+.room.s-leaking:not(.z-S) .rstage-dio .rd-buoy.b-mid,
+.room.z-L.s-leaking .rstage-dio .rd-buoy.b-high,
+.room.s-flooded .rstage-dio .rd-buoy,
+.ship.lurch .rstage-dio .rd-buoy {
+  will-change: transform;
+}
+
+/* Hull hit skid on non-floating props */
+.ship.lurch .room:not(.s-flooded):not(.s-leaking) .rstage-dio .rd-buoy:not(.rd-peg),
+.ship.lurch .room.z-S.s-leaking .rstage-dio .rd-buoy.b-mid,
+.ship.lurch .room.s-leaking:not(.z-L) .rstage-dio .rd-buoy.b-high:not(.rd-peg) {
+  animation: lpBeanSkid 2.2s ease-out both;
+}
+
+.game.dealt .ship.lurch .room:not(.s-flooded):not(.s-leaking) .rstage-dio .rd-buoy:not(.rd-peg) {
+  animation-delay: 0.62s;
+}
+
+/* Tier 1: Small leak (`z-S`, 17% puddle -> surface 83.0..85.55cqh, 4s swell -> 8s phase-locked cycle) */
+.room.z-S.s-leaking .rstage-dio .rd-buoy.b-skim {
+  animation: rdFloatS 8s ease-in-out infinite alternate;
+}
+
+/* Tier 2: Medium leak (`z-M` / default, 27% pool -> surface 73.0..77.05cqh, 2.8s swell -> 5.6s phase-locked cycle) */
+.room.s-leaking:not(.z-S):not(.z-L) .rstage-dio .rd-buoy.b-skim,
+.room.s-leaking:not(.z-S):not(.z-L) .rstage-dio .rd-buoy.b-mid {
+  animation: rdFloatM 5.6s ease-in-out infinite alternate;
+}
+
+/* Tier 3: Large leak (`z-L`, 44% torrent -> surface 56.0..62.6cqh, 1.5s swell -> 6s phase-locked cycle) */
+.room.z-L.s-leaking .rstage-dio .rd-buoy.b-skim,
+.room.z-L.s-leaking .rstage-dio .rd-buoy.b-mid,
+.room.z-L.s-leaking .rstage-dio .rd-buoy.b-high {
+  animation: rdFloatL 6s ease-in-out infinite alternate;
+}
+
+/* Tier 4: Flooded (`s-flooded`, 100% submerged below 11cqh ceiling air pocket) */
+.room.s-flooded .rstage-dio .rd-buoy {
+  animation: rdFloatFlood 10.8s ease-in-out infinite;
+}
+
+.room.s-flooded .rstage-dio .rd-buoy:nth-of-type(even) {
+  animation-duration: 12.6s;
+  animation-direction: reverse;
+}
+
+@keyframes rdFloatS {
+  0%   { transform: translate3d(calc(var(--dx0) * 0.28), min(var(--cap, 0px), calc(35.55cqh - max(var(--kcqh), var(--kcqw)))), 0) rotate(-5deg); }
+  50%  { transform: translate3d(calc(var(--dx1) * 0.28), min(var(--cap, 0px), calc(33cqh - max(var(--kcqh), var(--kcqw)))), 0) rotate(5deg); }
+  100% { transform: translate3d(calc(var(--dx2) * 0.28), min(var(--cap, 0px), calc(35.55cqh - max(var(--kcqh), var(--kcqw)))), 0) rotate(-6deg); }
+}
+
+@keyframes rdFloatM {
+  0%   { transform: translate3d(var(--dx0), min(var(--cap, 0px), calc(27.05cqh - max(var(--kcqh), var(--kcqw)))), 0) rotate(var(--r0)); }
+  50%  { transform: translate3d(var(--dx1), min(var(--cap, 0px), calc(23cqh - max(var(--kcqh), var(--kcqw)))), 0) rotate(var(--r1)); }
+  100% { transform: translate3d(var(--dx2), min(var(--cap, 0px), calc(27.05cqh - max(var(--kcqh), var(--kcqw)))), 0) rotate(var(--r0)); }
+}
+
+@keyframes rdFloatL {
+  0%   { transform: translate3d(var(--dx0), min(var(--cap, 0px), calc(12.6cqh - max(var(--kcqh), var(--kcqw)))), 0) rotate(var(--r0)); }
+  25%  { transform: translate3d(calc((var(--dx0) + var(--dx1)) * 0.5), min(var(--cap, 0px), calc(6cqh - max(var(--kcqh), var(--kcqw)))), 0) rotate(var(--r1)); }
+  50%  { transform: translate3d(var(--dx1), min(var(--cap, 0px), calc(12.6cqh - max(var(--kcqh), var(--kcqw)))), 0) rotate(var(--r0)); }
+  75%  { transform: translate3d(calc((var(--dx1) + var(--dx2)) * 0.5), min(var(--cap, 0px), calc(6cqh - max(var(--kcqh), var(--kcqw)))), 0) rotate(var(--r1)); }
+  100% { transform: translate3d(var(--dx2), min(var(--cap, 0px), calc(12.6cqh - max(var(--kcqh), var(--kcqw)))), 0) rotate(var(--r0)); }
+}
+
+@keyframes rdFloatFlood {
+  0%, 100% { transform: translate3d(var(--fdx0), calc(var(--fy0) - max(var(--kcqh), var(--kcqw))), 0) rotate(var(--fr0)); }
+  32%      { transform: translate3d(var(--fdx1), calc(var(--fy1) - max(var(--kcqh), var(--kcqw))), 0) rotate(var(--fr1)); }
+  66%      { transform: translate3d(calc(var(--fdx1) * 0.45), calc(var(--fy0) * 0.55 - max(var(--kcqh), var(--kcqw))), 0) rotate(calc(var(--fr0) * 0.6)); }
+}

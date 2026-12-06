@@ -30,7 +30,7 @@ interface SceneMeta {
 
 const SCENES: readonly SceneMeta[] = [
   {
-    exhibit: 'ARCHIVE 01 // DRYDOCK KEYNOTE',
+    exhibit: 'ARCHIVE 01 // HARBOR KEYNOTE',
     kicker: 'Q1 LAUNCH DAY',
     caption: 'The S.S. Synergy ships ahead of schedule. Engineering headcount reduced to zero.',
     dur: SCENE_DUR,
@@ -49,8 +49,8 @@ const SCENES: readonly SceneMeta[] = [
   },
   {
     exhibit: 'ARCHIVE 04 // BOARD DIRECTIVE',
-    kicker: '01:12 UTC · #ALL-MANAGERS',
-    caption: 'Distress call cancelled by the Board. Every leak now pays a $100K bonus — and the chopper makes one trip.',
+    kicker: '01:12 UTC · #C-LEVEL-RISING',
+    caption: 'SOS closed as off-roadmap. Management pivots to a liquidity event: every leak pays a hazard bonus, and the chopper makes one bailout.',
     dur: DIRECTIVE_SCENE_DUR + S4_LEAD,
   },
   {
@@ -260,6 +260,7 @@ export class ColdOpen {
       's2_hull',
       's2_girders',
       'sd_cabin',
+      'sd_picture',
       's3_storm',
       's3_room',
       's3_flood',
@@ -267,7 +268,7 @@ export class ColdOpen {
     for (const key of names) {
       if (this.imgs[key]) continue;
       const img = new Image();
-      img.src = `assets/intro/${key}.webp?v=8`;
+      img.src = `assets/intro/${key}.webp?v=15`;
       img.onload = () => {
         this.loaded[key] = true;
         if (key === 's3_room') this.buildScene3HandsMask(img);
@@ -710,7 +711,7 @@ export class ColdOpen {
 
   private spawnChampagneSplash(): void {
     const ox = 1082;
-    const oy = 284;
+    const oy = 308;
     const cols = ['#ffffff', '#fef9c3', '#fde68a', '#22c55e'];
     for (let i = 0; i < 28; i++) {
       const ang = -2.6 + (i / 28) * 3.8 + (i % 5) * 0.08;
@@ -1129,6 +1130,9 @@ export class ColdOpen {
     drawSearchlight(1220, 610 + skyY, -0.38, 1.05);
     ctx.restore();
 
+    // 1c-ii. Celebratory 2x2-Grid Pixel-Art Harbor Fireworks (mortars, double-ring bursts, strobe crackle & water reflections)
+    this.drawScene1PixelFireworks(ctx, t, skyY, motion);
+
     // 1d. Warm Sunset Funnel Steam rising from the two smokestacks
     this.drawScene1FunnelSteam(ctx, t, Math.round(camPanY * 0.85), motion);
 
@@ -1143,22 +1147,26 @@ export class ColdOpen {
       ctx.fillRect(Math.round(c.x / 2) * 2, Math.round(c.y / 2) * 2, c.w, c.h);
     }
 
-    // 2. Midground S.S. Synergy Hull & Glowing "AI" Sign (0.85x parallax)
+    // 2. Midground S.S. Synergy Hull & Glowing "AI" Sign (0.85x parallax, moored in harbor water)
     const shipY = Math.round(camPanY * 0.85);
+    this.drawScene1HullWaterlineReflection(ctx, t, shipY, motion);
     if (this.loaded.s1_ship) {
       ctx.drawImage(this.imgs.s1_ship, 0, shipY);
     }
 
-    // Neon cyan/magenta pulse over the "AI" sign atop the bridge (~x=560, y=120)
+    // Gentle lapping sunset water highlights along the white boot-top waterline
+    this.drawScene1WaterlineLap(ctx, t, shipY, motion);
+
+    // Neon cyan/magenta pulse over the "AI" sign atop the bridge (~x=564, y=152)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const aiGlow = ctx.createRadialGradient(564, 128 + shipY, 8, 564, 128 + shipY, 96);
+    const aiGlow = ctx.createRadialGradient(564, 152 + shipY, 8, 564, 152 + shipY, 96);
     const pulse = 0.16 + 0.08 * Math.sin(t * 6.2);
     aiGlow.addColorStop(0, `rgba(56, 189, 248, ${pulse.toFixed(3)})`);
     aiGlow.addColorStop(0.55, `rgba(244, 114, 182, ${(pulse * 0.55).toFixed(3)})`);
     aiGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
     ctx.fillStyle = aiGlow;
-    ctx.fillRect(460, 28 + shipY, 210, 200);
+    ctx.fillRect(460, 52 + shipY, 210, 200);
     ctx.restore();
 
     // 2b. Pixel Sunset Bow Rim-Glint & Optical Sunburst Lens Flare (#1)
@@ -1211,6 +1219,236 @@ export class ColdOpen {
     ctx.restore();
   }
 
+  private drawScene1PixelFireworks(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    skyY: number,
+    motion: number,
+  ): void {
+    const PX = 2;
+    const snap = (v: number) => Math.round(v / PX) * PX;
+
+    // Deterministic celebratory shells framed in the open twilight sky pockets (left harbor & right of AI sign),
+    // with a synchronized 3-shell christening salvo detonating right as the champagne bottle shatters (2.25s)!
+    const shells: ReadonlyArray<{
+      launchAt: number;
+      burstAt: number;
+      x0: number;
+      x: number;
+      y: number;
+      maxR: number;
+      rays: number;
+      coreHex: string;
+      mainRgb: string;
+      secRgb: string;
+      willow?: boolean;
+    }> = [
+      // Opening warm-up shells
+      { launchAt: 0.08, burstAt: 0.62, x0: 884, x: 866, y: 128, maxR: 82, rays: 16, coreHex: '#ffffff', mainRgb: '254, 240, 138', secRgb: '251, 146, 60' },
+      { launchAt: 0.68, burstAt: 1.26, x0: 138, x: 154, y: 178, maxR: 74, rays: 14, coreHex: '#ffffff', mainRgb: '103, 232, 249', secRgb: '56, 189, 248' },
+      { launchAt: 1.12, burstAt: 1.72, x0: 1278, x: 1264, y: 246, maxR: 72, rays: 14, coreHex: '#ffffff', mainRgb: '253, 224, 71', secRgb: '244, 114, 182' },
+      // Grand Christening Salvo at S1_SHATTER_AT (2.25s)
+      { launchAt: 1.66, burstAt: 2.26, x0: 792, x: 774, y: 108, maxR: 96, rays: 18, coreHex: '#ffffff', mainRgb: '244, 114, 182', secRgb: '254, 240, 138' },
+      { launchAt: 1.84, burstAt: 2.44, x0: 984, x: 968, y: 136, maxR: 82, rays: 16, coreHex: '#ffffff', mainRgb: '74, 222, 128', secRgb: '103, 232, 249' },
+      { launchAt: 2.02, burstAt: 2.64, x0: 116, x: 128, y: 136, maxR: 84, rays: 16, coreHex: '#ffffff', mainRgb: '254, 240, 138', secRgb: '249, 115, 22', willow: true },
+      { launchAt: 2.22, burstAt: 2.84, x0: 1296, x: 1282, y: 196, maxR: 78, rays: 16, coreHex: '#ffffff', mainRgb: '103, 232, 249', secRgb: '192, 132, 252' },
+      // Sustained finale volley across harbor twilight
+      { launchAt: 3.16, burstAt: 3.76, x0: 1262, x: 1248, y: 132, maxR: 76, rays: 16, coreHex: '#ffffff', mainRgb: '192, 132, 252', secRgb: '56, 189, 248' },
+      { launchAt: 3.78, burstAt: 4.40, x0: 856, x: 842, y: 114, maxR: 92, rays: 18, coreHex: '#ffffff', mainRgb: '254, 240, 138', secRgb: '245, 158, 11', willow: true },
+      { launchAt: 4.42, burstAt: 5.02, x0: 174, x: 188, y: 188, maxR: 74, rays: 14, coreHex: '#ffffff', mainRgb: '251, 113, 133', secRgb: '254, 240, 138' },
+      { launchAt: 4.96, burstAt: 5.56, x0: 1008, x: 992, y: 122, maxR: 88, rays: 18, coreHex: '#ffffff', mainRgb: '103, 232, 249', secRgb: '254, 240, 138' },
+      { launchAt: 5.38, burstAt: 5.98, x0: 1288, x: 1274, y: 238, maxR: 76, rays: 16, coreHex: '#ffffff', mainRgb: '254, 240, 138', secRgb: '74, 222, 128' },
+    ];
+
+    // Quantize animation time slightly (24fps pixel-step feel) while keeping smooth camera parallax
+    const animT = motion ? Math.floor(t * 24) / 24 : 2.95;
+    const parallaxY = Math.round(skyY * 1.35);
+
+    for (let sIdx = 0; sIdx < shells.length; sIdx++) {
+      const sh = shells[sIdx];
+      const by = sh.y + parallaxY;
+      const startY = 612 + skyY;
+
+      // 1. Rising Pixel Rocket Mortar & Stepped Gold Ember Trail
+      if (motion && animT >= sh.launchAt && animT < sh.burstAt) {
+        const ru = (animT - sh.launchAt) / (sh.burstAt - sh.launchAt);
+        const ease = 1 - Math.pow(1 - ru, 2.1);
+        const rx = sh.x0 + (sh.x - sh.x0) * ease + Math.sin(ru * 10 + sIdx) * 3;
+        const ry = startY + (by - startY) * ease;
+
+        // Trailing 2x2 pixel sparks dropping behind the mortar
+        for (let k = 1; k <= 8; k++) {
+          const tu = Math.max(0, ru - k * 0.045);
+          if (tu <= 0) continue;
+          const te = 1 - Math.pow(1 - tu, 2.1);
+          const tx = snap(sh.x0 + (sh.x - sh.x0) * te + Math.sin(tu * 10 + sIdx + k * 0.4) * 3);
+          const ty = snap(startY + (by - startY) * te + k * 2);
+          const ta = (1 - k / 9) * 0.92;
+          ctx.fillStyle = k <= 3 ? `rgba(254, 249, 195, ${ta.toFixed(2)})` : `rgba(251, 146, 60, ${(ta * 0.8).toFixed(2)})`;
+          ctx.fillRect(tx, ty, PX, PX);
+        }
+
+        // Bright 4x4 / 2x6 pixel rocket head
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(snap(rx) - PX, snap(ry), PX * 2, PX * 2);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(snap(rx), snap(ry) + PX * 2, PX, PX);
+      }
+
+      // 2. Pixel-Art Chrysanthemum / Peony / Willow Detonation
+      const burstDur = sh.willow ? 2.0 : 1.72;
+      const age = animT - sh.burstAt;
+      if (age < 0 || age > burstDur) continue;
+      const p = age / burstDur;
+
+      // Subtle atmospheric twilight glow behind the pixel burst
+      if (p < 0.78) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const glowA = (1 - p / 0.78) * 0.24;
+        const bg = ctx.createRadialGradient(sh.x, by, 2, sh.x, by, sh.maxR * 1.18);
+        bg.addColorStop(0, `rgba(${sh.mainRgb}, ${glowA.toFixed(3)})`);
+        bg.addColorStop(0.55, `rgba(${sh.secRgb}, ${(glowA * 0.5).toFixed(3)})`);
+        bg.addColorStop(1, `rgba(${sh.mainRgb}, 0)`);
+        ctx.fillStyle = bg;
+        const gr = sh.maxR * 1.22;
+        ctx.fillRect(sh.x - gr, by - gr, gr * 2, gr * 2);
+        ctx.restore();
+      }
+
+      // Crisp pixel-art cross/star flash on the first 4 animation frames of detonation
+      if (age < 0.16) {
+        const fa = 1 - age / 0.16;
+        const cx = snap(sh.x);
+        const cy = snap(by);
+        const arm = snap(14 + (1 - fa) * 18);
+        ctx.fillStyle = `rgba(255, 255, 255, ${(fa * 0.98).toFixed(2)})`;
+        ctx.fillRect(cx - arm, cy, arm * 2 + PX, PX);
+        ctx.fillRect(cx, cy - arm, PX, arm * 2 + PX);
+        ctx.fillStyle = `rgba(${sh.mainRgb}, ${(fa * 0.9).toFixed(2)})`;
+        ctx.fillRect(cx - PX * 3, cy - PX * 3, PX * 7, PX * 7);
+      }
+
+      // Outer & inner concentric pixel burst rings with stepped comet tails + late-stage pixel crackle
+      const rings: ReadonlyArray<{ count: number; scale: number; rgb: string; rot: number }> = [
+        { count: sh.rays, scale: 1.0, rgb: sh.mainRgb, rot: sIdx * 0.41 },
+        { count: Math.floor(sh.rays * 0.5), scale: 0.56, rgb: sh.secRgb, rot: sIdx * 0.41 + Math.PI / sh.rays },
+      ];
+
+      const grav = sh.willow ? 74 : 46;
+      for (let rIdx = 0; rIdx < rings.length; rIdx++) {
+        const ring = rings[rIdx];
+        for (let i = 0; i < ring.count; i++) {
+          const ang = (i / ring.count) * Math.PI * 2 + ring.rot;
+          const jitter = 0.92 + ((i * 7 + sIdx * 3) % 5) * 0.04;
+          const ca = Math.cos(ang);
+          const sa = Math.sin(ang);
+
+          const tailSteps = sh.willow ? 6 : rIdx === 0 ? 5 : 3;
+          for (let step = tailSteps - 1; step >= 0; step--) {
+            const sp = Math.max(0, p - step * 0.038);
+            if (sp <= 0 && step > 0) continue;
+
+            // Late-stage pixel strobe/crackle: individual sparks twinkle on/off on the 24fps grid
+            if (p > 0.64 && step === 0) {
+              const strobe = (Math.floor(animT * 24) + i * 3 + rIdx) % 3;
+              if (strobe === 0) continue;
+            }
+
+            const drag = 1 - Math.pow(1 - sp, 2.7);
+            const dist = sh.maxR * ring.scale * jitter * drag;
+            const droop = grav * sp * sp * (0.75 + 0.25 * ring.scale);
+            const px = snap(sh.x + ca * dist);
+            const py = snap(by + sa * dist + droop);
+
+            const fade = p < 0.62 ? 1 : Math.max(0, 1 - (p - 0.62) / 0.38);
+            const segAlpha = fade * (1 - step / (tailSteps + 0.8));
+            if (segAlpha <= 0.06) continue;
+
+            if (step === 0 && p < 0.82) {
+              // Crisp 4x4 luminous pixel star head with white-hot center pixel block!
+              ctx.fillStyle = `rgba(${ring.rgb}, ${Math.min(1, segAlpha * 1.2).toFixed(2)})`;
+              ctx.fillRect(px - PX, py, PX * 3, PX);
+              ctx.fillRect(px, py - PX, PX, PX * 3);
+              if (p < 0.58) {
+                ctx.fillStyle = sh.coreHex;
+                ctx.fillRect(px, py, PX, PX);
+              }
+            } else {
+              const tailRgb = step >= tailSteps - 2 ? sh.secRgb : ring.rgb;
+              ctx.fillStyle = `rgba(${tailRgb}, ${(segAlpha * 0.9).toFixed(2)})`;
+              ctx.fillRect(px, py, PX, PX);
+            }
+          }
+        }
+      }
+
+      // 3. Matching Pixel Reflection Shimmer on the Open Harbor Water (x > 520)
+      if (sh.x > 520 && p < 0.8) {
+        const wa = (1 - p / 0.8) * 0.42;
+        for (let w = 0; w < 4; w++) {
+          const wy = snap(654 + w * 10 + skyY);
+          const wx = snap(sh.x - 18 + Math.sin(animT * 5 + w * 1.7 + sIdx) * 12);
+          const ww = snap(28 - w * 4);
+          ctx.fillStyle = w % 2 === 0 ? `rgba(${sh.mainRgb}, ${wa.toFixed(2)})` : `rgba(${sh.secRgb}, ${(wa * 0.8).toFixed(2)})`;
+          ctx.fillRect(wx, wy, ww, PX);
+        }
+      }
+    }
+  }
+
+  private drawScene1HullWaterlineReflection(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    shipY: number,
+    motion: number,
+  ): void {
+    const PX = 2;
+    // Rippling submerged crimson keel sheen & hull reflection beneath the harbor waterline (x = 120..1090)
+    for (let row = 0; row < 11; row++) {
+      const depth = (row + 1) * PX;
+      const fade = 1 - row / 11;
+      const wave = Math.sin(t * 2.8 * motion + row * 0.9) * (2 + row * 1.4);
+      const x0 = Math.round((140 + row * 14 + wave) / PX) * PX;
+      const x1 = Math.round((1018 - row * 6 + wave * 1.4) / PX) * PX;
+      for (let x = x0; x < x1; x += 28) {
+        if (((row * 7 + Math.floor(x / 28)) % 5) === 0 && row > 3) continue;
+        const wy = Math.round((644 + Math.max(0, x - 80) * (22 / 960) + shipY + depth) / PX) * PX;
+        const segW = row < 4 ? 26 : 20;
+        // First few rows show faint submerged crimson anti-fouling paint under golden water; deeper rows blend into dark harbor shadow
+        ctx.fillStyle =
+          row < 4
+            ? `rgba(124, 29, 38, ${(0.34 * fade).toFixed(3)})`
+            : `rgba(28, 24, 48, ${(0.26 * fade).toFixed(3)})`;
+        ctx.fillRect(x, wy, segW, PX);
+      }
+    }
+  }
+
+  private drawScene1WaterlineLap(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    shipY: number,
+    motion: number,
+  ): void {
+    const PX = 2;
+    // Sparkling 2px golden-hour harbor ripples lapping along the hull waterline
+    for (let i = 0; i < 24; i++) {
+      const baseX = 120 + i * 38;
+      const slide = Math.sin(t * 2.2 * motion + i * 1.37) * 8;
+      const x = Math.round((baseX + slide) / PX) * PX;
+      if (x > 1016) continue;
+      const pulse = 0.35 + 0.65 * Math.max(0, Math.sin(t * 3.1 * motion + i * 0.95));
+      if (pulse < 0.45) continue;
+      const wy = Math.round((644 + Math.max(0, x - 80) * (22 / 960) + shipY) / PX) * PX;
+      const w = i % 3 === 0 ? 14 : 8;
+      ctx.fillStyle = i % 2 === 0
+        ? `rgba(254, 249, 195, ${(0.55 * pulse).toFixed(3)})`
+        : `rgba(251, 191, 36, ${(0.45 * pulse).toFixed(3)})`;
+      ctx.fillRect(x, wy, w, PX);
+    }
+  }
+
   private drawScene1FunnelSteam(
     ctx: CanvasRenderingContext2D,
     t: number,
@@ -1220,8 +1458,8 @@ export class ColdOpen {
     const PX = 2;
     // Warm-lit 2px-grid pixel steam puffs drifting aft-left from S.S. Synergy's two smokestack mouths
     const stacks: ReadonlyArray<[number, number]> = [
-      [216, 224 + shipY],
-      [288, 174 + shipY],
+      [216, 248 + shipY],
+      [288, 198 + shipY],
     ];
     for (let sIdx = 0; sIdx < stacks.length; sIdx++) {
       const [fx0, fy0] = stacks[sIdx];
@@ -1253,10 +1491,10 @@ export class ColdOpen {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // 1. Golden Specular Rim-Glint crawling down S.S. Synergy's raked crimson prow (y=172..406)
-    const hotY = 186 + u * 168 * motion + Math.sin(t * 3.2) * 10 * motion;
-    for (let y = 172; y <= 406; y += PX) {
-      const prowX = Math.round((1266 - (y - 170) * 0.5625) / PX) * PX;
+    // 1. Golden Specular Rim-Glint crawling down S.S. Synergy's raked prow (y=196..430)
+    const hotY = 210 + u * 168 * motion + Math.sin(t * 3.2) * 10 * motion;
+    for (let y = 196; y <= 430; y += PX) {
+      const prowX = Math.round((1266 - (y - 194) * 0.5625) / PX) * PX;
       const py = Math.round((y + shipY) / PX) * PX;
       const dist = Math.abs(y - hotY);
       if (dist > 96) continue;
@@ -1269,9 +1507,9 @@ export class ColdOpen {
       }
     }
 
-    // 2. Pixel Sunset Sunburst & Diagonal Optical Bokeh Flare peeking past upper bow flare (1266, 168)
+    // 2. Pixel Sunset Sunburst & Diagonal Optical Bokeh Flare peeking past upper bow flare (1266, 192)
     const sx = 1266;
-    const sy = Math.round((168 + shipY * 0.7) / PX) * PX;
+    const sy = Math.round((192 + shipY * 0.7) / PX) * PX;
     const pulse = 0.78 + 0.22 * Math.sin(t * 3.8);
 
     const g = ctx.createRadialGradient(sx, sy, 4, sx, sy, 92);
@@ -2610,10 +2848,10 @@ export class ColdOpen {
   private drawScene1RibbonAndBottle(ctx: CanvasRenderingContext2D, t: number, _dt: number, shipY: number): void {
     const PX = 2;
     const pivotX = 1054;
-    const pivotY = Math.round((120 + shipY) / PX) * PX;
+    const pivotY = Math.round((144 + shipY) / PX) * PX;
     // Exact hull point where the swinging bottle's glass belly strikes at theta = -0.34
     const impactX = 1082;
-    const impactY = Math.round((284 + shipY) / PX) * PX;
+    const impactY = Math.round((308 + shipY) / PX) * PX;
     const shatterAt = S1_SHATTER_AT;
     const ropeLen = 136;
 
@@ -3615,10 +3853,11 @@ export class ColdOpen {
     }
     ctx.restore();
 
-    // 2. VIP Stateroom Bulkhead, Brass Porthole, Crooked Wave Painting, ID Badge & Mahogany Desk
+    // 2. VIP Stateroom Bulkhead, Brass Porthole, ID Badge & Mahogany Desk + Rocking Framed Wave Painting
     if (this.loaded.sd_cabin) {
       ctx.drawImage(this.imgs.sd_cabin, 0, 0);
     }
+    this.drawDirectiveRockingPicture(ctx, t, motion);
 
     // 3. Woven Underwater Porthole Caustics, Multi-Lamp Halos, Dust Motes, Ceiling Drip & Sloshing Whiskey!
     this.drawDirectiveCabinLife(ctx, t, waveWash, sheetFlash, overridden, buzzed, motion);
@@ -3645,6 +3884,41 @@ export class ColdOpen {
     this.drawDirectiveSmartphone(ctx, t, buzzed, motion);
 
     ctx.restore();
+  }
+
+  private drawDirectiveRockingPicture(ctx: CanvasRenderingContext2D, t: number, motion: number): void {
+    if (!this.loaded.sd_picture) return;
+    // `sd_picture.webp` bbox in 1376x768 space is (471, 257) — we anchor via the nail pivot (533, 263),
+    // which sits 6px down from the top and (533 - picLeft) from the left of `sd_picture.webp`!
+    const img = this.imgs.sd_picture;
+    const nailX = 533;
+    const nailY = 263;
+    // `decouple_sd_picture.py` prints exact crop origin; keep pivot locked to (nailX - cropX, nailY - cropY)
+    const cropX = 470;
+    const cropY = 257;
+
+    // Rhythmic North Atlantic sea-swell pendulum swing + extra whip when the porthole wave slams at t = 1.68s!
+    const baseSwing = Math.sin(t * 2.25) * 0.125 + Math.sin(t * 1.05 + 0.8) * 0.04;
+    const slamImpulse =
+      t >= 1.68
+        ? Math.exp(-(t - 1.68) * 1.45) * Math.sin((t - 1.68) * 5.6) * 0.19
+        : 0;
+    const swingRad = (baseSwing + slamImpulse) * motion;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(nailX, nailY);
+    ctx.rotate(swingRad);
+    ctx.drawImage(img, cropX - nailX, cropY - nailY);
+    ctx.restore();
+
+    // Stationary 2x2-grid silver/brass wall nail pinned over the wire apex so the wire visibly pivots around it
+    ctx.fillStyle = '#0b1320';
+    ctx.fillRect(530, 260, 6, 6);
+    ctx.fillStyle = '#cbc3b6';
+    ctx.fillRect(531, 261, 4, 4);
+    ctx.fillStyle = '#f1ece1';
+    ctx.fillRect(531, 261, 2, 2);
   }
 
   /**
@@ -3927,20 +4201,20 @@ export class ColdOpen {
       ctx.restore();
     }
 
-    // Floating 2x2 dark-outlined "+$100K BOUNTY!" callout card with pixel pointer stem
+    // Floating 2x2 dark-outlined "BONUS POOL OPEN!" callout card with pixel pointer stem
     const popU = Math.min(1, buzzAge / 0.24);
     const liftY = snap((1 - popU) * 10 + Math.sin(t * 3.5) * 2 * motion);
-    const px0 = 488 + buzzJitter;
+    const px0 = 482 + buzzJitter;
     const py0 = 588 + liftY;
-    const pw = 180;
+    const pw = 192;
     const ph = 34;
     ctx.save();
     ctx.globalAlpha = popU;
     // Pointer stem down to phone screen
     ctx.fillStyle = '#050e1c';
-    ctx.fillRect(px0 + 84, py0 + ph, 8, 12);
+    ctx.fillRect(px0 + 90, py0 + ph, 8, 12);
     ctx.fillStyle = '#4ade80';
-    ctx.fillRect(px0 + 86, py0 + ph, 4, 10);
+    ctx.fillRect(px0 + 92, py0 + ph, 4, 10);
 
     ctx.fillStyle = '#050e1c';
     ctx.fillRect(px0 - 2, py0 - 2, pw + 4, ph + 4);
@@ -3965,7 +4239,7 @@ export class ColdOpen {
 
     ctx.font = '900 11.5px "JetBrains Mono", monospace';
     ctx.fillStyle = '#fef08a';
-    ctx.fillText('+$100K BOUNTY!', px0 + 36, py0 + 21);
+    ctx.fillText('BONUS POOL OPEN!', px0 + 36, py0 + 21);
 
     // Emerald light cast onto desk leather & white ID badge
     ctx.globalCompositeOperation = 'lighter';
@@ -4172,7 +4446,7 @@ export class ColdOpen {
 
         ctx.font = '900 10px "JetBrains Mono", monospace';
         ctx.fillStyle = leaking ? (overridden ? '#fde047' : '#f87171') : '#38bdf8';
-        ctx.fillText(leaking ? (overridden ? '$100K OPEN' : '⚠ LEAK!') : 'DRY', cx + 7, cy + 28);
+        ctx.fillText(leaking ? (overridden ? 'BONUS OPEN' : '⚠ LEAK!') : 'DRY', cx + 7, cy + 28);
       }
     }
 
@@ -4217,7 +4491,7 @@ export class ColdOpen {
       const cancelFlash = t - S4_OVERRIDE_AT < 0.35 && Math.floor((t - S4_OVERRIDE_AT) * 20) % 2 === 0;
       ctx.font = '900 11px "JetBrains Mono", monospace';
       ctx.fillStyle = cancelFlash ? '#ffffff' : '#fca5a5';
-      ctx.fillText('✕ COAST GUARD SOS CANCELLED BY BOARD — "BAD Q1 OPTICS"', sx + 30, sosY + 28);
+      ctx.fillText('✕ COAST GUARD SOS CANCELLED — "NOT ON THE Q1 ROADMAP"', sx + 30, sosY + 28);
     }
 
     // 4. Dim background cutaway & slam in Executive #all-managers Board Directive Broadcast!
@@ -4255,7 +4529,7 @@ export class ColdOpen {
         this.drawMonitorMiniIcon(ctx, 'crown', mx + 12, my + 8);
         ctx.font = '900 11.5px "JetBrains Mono", monospace';
         ctx.fillStyle = '#fde047';
-        ctx.fillText('#all-managers · BOARD DIRECTIVE', mx + 34, my + 20);
+        ctx.fillText('#c-level-rising · BOARD DIRECTIVE', mx + 34, my + 20);
         ctx.fillStyle = '#1e3a8a';
         ctx.fillRect(mx + mw - 68, my + 6, 56, 18);
         ctx.font = '800 9.5px "JetBrains Mono", monospace';
@@ -4265,7 +4539,7 @@ export class ColdOpen {
         // Directive headline
         ctx.font = '900 12.5px "JetBrains Mono", monospace';
         ctx.fillStyle = '#ffffff';
-        ctx.fillText('"FLOODING RECLASSIFIED AS AI VELOCITY SPRINT"', mx + 14, my + 52);
+        ctx.fillText('"TAKING ON WATER REBRANDED AS LIQUIDITY EVENT"', mx + 14, my + 52);
 
         // Staggered incentive breakdown rows with bespoke 2x2 pixel-art icons
         const rows: ReadonlyArray<{
@@ -4279,16 +4553,16 @@ export class ColdOpen {
           {
             at: 3.65,
             ico: 'vibe',
-            label: 'VIBE CODE A LEAK',
-            val: '+$100K BONUS',
+            label: 'VIBE',
+            val: 'LIQUID HAZARD BONUS',
             col: '#4ade80',
             bg: 'rgba(20, 83, 45, 0.56)',
           },
           {
             at: 4.25,
             ico: 'fix',
-            label: 'REAL ENGINEERING',
-            val: '+$45K (NO CLAPS)',
+            label: 'ENGINEER',
+            val: 'STANDARD PAY - VESTING AT PORT',
             col: '#94a3b8',
             bg: 'rgba(30, 41, 59, 0.68)',
           },
@@ -4325,9 +4599,9 @@ export class ColdOpen {
 
         // Live manager Slack reaction pills with bespoke 2x2 pixel icons (5.75s, 6.25s, 6.75s)
         const pills: ReadonlyArray<{ at: number; ico: 'vibe' | 'bill' | 'heli'; tag: string; col: string }> = [
-          { at: 5.75, ico: 'vibe', tag: 'VIBE ×8', col: '#fde047' },
-          { at: 6.25, ico: 'bill', tag: 'BONUS ×8', col: '#4ade80' },
-          { at: 6.75, ico: 'heli', tag: 'DIBS ON CHOPPER ×8', col: '#7dd3fc' },
+          { at: 5.75, ico: 'vibe', tag: 'SHIP IT ×8', col: '#fde047' },
+          { at: 6.25, ico: 'bill', tag: 'LIQUID ×8', col: '#4ade80' },
+          { at: 6.75, ico: 'heli', tag: 'BAIL OUT ×8', col: '#7dd3fc' },
         ];
         let pxCursor = mx + 14;
         const pyPill = my + 180;
@@ -4410,23 +4684,23 @@ export class ColdOpen {
     ctx.restore();
 
     // 1b. Exterior Storm Sky, Iceberg & Waves clipped STRICTLY inside the circular brass porthole glass
-    // (porthole opening is x=1137..1164, y=247..337 surrounded by opaque brass frame; zero exterior bleed outside the hull!)
+    // (clean elliptical opening x=1134..1164, y=248..336 surrounded by opaque brass frame; zero exterior bleed!)
     ctx.save();
     ctx.beginPath();
-    ctx.rect(1122, 232, 62, 120);
+    ctx.rect(1124, 238, 52, 110);
     ctx.clip();
 
     if (this.loaded.s3_storm) {
-      // Frame a moonlit iceberg peak & churning swells directly inside the porthole window
-      const stormX = Math.round(865 + Math.sin(t * 1.1) * 10 * motion - u * 14 * motion);
-      const stormY = Math.round(168 + Math.cos(t * 1.4) * 6 * motion);
-      ctx.drawImage(this.imgs.s3_storm, stormX, stormY, 420, 240);
+      // Draw at exact 0.5x integer ratio (688x384) so 2x2 pixel-art lines never sub-sample into black noise
+      const stormX = Math.round(674 + Math.sin(t * 1.1) * 10 * motion - u * 14 * motion);
+      const stormY = Math.round(118 + Math.cos(t * 1.4) * 6 * motion);
+      ctx.drawImage(this.imgs.s3_storm, stormX, stormY, 688, 384);
     }
 
     // Rain droplets streaking down the porthole glass
     ctx.fillStyle = 'rgba(186, 230, 253, 0.52)';
     for (let pr = 0; pr < 7; pr++) {
-      const rx = 1138 + ((pr * 7) % 24);
+      const rx = 1136 + ((pr * 7) % 26);
       const ry = 248 + (((pr * 23 + t * 145 * motion) % 84));
       ctx.fillRect(rx, Math.round(ry / 2) * 2, 2, 8);
     }
@@ -4440,7 +4714,7 @@ export class ColdOpen {
         : 0;
     if (sheetFlash > 0) {
       ctx.fillStyle = `rgba(224, 242, 254, ${(sheetFlash * 0.65).toFixed(3)})`;
-      ctx.fillRect(1122, 232, 62, 120);
+      ctx.fillRect(1124, 238, 52, 110);
     }
     ctx.restore();
 
@@ -4709,7 +4983,7 @@ export class ColdOpen {
     ctx.rotate(-0.108);
     ctx.font = '800 11.5px "JetBrains Mono", monospace';
     ctx.fillStyle = '#4ade80';
-    ctx.fillText('VIBE BONUS: $100K ↗', 8, 14);
+    ctx.fillText('HAZARD BONUS ↗', 8, 14);
     if (Math.sin(t * 14) > -0.5) {
       ctx.fillStyle = '#f87171';
       ctx.fillText('BUOYANCY: CRITICAL ↘', 8, 31);
@@ -4773,6 +5047,17 @@ export class ColdOpen {
       ch.notes.forEach((f, i) => {
         this.scheduleNote(a, master, f, ch.at + i * 0.045, ch.dur, i === 0 ? 'sawtooth' : 'triangle', i === 0 ? 0.035 : 0.03);
       });
+    }
+
+    // Distant harbor firework mortar pops & sparkling crackle accents synced to Scene 1 shell bursts
+    const burstTimes = [0.68, 1.36, 2.28, 2.48, 2.70, 3.78, 4.44, 5.08, 5.62];
+    for (let idx = 0; idx < burstTimes.length; idx++) {
+      const bt = burstTimes[idx];
+      // Soft low-end distant harbor thump
+      this.scheduleNote(a, master, 118 - (idx % 3) * 12, bt, 0.22, 'sine', 0.045, 42);
+      // High crystalline sparkle crackle
+      this.scheduleNote(a, master, 1760 + (idx % 4) * 260, bt + 0.04, 0.11, 'triangle', 0.014, 1120);
+      this.scheduleNote(a, master, 2340 + (idx % 3) * 310, bt + 0.09, 0.09, 'sine', 0.011, 1480);
     }
   }
 

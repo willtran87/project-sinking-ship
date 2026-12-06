@@ -1,5 +1,5 @@
 import type { ManagerId } from '../core/rules';
-import { TitleParallaxBackdrop } from '../visuals/TitleParallaxBackdrop';
+import { TitleParallaxBackdrop, type TitleParallaxTransform } from '../visuals/TitleParallaxBackdrop';
 
 /**
  * The living scene behind the career result, on the same sea and sky as the title.
@@ -12,6 +12,11 @@ export class EndScene {
   private canvas = document.createElement('canvas');
   private parallax = new TitleParallaxBackdrop();
   private ship = new Image();
+  private lights = new Image();
+  private sirens = new Image();
+  private aiSign = new Image();
+  /** Compact 4x-downsampled (344x192) alpha mask of `end_ship_hull.webp` for hull-accurate distant wake. */
+  private shipMask: Uint8Array | null = null;
   /** The helicopter with its door open and nobody in it. */
   private heli = new Image();
   /** The winner, seated: banknotes at the shoulder (a) and thrust overhead (b). */
@@ -27,9 +32,13 @@ export class EndScene {
     this.canvas.className = 'end-scene';
     this.canvas.setAttribute('aria-hidden', 'true');
     this.parallax.showFlare = false;
-    // A version of the ship with her whole hull drawn and no painted sea stuck to it, so she can be
-    // lifted and tilted clear of the water.
-    this.ship.src = 'assets/world/end_ship.png';
+    // Clean decoupled full-keel hull + shared Title Screen lighting, siren, and neon AI layers
+    // so she can be lifted and tilted clear of the water with zero baked halo noise.
+    this.ship.src = 'assets/world/end_ship_hull.webp';
+    this.ship.onload = () => this.buildShipMask();
+    this.lights.src = 'assets/world/end_ship_lights.webp';
+    this.sirens.src = 'assets/world/title_ship_sirens.webp';
+    this.aiSign.src = 'assets/world/title_ship_ai.webp';
   }
 
   start(won: boolean, me: ManagerId): void {
@@ -67,6 +76,23 @@ export class EndScene {
     return x - Math.floor(x);
   }
 
+  private buildShipMask(): void {
+    const mw = 344;
+    const mh = 192;
+    const c = document.createElement('canvas');
+    c.width = mw;
+    c.height = mh;
+    const g = c.getContext('2d');
+    if (!g) return;
+    g.drawImage(this.ship, 0, 0, mw, mh);
+    const d = g.getImageData(0, 0, mw, mh).data;
+    const mask = new Uint8Array(mw * mh);
+    for (let i = 0; i < mw * mh; i++) {
+      mask[i] = d[i * 4 + 3] > 110 ? 1 : 0;
+    }
+    this.shipMask = mask;
+  }
+
   private ready(img: HTMLImageElement): boolean {
     return img.complete && img.naturalWidth > 0;
   }
@@ -99,10 +125,15 @@ export class EndScene {
     ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * offX, dpr * offY);
     ctx.imageSmoothingEnabled = false;
 
-    this.parallax.drawBackgroundAndBehindShipOcean(ctx, t, tr);
+    this.parallax.drawBackgroundAndBehindShipOcean(ctx, t, tr, !this.won);
     this.drawBolt(ctx, flash, view);
-    if (this.won) this.drawDistantShip(ctx, t);
-    else this.drawSinkingShip(ctx, t);
+    if (this.won) {
+      this.drawDistantShip(ctx, t);
+      this.parallax.drawMidOceanSwells(ctx, t, tr);
+      this.drawDistantShipWake(ctx, t, tr);
+    } else {
+      this.drawSinkingShip(ctx, t);
+    }
     this.parallax.drawHullContactAndForegroundWaves(ctx, t, tr, false);
     if (this.won) this.drawEscape(ctx, t, dpr * scale);
     else this.drawFoam(ctx, t);
@@ -166,6 +197,100 @@ export class EndScene {
   }
 
   /**
+   * Shared clean multi-layer ship renderer for both Defeat (foreground) and Victory (distant horizon):
+   * full-keel hull + decoupled cabin/porthole lights + 4 emergency beacons + buzzing rooftop AI sign.
+   */
+  private drawStyledShip(ctx: CanvasRenderingContext2D, t: number, distant: boolean): void {
+    ctx.drawImage(this.ship, 0, 0, 1376, 768);
+
+    // 1. Crisp decoupled cabin windows, bridge panes & brass portholes (subtle generator brownout sag)
+    if (this.ready(this.lights)) {
+      const sag = Math.sin(t * 1.7) > 0.94 && Math.floor(t * 15) % 2 === 0 ? 0.62 : 1;
+      ctx.save();
+      ctx.globalAlpha = (0.9 + 0.1 * Math.sin(t * 2.1)) * sag;
+      ctx.drawImage(this.lights, 189, 269);
+      ctx.restore();
+    }
+
+    // 2. Decoupled emergency sirens & masthead strobe + clean additive radial glow
+    const sx0 = 183;
+    const sy0 = 161;
+    const radBoost = distant ? 1.35 : 1;
+    const beacons = [
+      { cx: 432, cy: 165, box: [415, 145, 30, 30] as const, speed: 4.6, phase: 0, rad: 16 * radBoost },
+      { cx: 189, cy: 522, box: [183, 496, 24, 34] as const, speed: 6.4, phase: 0, rad: 25 * radBoost },
+      { cx: 466, cy: 404, box: [446, 386, 38, 38] as const, speed: 6.4, phase: 2.1, rad: 28 * radBoost },
+      { cx: 718, cy: 276, box: [700, 250, 29, 40] as const, speed: 6.4, phase: 4.2, rad: 28 * radBoost },
+    ];
+    for (const bc of beacons) {
+      const pulse = Math.max(0, Math.sin(t * bc.speed + bc.phase));
+      if (this.ready(this.sirens) && pulse > 0.04) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, 0.25 + pulse * 0.85);
+        const [bx, by, bw, bh] = bc.box;
+        ctx.drawImage(this.sirens, bx - sx0, by - sy0, bw, bh, bx, by, bw, bh);
+        ctx.restore();
+      }
+      if (pulse > 0.16) {
+        const ga = (pulse - 0.16) / 0.84;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const grad = ctx.createRadialGradient(bc.cx, bc.cy, 1.5, bc.cx, bc.cy, bc.rad);
+        grad.addColorStop(0, `rgba(255, 165, 165, ${0.65 * ga})`);
+        grad.addColorStop(0.5, `rgba(239, 68, 68, ${0.28 * ga})`);
+        grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(bc.cx - bc.rad, bc.cy - bc.rad, bc.rad * 2, bc.rad * 2);
+        ctx.restore();
+      }
+    }
+
+    // 3. Decoupled rooftop `AI` neon billboard + clean tilted cyan aura & roof spill (buzzing as she sinks)
+    const buzz = Math.sin(t * 3.4) > 0.92 && Math.floor(t * 22) % 2 === 0 ? 0.42 : 1;
+    const breath = 0.82 + 0.18 * Math.sin(t * 2.2);
+    const pulse = 0.24 * breath * buzz;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    ctx.save();
+    ctx.translate(583.5, 277.5);
+    ctx.rotate(-0.42);
+    ctx.scale(1, 0.68);
+    const halo = ctx.createRadialGradient(0, 0, 8, 0, 0, 78 * (distant ? 1.15 : 1));
+    halo.addColorStop(0, `rgba(103, 232, 249, ${pulse})`);
+    halo.addColorStop(0.5, `rgba(56, 189, 248, ${pulse * 0.45})`);
+    halo.addColorStop(0.82, `rgba(168, 85, 247, ${pulse * 0.14})`);
+    halo.addColorStop(1, 'rgba(168, 85, 247, 0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(-92, -92, 184, 184);
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(608, 319);
+    ctx.rotate(-0.34);
+    ctx.scale(1, 0.22);
+    const spill = ctx.createRadialGradient(0, 0, 4, 0, 0, 68);
+    spill.addColorStop(0, `rgba(103, 232, 249, ${pulse * 0.62})`);
+    spill.addColorStop(1, 'rgba(103, 232, 249, 0)');
+    ctx.fillStyle = spill;
+    ctx.fillRect(-72, -72, 144, 144);
+    ctx.restore();
+
+    ctx.restore();
+
+    if (this.ready(this.aiSign)) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, 0.92 * buzz + 0.08 * breath);
+      ctx.drawImage(this.aiSign, 532, 232);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.26 * breath * buzz;
+      ctx.drawImage(this.aiSign, 532, 232);
+      ctx.restore();
+    }
+  }
+
+  /**
    * Lost: she is already standing on her stern when the screen opens, and slides under from there,
    * heaving as she goes.
    */
@@ -179,22 +304,7 @@ export class EndScene {
     ctx.rotate(-angle);
     ctx.scale(1.08, 1.08);
     ctx.translate(-340, -650);
-    ctx.drawImage(this.ship, 0, 0, 1376, 768);
-
-    // Sirens still turning.
-    for (const [sx, sy, phase] of [
-      [465, 405, 2.1],
-      [722, 268, 4.2],
-    ]) {
-      const pulse = Math.max(0, Math.sin(t * 6.4 + phase));
-      if (pulse < 0.2) continue;
-      const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, 34);
-      g.addColorStop(0, `rgba(254, 120, 120, ${pulse * 0.75})`);
-      g.addColorStop(1, 'rgba(248, 70, 70, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(sx - 34, sy - 34, 68, 68);
-    }
-
+    this.drawStyledShip(ctx, t, false);
     ctx.restore();
     ctx.imageSmoothingEnabled = false;
   }
@@ -212,43 +322,130 @@ export class EndScene {
     }
   }
 
-  /** Won: the ship far behind, standing almost on end and slipping under at the horizon. */
+  private distantShipPose(t: number): { tx: number; ty: number; angle: number; scale: number } {
+    const p = this.sinkProgress(t, 44);
+    return {
+      tx: 250,
+      ty: 650 + 110 * p + Math.sin(t * 1.2) * 2,
+      angle: -(0.72 + 0.3 * p) + Math.sin(t * 0.7) * 0.01,
+      scale: 0.42,
+    };
+  }
+
+  private isDistantHullAt(
+    wx: number,
+    wy: number,
+    pose: { tx: number; ty: number; angle: number; scale: number },
+  ): boolean {
+    if (!this.shipMask) return false;
+    const dx = wx - pose.tx;
+    const dy = wy - pose.ty;
+    const ca = Math.cos(-pose.angle);
+    const sa = Math.sin(-pose.angle);
+    const sx = (dx * ca - dy * sa) / pose.scale + 330;
+    const sy = (dx * sa + dy * ca) / pose.scale + 690;
+    const mx = Math.floor(sx * 0.25);
+    const my = Math.floor(sy * 0.25);
+    if (mx < 0 || mx >= 344 || my < 0 || my >= 192) return false;
+    return this.shipMask[my * 344 + mx] === 1;
+  }
+
+  /**
+   * Won: the ship far behind, standing almost on end and slipping naturally behind the rolling
+   * painted mid-ocean swells (no flat horizontal scissor cut!).
+   */
   private drawDistantShip(ctx: CanvasRenderingContext2D, t: number): void {
     if (!this.ready(this.ship)) return;
-    const p = this.sinkProgress(t, 44);
-    const waterline = 500;
+    const pose = this.distantShipPose(t);
     ctx.save();
+    // Safety clip well inside the opaque body of `ocean_layer_mid.png` so her keel never pokes below the swell
     ctx.beginPath();
-    ctx.rect(-4000, -4000, 8000, 4000 + waterline);
+    ctx.rect(-4000, -4000, 8000, 4000 + 558);
     ctx.clip();
-    // Well down by the stern from the start: about a third of her is already under.
-    ctx.translate(250, waterline + 150 + 110 * p + Math.sin(t * 1.2) * 2);
-    ctx.rotate(-(0.72 + 0.3 * p) + Math.sin(t * 0.7) * 0.01);
-    ctx.scale(0.42, 0.42);
+
+    ctx.translate(pose.tx, pose.ty);
+    ctx.rotate(pose.angle);
+    ctx.scale(pose.scale, pose.scale);
     ctx.translate(-330, -690);
-    ctx.drawImage(this.ship, 0, 0, 1376, 768);
-    for (const [sx, sy, phase] of [
-      [465, 405, 2.1],
-      [722, 268, 4.2],
-    ]) {
-      const pulse = Math.max(0, Math.sin(t * 6.4 + phase));
-      if (pulse < 0.25) continue;
-      const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, 46);
-      g.addColorStop(0, `rgba(254, 120, 120, ${pulse * 0.8})`);
-      g.addColorStop(1, 'rgba(248, 70, 70, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(sx - 46, sy - 46, 92, 92);
-    }
+    this.drawStyledShip(ctx, t, true);
     ctx.restore();
-    // Surf and spray where she cuts the water.
-    for (let i = 0; i < 30; i++) {
-      const fx = 170 + i * 9 + Math.sin(t * 1.7 + i) * 3;
-      if (Math.sin(i * 2.3 + t * 2.1) < -0.3) continue;
-      ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
-      ctx.fillRect(Math.round(fx), waterline - 3 + Math.round(Math.sin(t * 2 + i * 0.7) * 1.5), 7, 3);
-      const life = (t * 0.9 + this.noise(i)) % 1;
-      ctx.fillStyle = `rgba(224, 242, 254, ${(1 - life) * 0.7})`;
-      ctx.fillRect(Math.round(fx), waterline - 6 - Math.round(life * 26), 2, 2);
+  }
+
+  /**
+   * Won: wave-hugging pixel-art whitewater collar, dark suction boil, and rising spray drawn *over*
+   * the painted mid-ocean swell strictly where the sinking hull pierces the moving wave crest.
+   */
+  private drawDistantShipWake(ctx: CanvasRenderingContext2D, t: number, tr: TitleParallaxTransform): void {
+    if (!this.ready(this.ship) || !this.shipMask) return;
+    const pose = this.distantShipPose(t);
+    const PX = 2;
+    const snap = (v: number) => Math.round(v / PX) * PX;
+
+    // 1. Scan across the horizon band in 2px steps to find columns where the hull intersects the wave crest
+    const hitCols: Array<{ x: number; y: number }> = [];
+    for (let wx = 104; wx <= 484; wx += PX) {
+      const wy = this.parallax.getUpperMidWaveSurfaceY(wx, t, tr);
+      if (
+        this.isDistantHullAt(wx, wy - 2, pose) ||
+        this.isDistantHullAt(wx, wy + 4, pose)
+      ) {
+        hitCols.push({ x: wx, y: snap(wy) });
+      }
+    }
+    if (hitCols.length < 3) return;
+
+    const minX = hitCols[0].x;
+    const maxX = hitCols[hitCols.length - 1].x;
+    const span = Math.max(12, maxX - minX);
+
+    // 2. Submerged dark-teal suction trough & swirling foam rings on the wave face right below the hull
+    for (let i = 0; i < hitCols.length; i += 2) {
+      const { x, y } = hitCols[i];
+      const u = (x - minX) / span;
+      const edgeTaper = Math.sin(Math.min(1, Math.max(0, u)) * Math.PI);
+      if (edgeTaper < 0.08) continue;
+
+      const churn = 0.5 + 0.5 * Math.sin(x * 0.09 - t * 3.8);
+      // Dark sapphire hull shadow in the wave face
+      ctx.fillStyle = `rgba(6, 24, 54, ${(0.46 * edgeTaper).toFixed(2)})`;
+      ctx.fillRect(x, y + 2, PX * 2, snap(4 + edgeTaper * 8));
+
+      // Broken turquoise boil streaks swirling beneath the surface
+      if (churn > 0.35 && i % 4 === 0) {
+        const depth = snap(4 + this.noise(i + Math.floor(t * 3)) * 10 * edgeTaper);
+        ctx.fillStyle = `rgba(56, 189, 248, ${(0.36 * edgeTaper * churn).toFixed(2)})`;
+        ctx.fillRect(x - PX, y + depth, PX * 3, PX);
+      }
+
+      // Sculpted 2-tone pixel whitewater collar riding the exact curved wave crest `y`
+      const slap = Math.sin(x * 0.14 + t * 4.4) + Math.cos(x * 0.06 - t * 2.7) * 0.6;
+      if (slap > -0.45) {
+        const foamH = slap > 0.45 && edgeTaper > 0.35 ? PX * 2 : PX;
+        ctx.fillStyle = `rgba(125, 211, 252, ${(0.72 * edgeTaper).toFixed(2)})`;
+        ctx.fillRect(x, y, PX * 2, foamH);
+        if (slap > 0.05) {
+          ctx.fillStyle = `rgba(240, 249, 255, ${(0.88 * edgeTaper).toFixed(2)})`;
+          ctx.fillRect(x, y - PX, PX * 2, PX);
+        }
+      }
+    }
+
+    // 3. Organic 2x2 pixel spray & escaping air-vent droplets rising from the sinking hull pocket
+    for (let s = 0; s < 18; s++) {
+      const frac = 0.08 + this.noise(s + 60) * 0.82;
+      const idx = Math.min(hitCols.length - 1, Math.floor(frac * hitCols.length));
+      const anchor = hitCols[idx];
+      const period = 0.75 + this.noise(s + 90) * 0.65;
+      const life = ((t / period) + this.noise(s + 120)) % 1;
+      // Parabolic spray arc: shoots up out of the wave crest, drifts slightly downwind, and falls back
+      const lift = (life * (1 - life) * 4) * (8 + this.noise(s + 150) * 16);
+      const drift = (this.noise(s + 180) - 0.58) * 18 * life;
+      const sx = snap(anchor.x + drift);
+      const sy = snap(anchor.y - lift - 2);
+      const alpha = (1 - life) * 0.82;
+      if (alpha < 0.12) continue;
+      ctx.fillStyle = s % 3 === 0 ? `rgba(240, 249, 255, ${alpha.toFixed(2)})` : `rgba(186, 230, 253, ${alpha.toFixed(2)})`;
+      ctx.fillRect(sx, sy, PX, PX);
     }
   }
 
@@ -352,26 +549,55 @@ export class EndScene {
     }
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(hubX - 7, hubY - 6, 14, 10);
-    // Tail rotor, face-on: a faint disc with three slim blades.
-    const tailX = left + dw * 0.955;
-    const tailY = top + dh * 0.43;
-    const tailR = 40;
-    ctx.fillStyle = 'rgba(203, 213, 225, 0.16)';
-    ctx.beginPath();
-    ctx.arc(tailX, tailY, tailR, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(hubX - 4, hubY - 6, 8, 3);
+
+    // Tail rotor, face-on on the painted tail hub (x 763, y 155 in 812x360 heli_empty.png):
+    // a fast two-bladed tapered rotor with a fading motion streak and zero noisy disc outline.
+    const tailX = left + 763 * art;
+    const tailY = top + 155 * art;
+    const tailR = 50 * art;
     ctx.save();
     ctx.translate(tailX, tailY);
-    ctx.rotate(t * 17);
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.5)';
-    for (let b = 0; b < 3; b++) {
-      ctx.rotate((Math.PI * 2) / 3);
-      ctx.fillRect(3, -2, tailR - 4, 4);
+    const turn = t * 25;
+    const trail = [
+      [0, 0.85],
+      [-0.14, 0.5],
+      [-0.28, 0.3],
+      [-0.42, 0.15],
+      [-0.56, 0.07],
+    ] as const;
+    for (const [lag, alpha] of trail) {
+      ctx.save();
+      ctx.rotate(turn + lag);
+      ctx.fillStyle = `rgba(203, 213, 225, ${alpha})`;
+      for (const side of [1, -1]) {
+        ctx.beginPath();
+        ctx.moveTo(side * 2.5, -2.2);
+        ctx.lineTo(side * tailR, -1.1);
+        ctx.lineTo(side * tailR, 1.1);
+        ctx.lineTo(side * 2.5, 2.2);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
     }
     ctx.restore();
-    // Navigation lights.
-    ctx.fillStyle = Math.floor(t * 5) % 2 === 0 ? '#ef4444' : '#4ade80';
-    ctx.fillRect(left + 36, top + dh - 54, 7, 7);
+    ctx.fillStyle = '#64748b';
+    ctx.beginPath();
+    ctx.arc(tailX, tailY, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(Math.round(tailX) - 1, Math.round(tailY) - 1, 2, 2);
+
+    // Blinking red / green aviation strobes on tail fin and nose belly.
+    if (Math.floor(t * 5) % 2 === 0) {
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(Math.round(left + 786 * art), Math.round(top + 28 * art), 7, 7);
+    } else {
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(Math.round(left + 64 * art), Math.round(top + 286 * art), 7, 7);
+    }
     ctx.restore();
   }
 

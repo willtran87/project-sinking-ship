@@ -7,6 +7,7 @@ import { MANAGER_IDS, SeededRng, TUNING, pickCrew, type ManagerId } from '../cor
 import { savedCrewSize } from './title';
 import { TEMPERAMENTS } from '../core/rivals';
 import { roomArt } from './assets';
+import { hasRoomDiorama, renderRoomDiorama } from './roomDioramas';
 import { sfx } from './sound';
 import './tutorial.css';
 
@@ -26,11 +27,14 @@ const money = (k: number): string => (k === 0 ? '$0' : `$${k}K`);
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
 const mult = (x: number): string => `×${x.toFixed(2).replace(/\.?0+$/, '')}`;
 
-const room = (id: string, name: string, state: string, tag = '', extra = ''): string =>
-  `<div class="room s-${state} ${extra}" style="--img:url('${roomArt(id)}')">
+const room = (id: string, name: string, state: string, tag = '', extra = ''): string => {
+  const dio = hasRoomDiorama(id);
+  return `<div class="room ${dio ? 'has-diorama' : ''} s-${state} ${extra}" ${dio ? '' : `style="--img:url('${roomArt(id)}')"`}>
+    ${dio ? renderRoomDiorama(id) : ''}
     <div class="water"></div><div class="spray"></div><div class="tape"></div><div class="weld"></div><i class="actor"></i>
     <span class="rname">${name}</span>${tag ? `<span class="rtag">${tag}</span>` : ''}
   </div>`;
+};
 
 const deck = (total: number, bad: number, extra = ''): string =>
   `<div class="deck ${extra}">DECK ${'<span class="dc bad"></span>'.repeat(bad)}${'<span class="dc"></span>'.repeat(total - bad)}
@@ -43,7 +47,12 @@ const hull = (on: number, losing = false, owed = 0): string =>
 const risk = (odds: number, hullOdds = odds): string =>
   `<div class="risk ${hullOdds >= 0.5 ? 'hot' : hullOdds >= 0.25 ? 'warm' : ''}"><span>NEXT FLIP</span><div class="riskbar"><i class="hit" style="width:${Math.round(hullOdds * 100)}%"></i><i class="graze" style="width:${Math.round((odds - hullOdds) * 100)}%"></i></div><b>${pct(odds)} burst</b><em>${pct(hullOdds)} hull</em></div>`;
 
-const ICON: Record<string, string> = { patch: '🤖', fix: '🔧', leave: '🚁' };
+const pxIcon = (name: string, cls = 'px-ico'): string => `<img class="${cls}" src="assets/fx/${name}.webp?v=2" alt="" />`;
+const ICON: Record<string, string> = {
+  patch: pxIcon('ico_vibe'),
+  fix: pxIcon('ico_fix'),
+  leave: '🚁',
+};
 
 export class Tutorial {
   private el: HTMLElement;
@@ -259,8 +268,8 @@ export class Tutorial {
             .join('');
           const result = v
             ? `<div class="tally">
-                <div class="side patch ${fixWins ? 'lose' : 'win'}"><b>${patchers.length}</b><span>🤖 VIBE</span><div class="faces">${faces(patchers)}</div></div>
-                <div class="side fix ${fixWins ? 'win' : 'lose'}"><b>${fixers.length}</b><span>🔧 ENGINEER</span><div class="faces">${faces(fixers)}</div></div>
+                <div class="side patch ${fixWins ? 'lose' : 'win'}"><b>${patchers.length}</b><span>${pxIcon('ico_vibe', 'px-ico-sm')}VIBE</span><div class="faces">${faces(patchers)}</div></div>
+                <div class="side fix ${fixWins ? 'win' : 'lose'}"><b>${fixers.length}</b><span>${pxIcon('ico_fix', 'px-ico-sm')}ENGINEER</span><div class="faces">${faces(fixers)}</div></div>
               </div>
               <p class="tverdict ${fixWins ? 'fix' : 'patch'}">${
                 fixWins
@@ -272,8 +281,8 @@ export class Tutorial {
             <div class="tcrew">${figures}</div><div class="tplanks"></div>
             ${result}
             <div class="tbtns">
-              <button class="choice patch ${v === 'patch' ? 'picked' : ''}" data-t="vote" data-v="patch"><i class="ico">🤖</i><b>VIBE</b><span>+${money(P)} if it wins</span></button>
-              <button class="choice fix ${v === 'fix' ? 'picked' : ''}" data-t="vote" data-v="fix"><i class="ico">🔧</i><b>ENGINEER</b><span>+${money(F)} if it wins</span></button>
+              <button class="choice patch ${v === 'patch' ? 'picked' : ''}" data-t="vote" data-v="patch"><i class="ico">${pxIcon('ico_vibe')}</i><b>VIBE</b><span>+${money(P)} if it wins</span></button>
+              <button class="choice fix ${v === 'fix' ? 'picked' : ''}" data-t="vote" data-v="fix"><i class="ico">${pxIcon('ico_fix')}</i><b>ENGINEER</b><span>+${money(F)} if it wins</span></button>
             </div>
           </div>`;
         },
