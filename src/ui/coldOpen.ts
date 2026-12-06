@@ -115,8 +115,8 @@ export function shouldShowColdOpen(): boolean {
 
 /**
  * Cinematic 3-Scene Multi-Layered Cold Open ("The Keynote vs. The Keel"):
- *  - Mode 'gate': riveted brass archive plaque ("▶ PRESS TO BOARD"), shown every time the opening is
- *    shown (first visit or a replay), which also unlocks WebAudio
+ *  - Mode 'gate': riveted brass archive plaque ("▶ PRESS TO BOARD") over a calm night sea with a
+ *    lullaby, shown every time the opening is (every load, or a replay); boarding unlocks WebAudio
  *  - Mode 'playing': 3 multi-plane 1376x768 pixel-art scenes + live 60fps Canvas FX & procedural score
  *  - Handoff: lightning flash whites out Scene 3 and reveals TitleScreen's live chopper crane-down (Beat 4)
  */
@@ -318,7 +318,7 @@ export class ColdOpen {
   }
 
   /**
-   * Show the Cold Open. It always opens on its "Press to board" plaque, on a first visit and when
+   * Show the Cold Open. It always opens on its "Press to board" plaque, on every load and when
    * replayed from the Title Screen's 🎬 Intro button alike, and plays when that is pressed.
    */
   public show(): void {

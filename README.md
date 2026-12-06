@@ -6,7 +6,7 @@ A ten-minute push-your-luck game. You are one of eight engineering managers on t
 
 ## How to play
 
-Each time the game loads, a short opening is ready to play: four scenes from the S.S. Synergy's archive, from her launch day keynote to the night she starts taking on water. Press **▶ Press to board** to watch it, or skip straight to the title screen; replay it any time with **🎬 Intro**.
+Each time the game loads, a short opening is ready to play: four scenes from the S.S. Synergy's archive, from her launch day keynote to the night she starts taking on water. It waits on a calm night at sea with a quiet lullaby (once the browser allows sound, after your first click or key press). Press **▶ Press to board** (or Enter) to watch it, or skip straight to the title screen; replay it any time with **🎬 Intro**.
 
 New to it? Press **Tutorial** on the title screen for a two-minute, hands-on walkthrough at the table size you picked. **🖼 Live Scene** hides the menu so you can watch the ship: click a manager on deck to hear them, and click the sea or press `Esc` to come back.
 
@@ -97,12 +97,13 @@ src/
   ui/styles.css      in-game styling
   ui/assets.ts       room art addresses
   ui/sound.ts        synthesised in-game sound effects
-  ui/music.ts        title, voyage, victory and defeat music
+  ui/music.ts        the opening's waiting lullaby, and title, voyage, victory and defeat music
   ui/wipe.ts         the wave transition between screens
   ui/seaBackdrop.ts  the stormy sea behind the voyage screen and tutorial: rain, lightning, the ship
                      riding the swell, the sea over her rooms after a breach, and hull splashes
   ui/endScene.ts     the career-end scene behind the podium
-  ui/coldOpen.ts     the opening sequence on a first visit (four scenes, then the camera cranes down to the deck)
+  ui/coldOpen.ts     the opening on every load: the Press to board screen, then four scenes and the
+                     camera craning down to the deck
   ui/coldOpen.css    opening sequence styling
   ui/title.ts        title screen: logo, roster, table size, start and tutorial buttons, ship feed, Live Scene
   ui/title.css       title screen styling
@@ -110,8 +111,9 @@ src/
   ui/SoundFX.ts      title ambience and ship horn
   ui/tutorial.ts     the hands-on tutorial
   ui/tutorial.css    tutorial styling
-  visuals/           parallax sea and sky, water textures, the hull pour effect, and the pixel
-                     splashes shared by the title and the voyage screen (PixelSplash.ts)
+  visuals/           parallax sea and sky, water textures, the hull pour effect, the pixel
+                     splashes shared by the title and the voyage screen (PixelSplash.ts), and the
+                     voyage screen's rain and lightning (Storm.ts)
 public/assets/       portraits, room art, title, opening and ending art
 tests/
   rules.test.ts      rule-by-rule tests
