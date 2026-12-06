@@ -346,6 +346,24 @@ export class ColdOpen {
     this.rootEl.innerHTML = '';
   }
 
+  /**
+   * Board: the plaque fades and sinks away while the sea dims to black and the lullaby fades out, then
+   * the first scene fades up from black (see coldOpen.css). Straight in with reduced motion.
+   */
+  private board(): void {
+    if (this.mode !== 'gate' || this.rootEl.classList.contains('boarding')) return;
+    sfx.click();
+    music.stop();
+    if (this.reducedMotion) {
+      this.beginPlayback();
+      return;
+    }
+    this.rootEl.classList.add('boarding');
+    window.setTimeout(() => {
+      if (this.mode === 'gate') this.beginPlayback();
+    }, 950);
+  }
+
   private beginPlayback(): void {
     // The opening has its own score.
     music.stop();
@@ -414,8 +432,7 @@ export class ColdOpen {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         e.stopPropagation();
-        sfx.click();
-        this.beginPlayback();
+        this.board();
       } else if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -445,6 +462,8 @@ export class ColdOpen {
 
   private renderGateDom(): void {
     const muted = isMuted();
+    this.rootEl.dataset.mode = 'gate';
+    this.rootEl.classList.remove('boarding');
     this.rootEl.innerHTML = '';
     this.rootEl.appendChild(this.canvas);
 
@@ -469,16 +488,15 @@ export class ColdOpen {
 
     this.rootEl.querySelector('#co-btn-mute')?.addEventListener('click', () => this.handleMuteToggle());
     const boardBtn = this.rootEl.querySelector<HTMLButtonElement>('#co-btn-board');
-    boardBtn?.addEventListener('click', () => {
-      sfx.click();
-      this.beginPlayback();
-    });
+    boardBtn?.addEventListener('click', () => this.board());
     this.rootEl.querySelector('#co-btn-gate-skip')?.addEventListener('click', () => this.skip());
     boardBtn?.focus({ preventScroll: true });
   }
 
   private renderPlayingDom(): void {
     const muted = isMuted();
+    this.rootEl.dataset.mode = 'playing';
+    this.rootEl.classList.remove('boarding');
     this.rootEl.dataset.scene = '0';
     this.rootEl.innerHTML = '';
     this.rootEl.appendChild(this.canvas);

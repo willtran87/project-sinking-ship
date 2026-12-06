@@ -2,6 +2,8 @@
  * Background music, synthesised in the browser: no audio files.
  *
  * Four pieces, each played by a step sequencer. Together they tell one story about the ship's band:
+ *  - gate     the night before it all: a calm lullaby on a music box over soft organ chords and the
+ *             slow breathing of the sea, for the opening's "Press to board" screen
  *  - title    corporate hold music on a sinking ship: a moody minor lounge tune coming through a
  *             waterlogged speaker (muffled, warbling, with broken notes and dropouts)
  *  - voyage   the cruise lounge band: a sunny calypso that, from the first burst, is heard as if from
@@ -13,7 +15,7 @@
  */
 import { audioContext, isMuted } from './sound';
 
-export type Track = 'title' | 'voyage' | 'victory' | 'defeat';
+export type Track = 'gate' | 'title' | 'voyage' | 'victory' | 'defeat';
 
 interface Chord {
   /** Root as a MIDI note number. */
@@ -30,6 +32,16 @@ const voicing = (c: Chord): number[] =>
   c.seventh ? [...triad(c), c.root + (c.seventh === 'major' ? 11 : 10)] : triad(c);
 
 const SONGS: Record<Track, { bpm: number; chords: Chord[] }> = {
+  // A night watch, calm and a little wistful: D major 7, B minor 7, G major 7, A (back home to D)
+  gate: {
+    bpm: 60,
+    chords: [
+      { root: 50, seventh: 'major' },
+      { root: 47, minor: true, seventh: 'flat' },
+      { root: 43, seventh: 'major' },
+      { root: 45 },
+    ],
+  },
   // Hold music, late at night: A minor 7, F major 7, D minor 7, E7 (which leans back into A minor)
   title: {
     bpm: 84,
@@ -94,14 +106,65 @@ function tone(
 }
 
 let noiseBuf: AudioBuffer | null = null;
-function hiss(a: AudioContext, out: AudioNode, at: number, dur: number, peak: number, cutoff: number, kind: BiquadFilterType): void {
+
+/** A second of white noise, made once and shared. */
+function noise(a: AudioContext): AudioBuffer {
   if (!noiseBuf || noiseBuf.sampleRate !== a.sampleRate) {
     noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
+  return noiseBuf;
+}
+
+/** The sea breathing: a low, soft swell of noise that rises and falls away over `dur` seconds. */
+function seaBreath(a: AudioContext, out: AudioNode, at: number, dur: number, peak: number): void {
   const src = a.createBufferSource();
-  src.buffer = noiseBuf;
+  src.buffer = noise(a);
+  src.loop = true;
+  const f = a.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(260, at);
+  f.frequency.linearRampToValueAtTime(620, at + dur * 0.45);
+  f.frequency.linearRampToValueAtTime(240, at + dur);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.linearRampToValueAtTime(peak, at + dur * 0.45);
+  g.gain.linearRampToValueAtTime(0.0001, at + dur);
+  src.connect(f).connect(g).connect(out);
+  src.start(at, Math.random() * 0.5);
+  src.stop(at + dur + 0.05);
+}
+
+/** A music-box note: a soft, clear bell that rings on, with a faint high shimmer above it. */
+function musicBox(a: AudioContext, out: AudioNode, freq: number, at: number, peak: number): void {
+  tone(a, out, freq, at, 2.6, 'sine', peak, 0.004);
+  tone(a, out, freq * 2, at, 1.2, 'sine', peak * 0.22, 0.004, 4);
+  tone(a, out, freq * 4.01, at, 0.35, 'sine', peak * 0.08, 0.002);
+}
+
+/**
+ * An echo off the end of a sound chain: what comes out of `from` returns `time` seconds later, darker
+ * (above `cutoff` is lost each time) and quieter (`feedback`) at every repeat. Returns its level.
+ */
+function addEcho(a: AudioContext, from: AudioNode, time: number, feedback: number, cutoff: number, level: number): GainNode {
+  const delay = a.createDelay(1);
+  delay.delayTime.value = time;
+  const back = a.createGain();
+  back.gain.value = feedback;
+  const dark = a.createBiquadFilter();
+  dark.type = 'lowpass';
+  dark.frequency.value = cutoff;
+  const wet = a.createGain();
+  wet.gain.value = level;
+  from.connect(delay);
+  delay.connect(dark).connect(back).connect(delay);
+  dark.connect(wet).connect(a.destination);
+  return wet;
+}
+function hiss(a: AudioContext, out: AudioNode, at: number, dur: number, peak: number, cutoff: number, kind: BiquadFilterType): void {
+  const src = a.createBufferSource();
+  src.buffer = noise(a);
   const f = a.createBiquadFilter();
   f.type = kind;
   f.frequency.value = cutoff;
@@ -279,6 +342,28 @@ function playStep(a: AudioContext, out: AudioNode, track: Track, step: number, a
   const chord = song.chords[bar % song.chords.length];
   const notes = triad(chord);
 
+  if (track === 'gate') {
+    // Soft organ chords for the whole bar, a low root beneath, and every other bar the sea breathes.
+    if (pos === 0) {
+      const barSec = (60 / song.bpm) * 4;
+      for (const n of voicing(chord)) organ(a, out, hz(n + 12), at, barSec * 1.15, 0.014);
+      organ(a, out, hz(chord.root - 12), at, barSec * 1.1, 0.02);
+      if (bar % 2 === 0) seaBreath(a, out, at, barSec * 2, 0.05);
+    }
+    // The music box: a few notes from the chord, high and unhurried, a different phrase each bar.
+    const phrases = [
+      [[0, 2], [6, 1], [10, 3]],
+      [[2, 3], [8, 2], [12, 1]],
+      [[0, 1], [4, 2], [8, 3], [14, 2]],
+      [[2, 2], [10, 1]],
+    ];
+    const tones = voicing(chord);
+    for (const [at16, which] of phrases[bar % phrases.length]) {
+      if (pos === at16) musicBox(a, out, hz(tones[which % tones.length] + 24), at, 0.05);
+    }
+    return;
+  }
+
   if (track === 'title') {
     // Corporate hold music on a sinking ship: a moody lounge tune through a waterlogged speaker (the
     // muffling is the piece's filter, set in begin(); the warble is here). Soft electric piano: the
@@ -444,7 +529,7 @@ function begin(track: Track): void {
   const soften = a.createBiquadFilter();
   soften.type = 'lowpass';
   // The title's hold music comes through a waterlogged speaker: heavily muffled, with a boxy ring.
-  soften.frequency.value = track === 'voyage' ? VOYAGE_CUTOFF[tension] : track === 'title' ? 1050 : 5200;
+  soften.frequency.value = track === 'voyage' ? VOYAGE_CUTOFF[tension] : track === 'title' ? 1050 : track === 'gate' ? 3000 : 5200;
   soften.Q.value = track === 'voyage' ? VOYAGE_RING[tension] : track === 'title' ? 2.6 : 0.7;
   const startedAt = a.currentTime;
   out.connect(soften).connect(a.destination);
@@ -462,20 +547,10 @@ function begin(track: Track): void {
     lfo.connect(sway).connect(soften.frequency);
     lfo.start();
     underwaterNodes.push(lfo);
-
-    const delay = a.createDelay(1);
-    delay.delayTime.value = 0.27;
-    const feedback = a.createGain();
-    feedback.gain.value = 0.42;
-    const dark = a.createBiquadFilter();
-    dark.type = 'lowpass';
-    dark.frequency.value = 600;
-    echo = a.createGain();
-    echo.gain.value = VOYAGE_ECHO[tension];
-    soften.connect(delay);
-    delay.connect(dark).connect(feedback).connect(delay);
-    dark.connect(echo).connect(a.destination);
+    echo = addEcho(a, soften, 0.27, 0.42, 600, VOYAGE_ECHO[tension]);
   }
+  // The gate's lullaby rings out across the water: a slow, soft echo.
+  if (track === 'gate') echo = addEcho(a, soften, 0.46, 0.38, 2200, 0.32);
 
   let step = 0;
   let next = a.currentTime + 0.1;

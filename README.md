@@ -6,7 +6,7 @@ A ten-minute push-your-luck game. You are one of eight engineering managers on t
 
 ## How to play
 
-On your first visit a short opening plays: four scenes from the S.S. Synergy's archive, from her launch day keynote to the night she starts taking on water. Skip it straight to the title screen, or replay it any time with **🎬 Intro**.
+Each time the game loads, a short opening is ready to play: four scenes from the S.S. Synergy's archive, from her launch day keynote to the night she starts taking on water. Press **▶ Press to board** to watch it, or skip straight to the title screen; replay it any time with **🎬 Intro**.
 
 New to it? Press **Tutorial** on the title screen for a two-minute, hands-on walkthrough at the table size you picked. **🖼 Live Scene** hides the menu so you can watch the ship: click a manager on deck to hear them, and click the sea or press `Esc` to come back.
 
@@ -58,7 +58,7 @@ You play one; the computer plays the rest. Pick the table size on the title scre
 
 ### Replaying a career
 
-Add `?seed=1234` to the URL to replay a specific career exactly. Your career count, wins, best total and whether you have seen the opening are kept in this browser's `localStorage` only. Add `?intro=1` to play the opening again, or `?intro=0` to skip it.
+Add `?seed=1234` to the URL to replay a specific career exactly. Your career count, wins and best total are kept in this browser's `localStorage` only. Add `?intro=0` to go straight to the title screen without the opening.
 
 ## Development
 

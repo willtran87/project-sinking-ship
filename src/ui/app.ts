@@ -165,7 +165,7 @@ export class App {
       (id) => this.showTutorial(id),
       () => {
         music.stop();
-        this.coldOpen.show(true);
+        this.coldOpen.show();
       },
     );
     this.coldOpen = new ColdOpen(
@@ -180,7 +180,7 @@ export class App {
       () => waveWipe(() => this.startCareer(this.me), `VOYAGE 1 OF ${TUNING.voyages}`, VOYAGE_LINE[0]),
     );
     if (!this.previewFromUrl()) {
-      if (shouldShowColdOpen()) this.coldOpen.show(false);
+      if (shouldShowColdOpen()) this.coldOpen.show();
       else this.showTitle();
     }
   }
