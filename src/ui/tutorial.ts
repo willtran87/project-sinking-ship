@@ -36,8 +36,9 @@ const deck = (total: number, bad: number, extra = ''): string =>
   `<div class="deck ${extra}">DECK ${'<span class="dc bad"></span>'.repeat(bad)}${'<span class="dc"></span>'.repeat(total - bad)}
     <b>${bad} of ${total} will burst</b></div>`;
 
-const hull = (on: number, losing = false): string =>
-  `<div class="hull">HULL ${Array.from({ length: TUNING.maxHull }, (_, i) => `<span class="pip ${i < on ? 'on' : ''} ${losing && i === on ? 'losing' : ''}"></span>`).join('')}</div>`;
+/** The hull: `on` points left, the last `owed` of them already owed to a vibe-coded medium leak. */
+const hull = (on: number, losing = false, owed = 0): string =>
+  `<div class="hull">HULL ${Array.from({ length: TUNING.maxHull }, (_, i) => `<span class="pip ${i < on ? 'on' : ''} ${i < on && i >= on - owed ? 'claim z-M' : ''} ${losing && i === on ? 'losing' : ''}"></span>`).join('')}</div>`;
 
 const risk = (odds: number, hullOdds = odds): string =>
   `<div class="risk ${hullOdds >= 0.5 ? 'hot' : hullOdds >= 0.25 ? 'warm' : ''}"><span>NEXT FLIP</span><div class="riskbar"><i class="hit" style="width:${Math.round(hullOdds * 100)}%"></i><i class="graze" style="width:${Math.round((odds - hullOdds) * 100)}%"></i></div><b>${pct(odds)} burst</b><em>${pct(hullOdds)} hull</em></div>`;
@@ -290,7 +291,7 @@ export class Tutorial {
           `A vibe-coded leak can <b>never be engineered</b> afterwards.`,
           `Its room shows what its burst will cost (<b>-1 HULL</b>, <b>-2 HULL</b> or <b>-PAY</b>) and pulses faster as the next flip gets riskier.`,
           ...(savedCrewSize() >= TUNING.firstVibeGrowsMinCrew
-            ? [`At ${savedCrewSize()} players, the <b>first leak vibe coded each voyage grows a size</b> (small to medium, medium to large).`]
+            ? [`<b>Day-one debt:</b> at ${savedCrewSize()} players, the first leak vibe coded each voyage grows a size (small to medium, medium to large).`]
             : []),
         ],
         stage: () => `<div class="tscene s-patch">
@@ -350,13 +351,13 @@ export class Tutorial {
           `The game does that sum for you. The <b>banner</b> under the top bar always says how much room there is, and it turns red when she is <b>doomed</b>: enough vibe-coded cards are waiting to sink her no matter what anyone does.`,
         ],
         points: [
-          `<b>Hull</b>: points left. A medium burst takes 1, a large 2; a small one takes none, but still costs pay.`,
+          `<b>Hull</b>: green points are free. <b>Striped</b> amber or red points are already owed to vibe-coded medium or large leaks in the deck; when no green is left, she is doomed. (A small burst costs pay, not hull.)`,
           `<b>Deck</b>: the coloured cards are bursts waiting to happen, with the hull they would take between them.`,
           `<b>Next flip</b>: the chance the very next card is one of them, and the chance it costs hull (small ones only cost pay).`,
           `<b>Before you vote</b>, hover or tab to Vibe or Engineer to preview the deck, the odds and the banner if that side wins. Each button also states your stake in dollars.`,
         ],
         stage: () => `<div class="tscene s-read">
-          <div class="tbar wrap">${hull(2)}${deck(6, 1)}${risk(1 / 6)}</div>
+          <div class="tbar wrap">${hull(2, false, 1)}${deck(6, 1)}${risk(1 / 6)}</div>
           <div class="tlamps">
             <div class="tlamp in" style="--d:0.2s"><b class="c-fix">CALM</b><div class="read">Vibe code can still take 1 more hull without dooming her. Medium 1, large 2, small 0 (pay only).</div></div>
             <div class="tlamp in" style="--d:0.9s"><b class="c-patch">TIGHT</b><div class="read tight">One more medium or large vibe-coded leak dooms the ship. A small one costs pay, not hull.</div></div>

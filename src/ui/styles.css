@@ -4005,3 +4005,16 @@ tr.me td {
   border-right: 4px solid transparent;
   border-bottom: 6px solid #0b1226;
 }
+
+/* --- Hull points already owed: a vibe-coded medium or large leak in the deck will burst, so its points
+   are spent before it lands. They keep the leak's colour (amber medium, red large) with a diagonal
+   stripe, so the green points left are the free slack. Hovering Vibe previews the points it would claim. */
+.pip.claim.z-M { background: repeating-linear-gradient(135deg, #f5a524 0 3px, #9a5b0c 3px 6px); border-color: #fde68a; }
+.pip.claim.z-L { background: repeating-linear-gradient(135deg, #f87171 0 3px, #8f1d1d 3px 6px); border-color: #fecaca; }
+.game[data-pv='patch'] .pip.pv-claim { outline: 1px dashed #fff; outline-offset: 1px; animation: pvClaim 0.8s ease-in-out infinite alternate; }
+.game[data-pv='patch'] .pip.pv-claim.z-M { background: repeating-linear-gradient(135deg, #f5a524 0 3px, #9a5b0c 3px 6px); }
+.game[data-pv='patch'] .pip.pv-claim.z-L { background: repeating-linear-gradient(135deg, #f87171 0 3px, #8f1d1d 3px 6px); }
+@keyframes pvClaim { from { opacity: 0.55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .game[data-pv='patch'] .pip.pv-claim { animation: none; }
+}

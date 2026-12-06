@@ -14,14 +14,14 @@ New to it? Press **Tutorial** on the title screen for a two-minute, hands-on wal
 2. **The majority decides, and only the winning side is paid.** Ties go to Engineer.
    - **Vibe** pays `$100K` for a medium leak. The leak goes back in the deck.
    - **Engineer** pays `$45K` for a medium leak. The leak is gone for good. On a **clean start** (until anyone has vibe coded this voyage) it pays `$50K`.
-   - **Leaks come in three sizes**, dealt at random each voyage (3 small, 4 medium, 2 large) and kept secret until the room's card flips; then its S, M or L chip appears on the room:
+   - **Leaks come in three sizes**, dealt at random each voyage (3 small, 4 medium, 2 large; at 8 players the small ones tend to turn up late in the deck) and kept secret until the room's card flips; then its S, M or L chip appears on the room:
 
      | Size | Vibe pays | Engineer pays | If its vibe code bursts |
      | --- | --- | --- | --- |
      | Small | half | the same | no hull lost; everyone aboard loses 15% of their pay; no Hazard Pay |
      | Medium | `$100K` | `$45K` | 1 hull point |
      | Large | 1.5× | 1.4× | 2 hull points |
-   - **At 6 and 8 players, the first vibe code grows the leak.** The first leak vibe coded each voyage grows a size as it goes back in the deck (small to medium, medium to large; large stays large). It pays at the size it was, but it will burst at the bigger size. The prompt and the Vibe button say so when it applies, and the grown leak's chip carries a small arrow.
+   - **Day-one debt (6 and 8 players).** The first leak vibe coded each voyage grows a size as it goes back in the deck (small to medium, medium to large; large stays large). It pays at the size it was, but it will burst at the bigger size. The prompt and the Vibe button say so when it applies, and the grown leak's chip carries a small arrow. (At 4 players the opening is already close, so the rule is off.)
    - **Resign** banks everything you have earned this voyage and flies you off the ship.
 3. A vibe-coded leak that comes back **bursts**: the room floods, the hull loses points by the leak's size, and everyone aboard loses 40% of their unbanked pay. **Your patch, your outage:** whoever vibe coded that leak loses 41%. Then everyone picks **Stay** or **Resign**.
 4. **One chopper a voyage.** It lands with the first burst; nobody can resign before then. It makes one trip: everyone who resigns on the same vote leaves together, and then it is gone. Whoever is still aboard stays to the end.
@@ -32,7 +32,7 @@ A career is five voyages. The richest manager at the end wins.
 
 ### Things worth knowing
 
-- **A vibe-coded leak can never be engineered later.** Once the vibe-coded leaks in the deck would take as much hull as she has left, the ship is certain to sink. The banner under the top bar always tells you how much more she can take. A small leak's burst costs pay, not hull, so small leaks stay worth a gamble all voyage, except as a voyage's first vibe code at 6 or 8 players, when the leak grows to medium.
+- **A vibe-coded leak can never be engineered later.** Once the vibe-coded leaks in the deck would take as much hull as she has left, the ship is certain to sink. The hull shows this directly: points already owed to vibe-coded medium and large leaks in the deck are striped in that leak's colour (amber medium, red large), so the green points left are what vibe code can still spend; hovering Vibe previews the points it would claim. The banner under the top bar always tells you how much more she can take. A small leak's burst costs pay, not hull, so small leaks stay worth a gamble all voyage, except as a voyage's first vibe code at 6 or 8 players, when day-one debt grows the leak to medium.
 - **Hazard Pay:** every medium or large burst raises all pay by 30% for the rest of the voyage.
 - **Later voyages pay more** (up to double on the fifth). From the third, each starts with a vibe-coded leak **inherited** from the last team: its room is tagged INHERITED, and it will come back as a burst, though never among the first two cards. Knowing it is in the deck tends to make the table play safer.
 - **The chopper:** the top bar shows whether it is **NOT YET** here, **WAITING** on the pad, or **GONE**. When the ship is doomed and the chopper is waiting, everyone wants to be on it; once it has gone, a doomed ship takes everyone left down with her.
@@ -151,10 +151,10 @@ Career win rates for a scripted player: the average over every seat, then the wo
 | How you play | 4 players | 6 players | 8 players |
 | --- | --- | --- | --- |
 | Always vibe code, never resign | 0% | 0% | 0% |
-| Always engineer | 25% (seats 12 to 34%) | 20% (13 to 29%) | 11% (6 to 18%) |
-| Vote the way Travis does | 31% (seats 25 to 35%) | 27% (23 to 31%) | 26% (20 to 28%) |
+| Always engineer | 25% (seats 12 to 34%) | 20% (13 to 29%) | 11% (5 to 23%) |
+| Vote the way Travis does | 31% (seats 25 to 35%) | 27% (23 to 31%) | 24% (21 to 27%) |
 
-Playing the ship the way Travis does (vibe coding while it is safe, engineering the leaks that would doom her) beats a fair share at every table size. Always vibe coding drowns. Always engineering earns about a fair share: at four players because small tables vote closer, and at six and eight because the first vibe code of a voyage grows the leak, which makes opening with Vibe a real risk (at eight, Vibe now takes about half of the first two votes instead of seven in ten). Leak sizes keep the choice alive all voyage: a small leak is often worth a gamble and a large one is a real risk, so later turns at eight are locked at "this one dooms her" 70% of the time (against 99% before leak sizes), and roughly one voyage in six ends with the ship going down. A voyage lasts about eleven flips and sees about three bursts, most of them small. Brian and JJ will each, once a voyage, vote Vibe on the leak that dooms her and try to get out on the chopper before she bursts; with only one chopper, which comes after the first burst, bailing out early is no escape hatch. In all-computer careers at eight, Travis wins 24%, Evan 20%, Girish 16%, Brian 11%, Michael 10%, Tim 9%, JJ 7%, and Justin 3%.
+Playing the ship the way Travis does (vibe coding while it is safe, engineering the leaks that would doom her) beats a fair share at every table size. Always vibe coding drowns. Always engineering earns about a fair share: at four players because small tables vote closer, and at six and eight because of day-one debt (the first vibe code of a voyage grows the leak), which makes opening with Vibe a real risk. Leak sizes keep the choice alive all voyage: a small leak is often worth a gamble and a large one is a real risk, and at eight players small leaks are dealt toward the back of the deck, so late votes are more often a gamble on pay than a vote on doom. Later turns at eight are locked at "this one dooms her" 66% of the time (against 99% before leak sizes), Vibe takes 40% of the first two votes, and roughly one voyage in six ends with the ship going down. A voyage lasts about eleven flips and sees about three bursts, most of them small. Brian and JJ will each, once a voyage, vote Vibe on the leak that dooms her and try to get out on the chopper before she bursts; with only one chopper, which comes after the first burst, bailing out early is no escape hatch. In all-computer careers at eight, Evan wins 22%, Travis 22%, Girish 17%, Brian 12%, Michael 10%, Tim 9%, JJ 5%, and Justin 2%.
 
 The clean start, the port bonus and the blame are small on purpose: once the computer managers play around them, anything bigger made always engineering the best strategy.
 

@@ -336,6 +336,40 @@ describe('first vibe code grows the leak', () => {
   });
 });
 
+describe('small leaks come late', () => {
+  /** Mean deck position (0 = first card, 8 = last) of a voyage's small leaks; 4 means no skew. */
+  const meanSmallPosition = (size: number): number => {
+    let sum = 0;
+    let n = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const v = new Voyage(seed, 1, pickCrew('justin', size, new SeededRng(seed)));
+      [v.current!.roomId, ...v.drawPile].forEach((id, i) => {
+        if (v.sizes[id] === 'S') {
+          sum += i;
+          n++;
+        }
+      });
+    }
+    return sum / n;
+  };
+
+  it('deals small leaks toward the back of the deck at 8 players, and evenly at 4 and 6', () => {
+    expect(meanSmallPosition(8)).toBeGreaterThan(5);
+    for (const size of [4, 6]) {
+      expect(meanSmallPosition(size)).toBeGreaterThan(3.6);
+      expect(meanSmallPosition(size)).toBeLessThan(4.4);
+    }
+  });
+
+  it('still deals the tuned mix of sizes', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const v = new Voyage(seed, 1);
+      const count = (k: string) => ROOMS.filter((r) => v.sizes[r.id] === k).length;
+      expect([count('S'), count('M'), count('L')]).toEqual([TUNING.sizeMix.S, TUNING.sizeMix.M, TUNING.sizeMix.L]);
+    }
+  });
+});
+
 describe('doom', () => {
   it('is certain once the deck holds as many patched leaks as the hull has points', () => {
     const v = new Voyage(21, 1);

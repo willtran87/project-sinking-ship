@@ -10,6 +10,7 @@ import {
   pickCrew,
   type Choice,
   type CrewSize,
+  type LeakSize,
   type ManagerId,
   type TurnRecord,
   type Voyage,
@@ -389,7 +390,7 @@ export class App {
     if (!aboard) return `Leak in the ${room}.`;
     const pv = v.preview(this.me);
     const size = SIZE_WORD[v.sizes[v.current.roomId]].toLowerCase();
-    const grows = v.growsIfVibed ? ` It is the first vibe code this voyage, so if Vibe wins it grows to ${SIZE_WORD[v.sizeIfVibed].toLowerCase()} (${hullText(v.damageIfVibed)} if it bursts).` : '';
+    const grows = v.growsIfVibed ? ` Day-one debt: it is the first vibe code this voyage, so if Vibe wins it grows to ${SIZE_WORD[v.sizeIfVibed].toLowerCase()} (${hullText(v.damageIfVibed)} if it bursts).` : '';
     return `A ${size} leak in the ${room}, ${hullText(v.damageOf(v.current.roomId))} if it bursts.${grows} Vibe pays ${money(pv.patchK)}, Engineer pays ${money(pv.fixK)}. Next flip: ${pct(v.burstOdds)} chance of a burst, ${pct(v.hullOdds)} that it costs hull. ${this.hintLine().text}`;
   }
 
@@ -849,19 +850,19 @@ export class App {
         }`,
       };
     }
-    // At 6 and 8 the voyage's first vibe code grows the leak a size, so even a small one can cost hull.
+    // Day-one debt: at 6 and 8 the voyage's first vibe code grows the leak a size, so even a small one can cost hull.
     const grows = v.cleanStart && v.crew.length >= TUNING.firstVibeGrowsMinCrew;
     if (slack === 1) {
       return {
         cls: 'tight',
         text: grows
-          ? 'One more medium or large vibe-coded leak dooms her. So would a small one: the first vibe code grows it.'
+          ? 'One more medium or large vibe-coded leak dooms her. So would a small one: day-one debt grows it.'
           : 'One more medium or large vibe-coded leak dooms the ship. A small one costs pay, not hull.',
       };
     }
     return {
       cls: '',
-      text: `Vibe code can still take ${slack - 1} more hull without dooming her. Medium 1, large 2, small 0 (pay only).${grows ? ' First vibe code grows a size.' : ''}`,
+      text: `Vibe code can still take ${slack - 1} more hull without dooming her. Medium 1, large 2, small 0 (pay only).${grows ? ' Day-one debt: first vibe code grows.' : ''}`,
     };
   }
 
@@ -886,7 +887,31 @@ export class App {
     const hint = this.hintLine();
     // The hull points a burst has just taken flash as they go out, when its card lands.
     const struck = this.fresh && v.current?.kind === 'burst' ? v.damageOf(v.current.roomId) : 0;
-    const hull = Array.from({ length: TUNING.maxHull }, (_, i) => `<span class="pip ${i < v.hull ? 'on' : ''} ${i >= v.hull && i < v.hull + struck ? 'lost' : ''}"></span>`).join('');
+    // Hull points already owed: a vibe-coded medium or large leak in the deck will burst (it can never
+    // be engineered, and she cannot make port until it flips), so its hull is spent before it lands.
+    // Owed points fill from the right in that leak's colour; the green ones left are the free slack.
+    const owed: { size: LeakSize; room: string }[] = [];
+    for (const id of v.drawPile) {
+      if (!v.patched.has(id)) continue;
+      for (let k = 0; k < v.damageOf(id); k++) owed.push({ size: v.sizes[id], room: ROOM_BY_ID[id].name });
+    }
+    owed.sort((a, b) => (a.size === b.size ? 0 : a.size === 'L' ? -1 : 1));
+    const live = Math.max(0, v.hull);
+    const claimOf = (i: number) => (i < live ? owed[live - 1 - i] : undefined);
+    // The points a Vibe win on the leak showing would claim (previewed while Vibe is hovered).
+    const pvClaim =
+      this.phase === 'choose' && !this.rec && v.current?.kind === 'leak' && meState.status === 'aboard' ? v.damageIfVibed : 0;
+    const free = Math.max(0, live - owed.length);
+    const hull = Array.from({ length: TUNING.maxHull }, (_, i) => {
+      const c = claimOf(i);
+      const pv = !c && i < free && i >= free - pvClaim ? `pv-claim z-${v.sizeIfVibed}` : '';
+      const tip = c
+        ? `Owed: the ${c.room}'s vibe-coded ${SIZE_WORD[c.size].toLowerCase()} leak will take this point when it bursts`
+        : i < live
+          ? 'Free: vibe code can still take this point without dooming her'
+          : 'Lost';
+      return `<span class="pip ${i < live ? 'on' : ''} ${c ? `claim z-${c.size}` : ''} ${pv} ${i >= live && i < live + struck ? 'lost' : ''}" title="${tip}"></span>`;
+    }).join('');
     const bad = v.patchedInDeck;
     // The vibe-coded cards still in the deck, largest first, coloured by size like the room chips.
     const bySize = { L: 0, M: 1, S: 2 } as const;
@@ -949,7 +974,7 @@ export class App {
       const tick = bomb ? `--tick:${(2.4 - 1.8 * Math.min(1, odds * 2)).toFixed(2)}s` : '';
       const chip = st === 'dry'
         ? ''
-        : `<span class="rsize z-${z} ${bomb ? 'bomb' : ''} ${v.grown === r.id ? 'grown' : ''}" title="${v.grown === r.id ? 'grew a size when it was first vibe coded: ' : ''}${SIZE_WORD[z].toLowerCase()} leak: ${hullText(v.damageOf(r.id))}${z === 'S' ? ` and ${pct(TUNING.smallBurstLoss)} of pay` : ''} if its vibe code bursts">${SIZE_WORD[z]}${bomb ? ` · ${STAKE[z]}` : ''}</span>`;
+        : `<span class="rsize z-${z} ${bomb ? 'bomb' : ''} ${v.grown === r.id ? 'grown' : ''}" title="${v.grown === r.id ? 'day-one debt: grew a size when it was first vibe coded. ' : ''}${SIZE_WORD[z].toLowerCase()} leak: ${hullText(v.damageOf(r.id))}${z === 'S' ? ` and ${pct(TUNING.smallBurstLoss)} of pay` : ''} if its vibe code bursts">${SIZE_WORD[z]}${bomb ? ` · ${STAKE[z]}` : ''}</span>`;
       // The burst just flipped: what it cost floats up out of the room.
       const burstHere = this.fresh && v.current?.kind === 'burst' && v.current.roomId === r.id;
       let dmg = '';
@@ -1012,7 +1037,7 @@ export class App {
       <header class="top">
         <div class="pill">VOYAGE ${v.number}/${TUNING.voyages}</div>
         <div class="pill dim">PAY ×${v.hazardMult.toFixed(2).replace(/\.?0+$/, '')}</div>
-        <div class="hull">HULL ${hull}</div>
+        <div class="hull" title="Hull points. Green: free. Striped amber or red: already owed to a vibe-coded medium or large leak in the deck. Dark: lost.">HULL ${hull}</div>
         <div class="deck" title="Cards left in the deck. Coloured cards are vibe-coded leaks that will burst: red large (2 hull), amber medium (1 hull), green small (no hull).">DECK ${pv.deck}${deckCards || (pv.deck ? '' : '<i>empty</i>')}
           <b class="pv-deck">${v.drawPile.length ? `${bad} will burst${v.patchedDamageInDeck ? `, ${v.patchedDamageInDeck} hull` : ''}` : v.over ? '' : 'last card'}</b>${pv.bad}</div>
         <div class="pill chopper-${v.chopper}" title="${CHOPPER_TITLE[v.chopper]}">🚁 ${CHOPPER_LABEL[v.chopper]}</div>
@@ -1151,7 +1176,7 @@ export class App {
       ? 'You are alone aboard: your vote decides.'
       : 'Secret vote. Majority decides; only the winning side is paid. Ties go to Engineer.';
     const size = v.current ? v.sizes[v.current.roomId] : 'M';
-    // The first vibe code of a voyage at 6 or 8 grows the leak: its stakes are at the grown size.
+    // Day-one debt: the first vibe code of a voyage at 6 or 8 grows the leak, so its stakes are at the grown size.
     const grows = v.growsIfVibed;
     const dmg = v.damageIfVibed;
     // Your own stake in dollars: if Vibe wins with your vote, what its burst would cost you (as its
@@ -1164,12 +1189,12 @@ export class App {
         ? `Dooms her: you sink with ${money(ifWon)}`
         : `Dooms her: ${money(ifWon)} sinks with you unless you resign`
       : `Its burst: ${hullText(dmg)}, about -${money(Math.round(ifWon * share))} to you`;
-    const growNote = grows ? `<p class="grows">First vibe code this voyage: this leak <b>grows to ${SIZE_WORD[v.sizeIfVibed]}</b> if Vibe wins.</p>` : '';
+    const growNote = grows ? `<p class="grows"><b>DAY-ONE DEBT:</b> the first vibe code this voyage grows this leak to <b>${SIZE_WORD[v.sizeIfVibed]}</b>.</p>` : '';
     const pvOdds = (r: 'patched' | 'fixed') => `If it wins, next flip: ${pct(v.oddsIfCurrent(r))} burst, ${pct(v.hullOddsIfCurrent(r))} hull.`;
     return `<div class="ptext"><h3>${SIZE_WORD[size]} LEAK in the ${room}</h3>${growNote || `<p>${rule}</p>`}${this.coachLine()}</div>
       <div class="choices">
         <button class="choice patch" data-act="choose" data-c="patch" title="${pvOdds('patched')}">${this.peek('2')}<kbd>1</kbd><i class="ico">🤖</i><b>VIBE</b>
-          <span>+${money(pv.patchK)} if it wins</span><small>${grows ? `Grows to ${SIZE_WORD[v.sizeIfVibed]}. ` : 'Back in the deck. '}${vibeStake}</small></button>
+          <span>+${money(pv.patchK)} if it wins</span><small>${grows ? `Day-one debt: grows to ${SIZE_WORD[v.sizeIfVibed]}. ` : 'Back in the deck. '}${vibeStake}</small></button>
         <button class="choice fix" data-act="choose" data-c="fix" title="${pvOdds('fixed')}">${this.peek('0')}<kbd>2</kbd><i class="ico">🔧</i><b>ENGINEER</b>
           <span>+${money(pv.fixK)} if it wins</span><small>${v.cleanStart ? 'Clean start pay. ' : ''}Gone for good, no burst · +${money(portBonus)} at port</small></button>
         ${leave}
@@ -1193,7 +1218,7 @@ export class App {
       cls = 'patch';
       head = `VIBE CODED ${patch.length}–${fix.length}`;
       const grew = this.v.grown === rec.roomId && this.v.log.find((r) => r.result === 'patched') === rec;
-      body = `${names(patch, this.me)} +${pay(patch)}. The ${room} leak goes back in the deck${grew ? `, grown to ${SIZE_WORD[this.v.sizes[rec.roomId]]}` : ''}.`;
+      body = `${names(patch, this.me)} +${pay(patch)}. The ${room} leak goes back in the deck${grew ? `, grown to ${SIZE_WORD[this.v.sizes[rec.roomId]]} (day-one debt)` : ''}.`;
       if (fix.length) body += ` ${names(fix, this.me)} ${fix.length === 1 && fix[0] !== this.me ? 'gets' : 'get'} nothing.`;
     } else if (rec.result === 'fixed') {
       cls = 'fix';

@@ -10,7 +10,8 @@
  *  - A deck holds one leak card per room. Each turn the top card flips. Each voyage deals the rooms
  *    small, medium and large leaks: a bigger leak pays more either way and does more damage if it
  *    bursts (small: no hull, medium: 1, large: 2). At 6 and 8 players, the first leak vibe coded
- *    each voyage grows a size as it goes back in the deck.
+ *    each voyage grows a size as it goes back in the deck (day-one debt). At 8, small leaks are
+ *    dealt toward the back of the deck, so late votes are more often a gamble on pay.
  *  - Fresh leak: everyone aboard secretly picks Patch, Fix or Leave.
  *      Patch  pays well, but the card is shuffled back into the deck.
  *      Fix    pays less, and the card is gone for good (a little more until anyone has
@@ -82,12 +83,21 @@ export const TUNING = {
   /** Clean start: what Engineer pays until anyone vibe codes this voyage (then it is fixPayK). */
   cleanFixPayK: 50,
   /**
-   * First vibe code grows the leak: at tables of at least this many managers, the first leak vibe
+   * Day-one debt (the first vibe code grows the leak): at tables of at least this many managers, the first leak vibe
    * coded each voyage grows a size (small to medium, medium to large) as it goes back in the deck. It
    * pays at the size it was. This contests the opening at 6 and 8, where vibe coding the first leaks
    * was nearly automatic; 4-player openings were already contested (see docs/balance-notes.md).
    */
   firstVibeGrowsMinCrew: 6,
+  /**
+   * Small leaks come late: at tables of at least this many managers, the voyage's small leaks are dealt
+   * toward the back of the deck (large and medium stay mixed), so late votes are more often a gamble on
+   * pay than a vote on doom. Each card's sort key is 1 for a small leak (0 otherwise) plus a random
+   * 0..smallLateNoise, so the higher the noise the milder the skew. Sizes stay hidden until the flip,
+   * so players never see the rule. Tuned at 8 only (see docs/balance-notes.md).
+   */
+  smallLateMinCrew: 8,
+  smallLateNoise: 3.5,
   /** Hazard Pay: everything pays this much more per burst so far. */
   hazardPerBurst: 0.3,
   /** Share of unbanked voyage pay everyone aboard loses when a patch bursts. */
@@ -223,6 +233,11 @@ export class Voyage {
     const bag = (['S', 'M', 'L'] as const).flatMap((k) => Array.from({ length: TUNING.sizeMix[k] }, () => k));
     this.rng.shuffle(bag);
     ROOMS.forEach((r, i) => (this.sizes[r.id] = bag[i] ?? 'M'));
+    if (this.crew.length >= TUNING.smallLateMinCrew) {
+      // Small leaks come late: deal the sizes by deck position, small ones toward the back.
+      const keyed = bag.map((z) => ({ z, k: (z === 'S' ? 1 : 0) + this.rng.next() * TUNING.smallLateNoise })).sort((a, b) => a.k - b.k);
+      this.drawPile.forEach((id, i) => (this.sizes[id] = keyed[i].z));
+    }
     const legacy = TUNING.legacyPatches[Math.min(voyageNumber, TUNING.legacyPatches.length) - 1] ?? 0;
     const deeper = this.drawPile.slice(TUNING.inheritedSafeCards);
     for (const id of this.rng.shuffle(deeper).slice(0, legacy)) {
