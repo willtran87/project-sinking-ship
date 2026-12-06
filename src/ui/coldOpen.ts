@@ -1,15 +1,19 @@
 import './coldOpen.css';
 import { audioContext, isMuted, sfx, toggleMute } from './sound';
+import { music } from './music';
+import { TitleParallaxBackdrop } from '../visuals/TitleParallaxBackdrop';
 
-const INTRO_SEEN_KEY = 'ss_pfl_intro_seen_v1';
 
 /** Base pixel art frame dimensions matching TitleSplashAnimator (1376 x 768). */
 const SCENE_W = 1376;
 const SCENE_H = 768;
 
-/** Default scene duration (Scenes 1, 3, 4); Scene 2 (Autopilot Bridge) runs slower for eerie tension & punchline read. */
-const SCENE_DUR = 4.6;
-const BRIDGE_SCENE_DUR = 8.0;
+/** Unhurried cinematic scene durations across all 4 exhibits so captions, art, and gags have room to breathe. */
+const SCENE_DUR = 7.4;
+const BRIDGE_SCENE_DUR = 10.2;
+const S1_SHATTER_AT = 2.25;
+const S2_GRAZE_AT = 6.4;
+const S3_FAIL_AT = 3.65;
 
 interface SceneMeta {
   exhibit: string;
@@ -22,7 +26,7 @@ const SCENES: readonly SceneMeta[] = [
   {
     exhibit: 'ARCHIVE 01 // DRYDOCK KEYNOTE',
     kicker: 'Q1 LAUNCH DAY',
-    caption: 'The S.S. Synergy ships ahead of schedule. Engineering headcount reduced to zero prompts.',
+    caption: 'The S.S. Synergy ships ahead of schedule. Engineering headcount reduced to zero.',
     dur: SCENE_DUR,
   },
   {
@@ -98,25 +102,21 @@ interface Bubble {
   fore: boolean;
 }
 
-/** True when the Cold Open should appear before the Title Screen on initial page load. */
+/**
+ * True when the Cold Open should appear before the Title Screen: every time the game loads (a first
+ * visit, a refresh or a new tab), unless the address asks to skip it (`?intro=0`) or goes straight
+ * to a screen (`?preview=` or `?seed=`). It opens on its "Press to board" plaque, which also offers
+ * a skip straight to the Title Screen.
+ */
 export function shouldShowColdOpen(): boolean {
   const q = new URLSearchParams(location.search);
-  if (q.get('intro') === '1') return true;
-  if (q.get('intro') === '0' || q.has('preview') || q.has('seed')) return false;
-  return localStorage.getItem(INTRO_SEEN_KEY) !== '1';
-}
-
-export function markColdOpenSeen(): void {
-  try {
-    localStorage.setItem(INTRO_SEEN_KEY, '1');
-  } catch {
-    /* ignore private browsing quota errors */
-  }
+  return !(q.get('intro') === '0' || q.has('preview') || q.has('seed'));
 }
 
 /**
  * Cinematic 3-Scene Multi-Layered Cold Open ("The Keynote vs. The Keel"):
- *  - Mode 'gate': riveted brass archive plaque ("▶ PRESS TO BOARD") unlocking WebAudio on first visit
+ *  - Mode 'gate': riveted brass archive plaque ("▶ PRESS TO BOARD") over a calm night sea with a
+ *    lullaby, shown every time the opening is (every load, or a replay); boarding unlocks WebAudio
  *  - Mode 'playing': 3 multi-plane 1376x768 pixel-art scenes + live 60fps Canvas FX & procedural score
  *  - Handoff: lightning flash whites out Scene 3 and reveals TitleScreen's live chopper crane-down (Beat 4)
  */
@@ -128,6 +128,12 @@ export class ColdOpen {
   private lastNow = 0;
   private elapsed = 0;
   private gateTime = 0;
+  /** The gate's sea and sky (the title's own, without the distress flare). */
+  private gateSea = (() => {
+    const sea = new TitleParallaxBackdrop();
+    sea.showFlare = false;
+    return sea;
+  })();
   private currentSceneIdx = -1;
   private reducedMotion = false;
 
@@ -143,6 +149,8 @@ export class ColdOpen {
   /** Extracted steering wheel central AI lens + bezel ring recolored for crimson impact & amber alert. */
   private sbWheelRedHub: HTMLCanvasElement | null = null;
   private sbWheelAmberHub: HTMLCanvasElement | null = null;
+  /** Half-res (688x384 = exact 2x2 pixel grid) offscreen buffer for floodwater-masked specular reflections. */
+  private s3ReflCanvas: HTMLCanvasElement | null = null;
 
   // Scene 1 FX state
   private confetti: ConfettiPiece[] = [];
@@ -198,7 +206,6 @@ export class ColdOpen {
       's2_abyss',
       's2_hull',
       's2_girders',
-      's2_flute',
       's3_storm',
       's3_room',
       's3_flood',
@@ -206,7 +213,7 @@ export class ColdOpen {
     for (const key of names) {
       if (this.imgs[key]) continue;
       const img = new Image();
-      img.src = `assets/intro/${key}.webp?v=5`;
+      img.src = `assets/intro/${key}.webp?v=6`;
       img.onload = () => {
         this.loaded[key] = true;
         if (key === 's3_room') this.buildScene3HandsMask(img);
@@ -310,22 +317,23 @@ export class ColdOpen {
     this.sbWheelAmberHub = makeTinted('amber');
   }
 
-  /** Show the Cold Open (`skipGate = true` when replaying from the Title Screen's 🎬 Intro button). */
-  public show(skipGate = false): void {
+  /**
+   * Show the Cold Open. It always opens on its "Press to board" plaque, on every load and when
+   * replayed from the Title Screen's 🎬 Intro button alike, and plays when that is pressed.
+   */
+  public show(): void {
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     this.preloadAssets();
     this.stopAudio();
     this.rootEl.classList.remove('hidden', 'flash-handoff');
-
-    if (skipGate) {
-      this.beginPlayback();
-    } else {
-      this.mode = 'gate';
-      this.gateTime = 0;
-      this.renderGateDom();
-      this.syncCanvasSize();
-      this.startLoop();
-    }
+    this.mode = 'gate';
+    this.gateTime = 0;
+    this.renderGateDom();
+    this.syncCanvasSize();
+    this.startLoop();
+    // A calm lullaby while the gate waits (heard once the browser allows sound: after any click or
+    // key press, so straight away on a replay from the Title Screen).
+    music.play('gate');
   }
 
   public hide(): void {
@@ -337,7 +345,27 @@ export class ColdOpen {
     this.rootEl.innerHTML = '';
   }
 
+  /**
+   * Board: the plaque fades and sinks away while the sea dims to black and the lullaby fades out, then
+   * the first scene fades up from black (see coldOpen.css). Straight in with reduced motion.
+   */
+  private board(): void {
+    if (this.mode !== 'gate' || this.rootEl.classList.contains('boarding')) return;
+    sfx.click();
+    music.stop();
+    if (this.reducedMotion) {
+      this.beginPlayback();
+      return;
+    }
+    this.rootEl.classList.add('boarding');
+    window.setTimeout(() => {
+      if (this.mode === 'gate') this.beginPlayback();
+    }, 950);
+  }
+
   private beginPlayback(): void {
+    // The opening has its own score.
+    music.stop();
     this.mode = 'playing';
     this.elapsed = 0;
     this.currentSceneIdx = -1;
@@ -351,7 +379,6 @@ export class ColdOpen {
   private skip(): void {
     if (this.mode === 'hidden' || this.mode === 'handoff') return;
     sfx.click();
-    markColdOpenSeen();
     this.hide();
     this.onComplete('skip');
   }
@@ -359,7 +386,6 @@ export class ColdOpen {
   private triggerLightningHandoff(): void {
     if (this.mode === 'handoff') return;
     this.mode = 'handoff';
-    markColdOpenSeen();
     this.stopAudio();
     // Play crisp thunderclap as lightning bridges Scene 3 into TitleScreen's hovering chopper!
     this.playThunderBridge();
@@ -405,8 +431,7 @@ export class ColdOpen {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         e.stopPropagation();
-        sfx.click();
-        this.beginPlayback();
+        this.board();
       } else if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -436,6 +461,8 @@ export class ColdOpen {
 
   private renderGateDom(): void {
     const muted = isMuted();
+    this.rootEl.dataset.mode = 'gate';
+    this.rootEl.classList.remove('boarding');
     this.rootEl.innerHTML = '';
     this.rootEl.appendChild(this.canvas);
 
@@ -460,16 +487,15 @@ export class ColdOpen {
 
     this.rootEl.querySelector('#co-btn-mute')?.addEventListener('click', () => this.handleMuteToggle());
     const boardBtn = this.rootEl.querySelector<HTMLButtonElement>('#co-btn-board');
-    boardBtn?.addEventListener('click', () => {
-      sfx.click();
-      this.beginPlayback();
-    });
+    boardBtn?.addEventListener('click', () => this.board());
     this.rootEl.querySelector('#co-btn-gate-skip')?.addEventListener('click', () => this.skip());
     boardBtn?.focus({ preventScroll: true });
   }
 
   private renderPlayingDom(): void {
     const muted = isMuted();
+    this.rootEl.dataset.mode = 'playing';
+    this.rootEl.classList.remove('boarding');
     this.rootEl.dataset.scene = '0';
     this.rootEl.innerHTML = '';
     this.rootEl.appendChild(this.canvas);
@@ -520,8 +546,8 @@ export class ColdOpen {
       this.onEnterScene(idx);
     }
 
-    // Typewriter reveal (slightly slower & calmer on the Autopilot Bridge scene)
-    const typeSpan = idx === 1 ? 2.3 : 1.55;
+    // Typewriter reveal paced unhurriedly so captions read calmly alongside the artwork
+    const typeSpan = idx === 1 ? 2.85 : 2.4;
     const fullText = SCENES[idx].caption;
     const chars = this.reducedMotion ? fullText.length : Math.min(fullText.length, Math.floor((localT / typeSpan) * fullText.length) + 1);
     const txtEl = this.rootEl.querySelector('#co-cap-txt');
@@ -552,8 +578,8 @@ export class ColdOpen {
     this.confetti = Array.from({ length: 64 }, (_, i) => ({
       x: (i * 197) % SCENE_W,
       y: ((i * 113) % SCENE_H) - 120,
-      vx: -18 + (i % 7) * 6,
-      vy: 34 + (i % 5) * 12,
+      vx: -12 + (i % 7) * 4,
+      vy: 22 + (i % 5) * 8,
       w: i % 3 === 0 ? 6 : 4,
       h: 4,
       col: cols[i % cols.length],
@@ -565,8 +591,8 @@ export class ColdOpen {
     this.flashPops = flashXs.map((x, i) => ({
       x,
       y: 652 + (i % 3) * 16,
-      life: (i * 0.43) % 1.4,
-      maxLife: 1.4,
+      life: (i * 0.55) % 1.9,
+      maxLife: 1.9,
     }));
 
     // Scene 2 rising bubbles (crack stream + deep foreground drift)
@@ -575,8 +601,8 @@ export class ColdOpen {
       return {
         x: fore ? (i * 97) % SCENE_W : 685 + ((i * 29) % 70) - 25,
         y: fore ? (i * 67) % SCENE_H : 395 - ((i * 41) % 360),
-        vx: fore ? 12 + (i % 4) * 5 : 46 + (i % 7) * 9,
-        vy: fore ? -68 - (i % 5) * 16 : -115 - (i % 6) * 22,
+        vx: fore ? 8 + (i % 4) * 3.5 : 32 + (i % 7) * 6,
+        vy: fore ? -46 - (i % 5) * 11 : -78 - (i % 6) * 15,
         r: fore ? 7 + (i % 4) * 3 : 2 + (i % 5) * 2,
         fore,
       };
@@ -636,7 +662,7 @@ export class ColdOpen {
 
       if (this.mode === 'gate') {
         this.gateTime += dt;
-        this.drawGateBackdrop(this.gateTime);
+        this.drawGateBackdrop(this.gateTime, dt);
       } else if (this.mode === 'playing') {
         this.elapsed += dt;
         if (this.elapsed >= TOTAL_DUR) {
@@ -658,39 +684,33 @@ export class ColdOpen {
     }
   }
 
-  private drawGateBackdrop(t: number): void {
+  /**
+   * The gate's backdrop: the game's own night at sea (moon, aurora, clouds, icebergs and rolling
+   * waves), calm and clear: no rain, lightning, flare or ship.
+   */
+  private drawGateBackdrop(t: number, dt: number): void {
     const ctx = this.canvas.getContext('2d');
     if (!ctx) return;
     const w = this.canvas.width;
     const h = this.canvas.height;
+    const dpr = Math.min(2.25, Math.max(1, window.devicePixelRatio || 1));
+    const cssW = w / dpr;
+    const cssH = h / dpr;
+    // The painted scene is 1376 x 768. Fill the window, keeping the sea along the bottom edge.
+    const scale = Math.max(cssW / 1376, cssH / 768);
+    const offX = (cssW - 1376 * scale) / 2;
+    const offY = cssH - 768 * scale;
+    const sea = this.gateSea;
+    sea.setExtents(-offX / scale - 40, -offY / scale - 40, (cssW - offX) / scale + 40);
+    const tr = sea.stepAndComputeTransform(t, dt);
+
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#030712');
-    grad.addColorStop(0.65, '#07142b');
-    grad.addColorStop(1, '#0c2348');
-    ctx.fillStyle = grad;
+    ctx.fillStyle = '#040814';
     ctx.fillRect(0, 0, w, h);
-
-    // Subtle pixel stars & gentle horizon moon-glint ribbons
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
-    for (let i = 0; i < 42; i++) {
-      const sx = ((i * 311) % 997) * (w / 997);
-      const sy = ((i * 173) % 600) * (h * 0.62 / 600);
-      const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * 1.4 + i));
-      ctx.globalAlpha = tw * 0.65;
-      ctx.fillRect(Math.round(sx), Math.round(sy), 3, 3);
-    }
-    ctx.globalAlpha = 1;
-
-    const seaTop = Math.round(h * 0.72);
-    for (let r = 0; r < 12; r++) {
-      const ry = seaTop + r * Math.round((h - seaTop) / 12);
-      const waveX = Math.sin(t * 1.1 + r * 0.7) * 28;
-      ctx.fillStyle = r % 2 === 0 ? 'rgba(56, 189, 248, 0.09)' : 'rgba(14, 116, 144, 0.12)';
-      ctx.fillRect(Math.round(w * 0.25 + waveX), ry, Math.round(w * 0.5), 3);
-    }
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * offX, dpr * offY);
+    ctx.imageSmoothingEnabled = false;
+    sea.drawBackgroundAndBehindShipOcean(ctx, t, tr);
+    sea.drawHullContactAndForegroundWaves(ctx, t, tr, false);
   }
 
   private drawPlayingScene(rawT: number, dt: number): void {
@@ -734,7 +754,7 @@ export class ColdOpen {
 
     // Whip-Plunge Waterline Transition bridging Scene 2 (Autopilot Bridge) -> Scene 3 (Below the Keel)
     const plungeCut = SCENES[0].dur + SCENES[1].dur;
-    const plungeHalf = 0.28;
+    const plungeHalf = 0.38;
     if (!this.reducedMotion && Math.abs(t - plungeCut) < plungeHalf) {
       if (!this.plungeSfxPlayed) {
         this.plungeSfxPlayed = true;
@@ -779,8 +799,8 @@ export class ColdOpen {
     const u = Math.min(1, t / SCENE_DUR);
     const motion = this.reducedMotion ? 0 : 1;
 
-    // Trigger champagne shatter at t = 1.45s so viewers watch the bottle swing into the prow
-    const shatterAt = 1.45;
+    // Trigger champagne shatter at S1_SHATTER_AT so viewers watch the bottle swing unhurriedly into the prow
+    const shatterAt = S1_SHATTER_AT;
     if (t >= shatterAt && !this.bottleShattered) {
       this.bottleShattered = true;
       this.spawnChampagneSplash();
@@ -913,12 +933,12 @@ export class ColdOpen {
       ctx.fillRect(0, 0, SCENE_W, SCENE_H);
     }
 
-    // Fade in gently from black over first 0.35s, and Sunset-to-Starlight Match Dissolve (#17) over last 0.68s
-    if (t < 0.35) {
-      ctx.fillStyle = `rgba(3, 7, 18, ${(1 - t / 0.35).toFixed(3)})`;
+    // Fade in gently from black over first 0.5s, and Sunset-to-Starlight Match Dissolve (#17) over last 0.95s
+    if (t < 0.5) {
+      ctx.fillStyle = `rgba(3, 7, 18, ${(1 - t / 0.5).toFixed(3)})`;
       ctx.fillRect(0, 0, SCENE_W, SCENE_H);
-    } else if (t > SCENE_DUR - 0.68) {
-      this.drawStarlightMatchDissolve(ctx, (t - (SCENE_DUR - 0.68)) / 0.68, t);
+    } else if (t > SCENE_DUR - 0.95) {
+      this.drawStarlightMatchDissolve(ctx, (t - (SCENE_DUR - 0.95)) / 0.95, t);
     }
 
     ctx.restore();
@@ -1107,7 +1127,7 @@ export class ColdOpen {
   private renderSceneBridgeAutopilot(ctx: CanvasRenderingContext2D, t: number, _dt: number): void {
     const u = Math.min(1, t / BRIDGE_SCENE_DUR);
     const motion = this.reducedMotion ? 0 : 1;
-    const grazeAt = 5.35;
+    const grazeAt = S2_GRAZE_AT;
 
     if (t >= grazeAt && !this.bridgeScrapePlayed) {
       this.bridgeScrapePlayed = true;
@@ -1645,9 +1665,9 @@ export class ColdOpen {
         }
       }
 
-      // (c) Right well (738..788, 182..204): Sonar return ping pulse bars (synced with 0.35, 2.15, 3.95s pings)
-      const pingAges = [t - 0.35, t - 2.15, t - 3.95].filter((a) => a >= 0 && a < 0.9);
-      const pingEnv = pingAges.length > 0 ? 1 - pingAges[pingAges.length - 1] / 0.9 : 0.25;
+      // (c) Right well (738..788, 182..204): Sonar return ping pulse bars (synced with 0.45, 2.55, 4.65s pings)
+      const pingAges = [t - 0.45, t - 2.55, t - 4.65].filter((a) => a >= 0 && a < 1.05);
+      const pingEnv = pingAges.length > 0 ? 1 - pingAges[pingAges.length - 1] / 1.05 : 0.25;
       for (let b = 0; b < 5; b++) {
         const bh = grazed
           ? 6 + ((Math.floor(t * 14) + b) % 4) * 4
@@ -1783,7 +1803,7 @@ export class ColdOpen {
     const cy = 334;
     const hw = 148;
     const hh = 86;
-    const col = grazed ? '#fbbf24' : '#38bdf8';
+    const col = grazed ? '#fbbf24' : '#4ade80';
 
     ctx.save();
     ctx.strokeStyle = col;
@@ -1814,7 +1834,7 @@ export class ColdOpen {
     ctx.setLineDash([]);
 
     // HUD Telemetry Banner inside the upper center window glass (below the top steel bezel at y=236)
-    const boxW = 408;
+    const boxW = 414;
     const boxH = 50;
     const boxX = cx - boxW * 0.5;
     const boxY = 244;
@@ -1827,7 +1847,7 @@ export class ColdOpen {
     ctx.font = '800 11px "JetBrains Mono", monospace';
     ctx.fillStyle = grazed ? '#fde047' : '#4ade80';
     ctx.fillText(
-      grazed ? "⚠ YOU'RE ABSOLUTELY RIGHT! MY APOLOGIES." : 'PROMPT: "FULL VIBE AHEAD. DO NOT MAKE MISTAKES."',
+      grazed ? "⚠ YOU'RE ABSOLUTELY RIGHT! MY APOLOGIES." : 'PROMPT: "FULL VIBES AHEAD. DO NOT MAKE MISTAKES."',
       boxX + 13,
       boxY + 21,
     );
@@ -1840,7 +1860,7 @@ export class ColdOpen {
       const baseLine = 'THAT WAS INDEED AN ICEBERG.';
       ctx.fillStyle = '#e0f2fe';
       ctx.fillText(baseLine, boxX + 13, boxY + 40);
-      if (grazeAge >= 0.34) {
+      if (grazeAge >= 0.55) {
         const prefixW = ctx.measureText(`${baseLine} `).width;
         ctx.fillStyle = '#fca5a5';
         ctx.fillText('... DELETING ICEBERG', boxX + 13 + prefixW, boxY + 40);
@@ -2169,7 +2189,7 @@ export class ColdOpen {
     // Exact hull point where the swinging bottle's glass belly strikes at theta = -0.34
     const impactX = 1082;
     const impactY = Math.round((284 + shipY) / PX) * PX;
-    const shatterAt = 1.45;
+    const shatterAt = S1_SHATTER_AT;
     const ropeLen = 136;
 
     // 2px-grid brass rail tie-point on the bow gunwale
@@ -2191,13 +2211,13 @@ export class ColdOpen {
       const post = t - shatterAt;
 
       // High-res 2x2-pixel needle-tapered champagne starburst & spray at exact bottle belly impact
-      if (post < 2.4) {
-        this.drawHiresSplash(ctx, impactX, impactY, post);
+      if (post < 3.1) {
+        this.drawHiresSplash(ctx, impactX, impactY, post * 0.78);
       }
 
       // Continuous damped recoil starting smoothly from impact angle theta = -0.34 (no position jump)
       const recoilTheta =
-        -0.2 - Math.exp(-post * 2.3) * (0.14 * Math.cos(post * 6.8) + 0.16 * Math.sin(post * 6.8));
+        -0.2 - Math.exp(-post * 1.75) * (0.14 * Math.cos(post * 5.2) + 0.16 * Math.sin(post * 5.2));
       const stubX = pivotX - Math.sin(recoilTheta) * ropeLen;
       const stubY = pivotY + Math.cos(recoilTheta) * ropeLen;
       const stubAngle = -(recoilTheta - 0.16);
@@ -2220,11 +2240,11 @@ export class ColdOpen {
     stubAngle: number,
     post: number,
   ): void {
-    if (post > 2.9) return;
+    if (post > 3.8) return;
     const PX = 2;
     const sa = Math.sin(stubAngle);
     const ca = Math.cos(stubAngle);
-    const fade = Math.max(0, 1 - Math.max(0, post - 1.55) / 1.35);
+    const fade = Math.max(0, 1 - Math.max(0, post - 2.1) / 1.7);
     if (fade <= 0.02) return;
 
     // Cohesive 2px champagne stream pouring from inside the broken glass mouth and arcing down under gravity
@@ -2271,16 +2291,16 @@ export class ColdOpen {
     const u = Math.min(1, t / SCENE_DUR);
     const motion = this.reducedMotion ? 0 : 1;
 
-    if (t >= 2.55 && !this.ticketChimePlayed) {
+    if (t >= S3_FAIL_AT && !this.ticketChimePlayed) {
       this.ticketChimePlayed = true;
-      this.playWarpedTicketChime();
+      this.playHullAlarmBeeps();
     }
 
-    // Intensifying sub-surface hull tremor + slow push-in on the buckling seam (705, 395)
-    const shakeAmp = motion * (0.9 + u * 3.2);
-    const shakeX = Math.sin(t * 43) * shakeAmp;
-    const shakeY = Math.cos(t * 37) * shakeAmp * 0.8;
-    const zoom = 1.04 + u * 0.1 * motion;
+    // Gentle, heavy sub-surface hull tremor + unhurried push-in on the buckling seam (705, 395)
+    const shakeAmp = motion * (0.7 + u * 2.4);
+    const shakeX = Math.sin(t * 32) * shakeAmp;
+    const shakeY = Math.cos(t * 27) * shakeAmp * 0.8;
+    const zoom = 1.03 + u * 0.085 * motion;
 
     ctx.save();
     ctx.translate(705 + shakeX, 395 + shakeY);
@@ -2312,17 +2332,12 @@ export class ColdOpen {
       this.drawScene2HullCausticMesh(ctx, t, motion);
     }
 
-    // 2a-ter. Tumbling Pixel Champagne Flute (`s2_flute.webp`) & Ray-Lit Drifting Confetti in the open water!
-    if (this.loaded.s2_flute) {
-      const fluteX = 1246 + Math.sin(t * 1.3) * 12 * motion;
+    // 2a-ter. Clean 2x2-Grid Pixel-Art Tumbling Champagne Flute & Ray-Lit Drifting Confetti in the open water!
+    {
+      const fluteX = 1246 + Math.sin(t * 1.1) * 12 * motion;
       const fluteY = 205 + u * 165 * (0.35 + 0.65 * motion);
-      ctx.save();
-      ctx.translate(Math.round(fluteX), Math.round(fluteY));
-      ctx.rotate(t * 0.55 * motion);
-      ctx.imageSmoothingEnabled = false;
-      const fImg = this.imgs.s2_flute;
-      ctx.drawImage(fImg, Math.round(-fImg.naturalWidth * 0.5), Math.round(-fImg.naturalHeight * 0.5));
-      ctx.restore();
+      const fluteAngle = 0.72 + t * 0.38 * motion;
+      this.drawHiresChampagneFlute(ctx, fluteX, fluteY, fluteAngle, t, motion);
 
       // Tiny sinking confetti flecks brightening as they cross abyssal god-rays (#10)
       const fleckCols = ['#38bdf8', '#fb923c', '#fde047', '#f472b6'];
@@ -2493,6 +2508,121 @@ export class ColdOpen {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.s2CausticCanvas, 0, 0, SCENE_W, SCENE_H);
     ctx.restore();
+  }
+
+  /**
+   * Artifact-free 2x2-pixel crystal champagne flute locked to the screen's 2px grid at any tumble angle
+   * (replaces the noisy s2_flute.webp cutout that carried stray diagonal sun-ray stripes).
+   */
+  private drawHiresChampagneFlute(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    angleRad: number,
+    t: number,
+    motion: number,
+  ): void {
+    const PX = 2;
+    const ca = Math.cos(angleRad);
+    const sa = Math.sin(angleRad);
+    const gxC = Math.round(cx / PX);
+    const gyC = Math.round(cy / PX);
+    const span = 24;
+    const cells = new Map<number, string>();
+
+    for (let gy = gyC - span; gy <= gyC + span; gy++) {
+      for (let gx = gxC - span; gx <= gxC + span; gx++) {
+        const wx = (gx + 0.5) * PX - cx;
+        const wy = (gy + 0.5) * PX - cy;
+        const u = (wx * ca + wy * sa) / PX;
+        const v = (-wx * sa + wy * ca) / PX;
+
+        if (v < -18 || v > 17.4) continue;
+
+        let hw: number;
+        if (v <= 2) {
+          // Tapered tulip crystal bowl (v = -18 rim down to v = +2 stem collar)
+          hw = 1.3 + 4.9 * Math.sin(((2 - v) / 20) * Math.PI * 0.62);
+        } else if (v < 14.6) {
+          // Slender stem + subtle collar/base flare
+          hw = v < 3.4 || v > 13.4 ? 1.65 : 1.05;
+        } else {
+          // Elliptical crystal foot disc
+          const nv = (v - 16.0) / 1.45;
+          if (Math.abs(nv) > 1) continue;
+          hw = 5.8 * Math.sqrt(1 - nv * nv);
+        }
+
+        if (Math.abs(u) > hw) continue;
+
+        const key = gy * 2048 + gx;
+        const normU = u / Math.max(1, hw);
+        const dither = ((gx + gy) & 1) === 0;
+
+        if (v > 2) {
+          // Stem & foot crystal shading
+          cells.set(key, normU < 0 ? '#e0f2fe' : '#7dd3fc');
+          continue;
+        }
+
+        // Rim lip & outer crystal wall
+        if (v < -16.7 || v > 0.7 || Math.abs(u) > hw - 1.15) {
+          cells.set(key, normU < 0.15 ? '#e0f2fe' : '#7dd3fc');
+          continue;
+        }
+
+        // Left crystal specular glint ribbon
+        if (normU > -0.7 && normU < -0.35 && v > -15.5 && v < -1.2) {
+          cells.set(key, '#ffffff');
+          continue;
+        }
+
+        // Residual golden champagne sloshing in the lower half of the bowl
+        const meniscus = -6.2 + Math.sin(angleRad) * u * 0.35;
+        if (v >= meniscus) {
+          if (v < meniscus + 1.3) {
+            cells.set(key, '#fef9c3');
+          } else {
+            cells.set(key, normU < -0.15 ? '#fde047' : dither ? '#eab308' : '#ca8a04');
+          }
+        } else {
+          // Translucent crystal interior letting abyssal water & sun-rays show through
+          cells.set(key, 'rgba(125, 211, 252, 0.36)');
+        }
+      }
+    }
+
+    // Crisp 2px dark abyssal outline around the entire glass silhouette
+    ctx.fillStyle = '#051626';
+    for (const key of cells.keys()) {
+      const gx = key % 2048;
+      const gy = Math.floor(key / 2048);
+      for (const [dx, dy] of [
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+        [0, 1],
+      ]) {
+        const nk = (gy + dy) * 2048 + (gx + dx);
+        if (!cells.has(nk)) ctx.fillRect((gx + dx) * PX, (gy + dy) * PX, PX, PX);
+      }
+    }
+
+    for (const [key, col] of cells.entries()) {
+      ctx.fillStyle = col;
+      ctx.fillRect((key % 2048) * PX, Math.floor(key / 2048) * PX, PX, PX);
+    }
+
+    // Tiny effervescent 2x2 bubbles escaping upward from the open flute rim
+    const rimX = cx + sa * 36;
+    const rimY = cy - ca * 36;
+    for (let b = 0; b < 3; b++) {
+      const age = ((t * 0.85 * (0.3 + 0.7 * motion) + b * 0.33) % 1);
+      const bx = rimX + Math.sin(t * 3 + b * 2) * 4 - b * 2;
+      const by = rimY - age * 28;
+      ctx.fillStyle = `rgba(224, 242, 254, ${((1 - age) * 0.8).toFixed(3)})`;
+      ctx.fillRect(Math.round(bx / PX) * PX, Math.round(by / PX) * PX, PX, PX);
+    }
   }
 
   /**
@@ -2671,7 +2801,7 @@ export class ColdOpen {
 
   private drawScene2AbyssalFish(ctx: CanvasRenderingContext2D, t: number, motion: number): void {
     const PX = 2;
-    const popAt = 2.35; // Second red-hot rivet pop startles the school after 2.35s of calm schooling!
+    const popAt = S3_FAIL_AT; // School swims calmly for 3.65s until hull hallucination triggers!
     const startled = t >= popAt && motion > 0;
     const sAge = Math.max(0, t - popAt);
 
@@ -2832,17 +2962,17 @@ export class ColdOpen {
       }
     }
 
-    // Diagnostic cyan/magenta holographic laser scanline sweeping across the fracture before failure (#11)
-    if (t >= 1.35 && t <= 2.55) {
-      const scanU = (t - 1.35) / 1.2;
+    // Diagnostic cyan/magenta holographic laser scanline sweeping unhurriedly across the fracture before failure (#11)
+    if (t >= 1.85 && t <= S3_FAIL_AT + 0.15) {
+      const scanU = (t - 1.85) / (S3_FAIL_AT + 0.15 - 1.85);
       const pingPong = scanU < 0.5 ? scanU * 2 : (1 - scanU) * 2;
       const scanY = Math.round((288 + pingPong * 214) / 2) * 2;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const sg = ctx.createLinearGradient(596, scanY, 816, scanY);
       sg.addColorStop(0, 'rgba(56, 189, 248, 0)');
-      sg.addColorStop(0.25, t > 2.2 ? 'rgba(244, 114, 182, 0.88)' : 'rgba(103, 232, 249, 0.85)');
-      sg.addColorStop(0.75, t > 2.2 ? 'rgba(239, 68, 68, 0.88)' : 'rgba(56, 189, 248, 0.85)');
+      sg.addColorStop(0.25, t > S3_FAIL_AT - 0.25 ? 'rgba(244, 114, 182, 0.88)' : 'rgba(103, 232, 249, 0.85)');
+      sg.addColorStop(0.75, t > S3_FAIL_AT - 0.25 ? 'rgba(239, 68, 68, 0.88)' : 'rgba(56, 189, 248, 0.85)');
       sg.addColorStop(1, 'rgba(56, 189, 248, 0)');
       ctx.fillStyle = sg;
       ctx.fillRect(596, scanY, 220, 4);
@@ -2878,8 +3008,14 @@ export class ColdOpen {
   }
 
   private drawScene2HudBadge(ctx: CanvasRenderingContext2D, t: number): void {
-    const failing = t >= 2.4;
-    const pulseBright = failing && Math.sin(t * 18) > 0;
+    const failing = t >= S3_FAIL_AT;
+    const failAge = t - S3_FAIL_AT;
+    // Flash in exact lockstep with the three evenly spaced chimes (0.0s, 1.32s, 2.64s) right up to the 7.4s scene cut
+    const pulseBright =
+      failing &&
+      ((failAge >= 0 && failAge < 0.68) ||
+        (failAge >= 1.32 && failAge < 2.0) ||
+        (failAge >= 2.64 && failAge < 3.62));
 
     const ax = 742;
     const ay = 424;
@@ -2923,16 +3059,16 @@ export class ColdOpen {
     const u = Math.min(1, t / SCENE_DUR);
     const motion = this.reducedMotion ? 0 : 1;
 
-    // Periodic emergency klaxon horn every 1.15s
-    const beat = Math.floor(t / 1.15);
-    if (beat !== this.lastKlaxonBeat && t < SCENE_DUR - 0.5) {
+    // Periodic emergency klaxon horn every 1.55s
+    const beat = Math.floor(t / 1.55);
+    if (beat !== this.lastKlaxonBeat && t < SCENE_DUR - 0.65) {
       this.lastKlaxonBeat = beat;
       this.playKlaxonPulseSfx();
     }
 
-    // Creeping zoom + seasick ship roll
-    const zoom = 1.03 + u * 0.085 * motion;
-    const rollRad = Math.sin(t * 2.1) * 0.024 * motion;
+    // Slow creeping zoom + heavy ocean ship roll
+    const zoom = 1.03 + u * 0.075 * motion;
+    const rollRad = Math.sin(t * 1.45) * 0.022 * motion;
 
     ctx.save();
     ctx.translate(SCENE_W * 0.5, SCENE_H * 0.5);
@@ -2981,9 +3117,9 @@ export class ColdOpen {
 
     // Sheet lightning flash visible strictly through the porthole glass
     const sheetFlash =
-      !this.reducedMotion && ((t > 1.75 && t < 1.98) || t > SCENE_DUR - 0.55)
-        ? t > SCENE_DUR - 0.55
-          ? (t - (SCENE_DUR - 0.55)) / 0.55
+      !this.reducedMotion && ((t > 2.85 && t < 3.18) || t > SCENE_DUR - 0.7)
+        ? t > SCENE_DUR - 0.7
+          ? (t - (SCENE_DUR - 0.7)) / 0.7
           : 0.65
         : 0;
     if (sheetFlash > 0) {
@@ -3030,8 +3166,8 @@ export class ColdOpen {
 
     // 2a-ter. Overhead Strained Conduit Electrical Sparks & Lingering Pixel Smoke (#15) at (434, 214)
     for (const [spAt, flagKey] of [
-      [1.05, 'sparkBurst1Played'],
-      [2.85, 'sparkBurst2Played'],
+      [1.65, 'sparkBurst1Played'],
+      [4.55, 'sparkBurst2Played'],
     ] as const) {
       if (t >= spAt && !this[flagKey]) {
         this[flagKey] = true;
@@ -3074,9 +3210,9 @@ export class ColdOpen {
     // 2c. Sweeping Crimson Emergency Klaxon Cones from ceiling cage beacons
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const klaxonAlpha = 0.08 + 0.09 * Math.max(0, Math.sin(t * 5.5));
+    const klaxonAlpha = 0.08 + 0.09 * Math.max(0, Math.sin(t * 3.8));
     const drawBeacon = (lx: number, ly: number, phase: number) => {
-      const sweep = Math.sin(t * 3.8 + phase) * 140 * motion;
+      const sweep = Math.sin(t * 2.5 + phase) * 140 * motion;
       const g = ctx.createRadialGradient(lx, ly, 6, lx + sweep, ly + 260, 340);
       g.addColorStop(0, `rgba(239, 68, 68, ${(klaxonAlpha * 1.7).toFixed(3)})`);
       g.addColorStop(0.5, `rgba(220, 38, 38, ${klaxonAlpha.toFixed(3)})`);
@@ -3090,18 +3226,18 @@ export class ColdOpen {
 
     // 3. Foreground Sloshing & Rising Storm Floodwater + Specular Reflections (#13)
     if (this.loaded.s3_flood) {
-      const surgeY = Math.round(188 - u * 108 * (0.4 + 0.6 * motion) + Math.sin(t * 3.1) * 10 * motion);
-      const sloshX = Math.round(Math.sin(t * 2.2) * 24 * motion);
+      const surgeY = Math.round(188 - u * 108 * (0.4 + 0.6 * motion) + Math.sin(t * 2.1) * 10 * motion);
+      const sloshX = Math.round(Math.sin(t * 1.5) * 22 * motion);
       ctx.drawImage(this.imgs.s3_flood, sloshX - 18, surgeY, SCENE_W + 36, SCENE_H);
       this.drawScene3WaterReflections(ctx, t, surgeY, sloshX, klaxonAlpha, sheetFlash, motion);
     }
 
     ctx.restore();
 
-    // Final climax lightning white-out over the last 0.32s bridging straight into Beat 4!
-    if (t > SCENE_DUR - 0.34) {
+    // Final climax lightning white-out over the last 0.46s bridging straight into Beat 4!
+    if (t > SCENE_DUR - 0.46) {
       if (!this.lightningTriggered) this.lightningTriggered = true;
-      const wU = (t - (SCENE_DUR - 0.34)) / 0.34;
+      const wU = (t - (SCENE_DUR - 0.46)) / 0.46;
       ctx.fillStyle = `rgba(240, 249, 255, ${Math.min(1, wU * wU * 1.15).toFixed(3)})`;
       ctx.fillRect(-60, -60, SCENE_W + 120, SCENE_H + 120);
     }
@@ -3127,48 +3263,65 @@ export class ColdOpen {
     sheetFlash: number,
     motion: number,
   ): void {
-    const PX = 2;
+    const cw = SCENE_W >> 1; // 688 -> 1px here = exact 2x2 screen texel grid
+    const ch = SCENE_H >> 1; // 384
+    if (!this.s3ReflCanvas) {
+      this.s3ReflCanvas = document.createElement('canvas');
+      this.s3ReflCanvas.width = cw;
+      this.s3ReflCanvas.height = ch;
+    }
+    const rctx = this.s3ReflCanvas.getContext('2d');
+    if (!rctx) return;
 
-    // Ripple-distorted Klaxon & Projector Chart Specular Reflections on the rising floodwater (#13)
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    rctx.globalCompositeOperation = 'source-over';
+    rctx.clearRect(0, 0, cw, ch);
+    rctx.imageSmoothingEnabled = false;
+
     const reflSources: ReadonlyArray<[number, number, string, number]> = [
       [236, 118, '239, 68, 68', klaxonAlpha * 2.4], // Left crimson klaxon reflection
       [608, 92, '74, 222, 128', 0.22], // Green VIBE BONUS chart reflection
       [748, 86, '248, 113, 113', 0.24], // Red BUOYANCY chart reflection
       [1086, 124, '239, 68, 68', klaxonAlpha * 2.5], // Right crimson klaxon reflection
     ];
+
     if (sheetFlash > 0) {
-      // Bright icy porthole reflection column during lightning strikes
       for (let r = 0; r < 11; r++) {
         const rx = 1090 + Math.sin(t * 7 + r * 1.3) * 22 * motion;
         const ry = this.floodCrestAt(rx, surgeY, sloshX) + 18 + r * 14;
         if (ry > SCENE_H + 16) continue;
         const rw = Math.max(16, 68 - r * 4);
-        ctx.fillStyle = `rgba(224, 242, 254, ${(sheetFlash * (0.48 - r * 0.035)).toFixed(3)})`;
-        ctx.fillRect(Math.round((rx - rw * 0.5) / PX) * PX, Math.round(ry / PX) * PX, Math.round(rw / PX) * PX, PX * 2);
+        rctx.fillStyle = `rgba(224, 242, 254, ${(sheetFlash * (0.48 - r * 0.035)).toFixed(3)})`;
+        rctx.fillRect(Math.round((rx - rw * 0.5) * 0.5), Math.round(ry * 0.5), Math.round(rw * 0.5), 2);
       }
     }
 
     for (let s = 0; s < reflSources.length; s++) {
       const [cx, baseW, rgb, strength] = reflSources[s];
-      for (let r = 0; r < 10; r++) {
-        const wig = Math.sin(t * 4.8 * motion + r * 1.15 + s * 2) * (10 + r * 2.2) * motion;
+      for (let r = 0; r < 12; r++) {
+        const wig = Math.sin(t * 3.8 * motion + r * 1.15 + s * 2) * (10 + r * 2.2) * motion;
         const rx = cx + wig;
-        const ry = this.floodCrestAt(rx, surgeY, sloshX) + 14 + r * 13;
+        const ry = this.floodCrestAt(rx, surgeY, sloshX) + 8 + r * 13;
         if (ry > SCENE_H + 16) continue;
-        const rw = Math.max(14, baseW - r * 7 + Math.cos(t * 3.5 + r) * 12 * motion);
-        const a = Math.max(0, strength * (1 - r / 10.5));
+        const rw = Math.max(14, baseW - r * 6 + Math.cos(t * 2.8 + r) * 12 * motion);
+        const a = Math.max(0, strength * (1 - r / 12.5));
         if (a <= 0.015) continue;
-        ctx.fillStyle = `rgba(${rgb}, ${a.toFixed(3)})`;
-        ctx.fillRect(
-          Math.round((rx - rw * 0.5) / PX) * PX,
-          Math.round(ry / PX) * PX,
-          Math.round(rw / PX) * PX,
-          PX * 2,
-        );
+        rctx.fillStyle = `rgba(${rgb}, ${a.toFixed(3)})`;
+        rctx.fillRect(Math.round((rx - rw * 0.5) * 0.5), Math.round(ry * 0.5), Math.round(rw * 0.5), 2);
       }
     }
+
+    // Mask strictly to s3_flood's exact opaque water silhouette (plus 8px below the white foam lip)
+    // so zero reflection pixels can ever appear outside the water layer!
+    const fx = (sloshX - 18) * 0.5;
+    const fw = (SCENE_W + 36) * 0.5;
+    rctx.globalCompositeOperation = 'destination-in';
+    rctx.drawImage(this.imgs.s3_flood, fx, surgeY * 0.5, fw, ch);
+    rctx.drawImage(this.imgs.s3_flood, fx, (surgeY + 8) * 0.5, fw, ch);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.s3ReflCanvas, 0, 0, SCENE_W, SCENE_H);
     ctx.restore();
   }
 
@@ -3180,7 +3333,7 @@ export class ColdOpen {
       424 - nx * 30 - ny * 142,
     ];
 
-    const drawProg = Math.min(1, t / 2.4);
+    const drawProg = Math.min(1, t / 4.0);
     const bonusPts: Array<[number, number]> = [
       [0.02, 0.08],
       [0.2, 0.32],
@@ -3295,10 +3448,10 @@ export class ColdOpen {
     this.audioCleanup.push(() => master.disconnect());
 
     const chords = [
-      { at: 0.02, dur: 1.05, notes: [174.6, 261.6, 329.6, 440.0, 523.3] },
-      { at: 1.12, dur: 1.15, notes: [196.0, 293.7, 392.0, 493.9, 587.3] },
-      { at: 2.32, dur: 1.05, notes: [220.0, 329.6, 440.0, 523.3, 659.3] },
-      { at: 3.42, dur: 1.25, notes: [261.6, 392.0, 493.9, 587.3, 784.0] },
+      { at: 0.04, dur: 1.72, notes: [174.6, 261.6, 329.6, 440.0, 523.3] },
+      { at: 1.84, dur: 1.76, notes: [196.0, 293.7, 392.0, 493.9, 587.3] },
+      { at: 3.68, dur: 1.72, notes: [220.0, 329.6, 440.0, 523.3, 659.3] },
+      { at: 5.48, dur: 1.95, notes: [261.6, 392.0, 493.9, 587.3, 784.0] },
     ];
     for (const ch of chords) {
       ch.notes.forEach((f, i) => {
@@ -3347,8 +3500,8 @@ export class ColdOpen {
 
     // Low nocturnal engine hum across the slower 7.4s bridge scene
     this.scheduleNote(a, master, 55.0, 0, BRIDGE_SCENE_DUR, 'triangle', 0.042);
-    // Spaced, unhurried maritime radar sonar pings every ~1.8s
-    [0.35, 2.15, 3.95].forEach((at) => {
+    // Spaced, unhurried maritime radar sonar pings across the 6.4s glide
+    [0.45, 2.55, 4.65].forEach((at) => {
       this.scheduleNote(a, master, 1318.5, at, 0.26, 'sine', 0.035);
       this.scheduleNote(a, master, 659.25, at + 0.1, 0.22, 'sine', 0.02);
     });
@@ -3414,9 +3567,9 @@ export class ColdOpen {
 
     // Hard underwater smash-cut thud
     this.scheduleNote(a, master, 118, 0, 0.55, 'sine', 0.18, 36);
-    // Low metallic hull groan
-    this.scheduleNote(a, master, 65.4, 0.2, 4.3, 'sawtooth', 0.032, 55.0);
-    this.scheduleNote(a, master, 98.0, 0.35, 4.1, 'triangle', 0.028, 82.4);
+    // Low metallic hull groan across the full 7.4s scene
+    this.scheduleNote(a, master, 65.4, 0.2, SCENE_DUR - 0.3, 'sawtooth', 0.032, 55.0);
+    this.scheduleNote(a, master, 98.0, 0.35, SCENE_DUR - 0.5, 'triangle', 0.028, 82.4);
 
     // Muffled underwater pressure rumble
     const len = Math.floor(a.sampleRate * SCENE_DUR);
@@ -3435,12 +3588,14 @@ export class ColdOpen {
     this.audioCleanup.push(() => src.stop());
   }
 
-  private playWarpedTicketChime(): void {
+  private playHullAlarmBeeps(): void {
     const a = audioContext();
     if (!a) return;
-    // Cheerful two-note SaaS notification chime sagging comically flat underwater
-    this.scheduleNote(a, a.destination, 587.3, 0, 0.16, 'sine', 0.055);
-    this.scheduleNote(a, a.destination, 880.0, 0.14, 0.55, 'triangle', 0.06, 311.1);
+    // Spaced across the full 3.75s post-fail window (3.65s -> 7.40s) so the 3rd chime resolves right into Scene 4
+    [0, 1.32, 2.64].forEach((at, i) => {
+      this.scheduleNote(a, a.destination, 587.3, at, 0.16, 'sine', 0.055);
+      this.scheduleNote(a, a.destination, 880.0, at + 0.14, i === 2 ? 0.72 : 0.58, 'triangle', 0.06, 311.1);
+    });
   }
 
   /** Scene 3: Storm wind & tense low bass pulse under emergency klaxons. */
@@ -3452,8 +3607,8 @@ export class ColdOpen {
     master.connect(a.destination);
     this.audioCleanup.push(() => master.disconnect());
 
-    for (let i = 0; i < 8; i++) {
-      this.scheduleNote(a, master, i % 2 === 0 ? 55.0 : 58.27, i * 0.55, 0.48, 'sawtooth', 0.045);
+    for (let i = 0; i < 11; i++) {
+      this.scheduleNote(a, master, i % 2 === 0 ? 55.0 : 58.27, i * 0.66, 0.58, 'sawtooth', 0.045);
     }
   }
 

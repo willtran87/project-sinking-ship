@@ -3063,7 +3063,9 @@ tr.me td {
 .wavewipe .bub,
 .wavewipe .rays {
   position: absolute;
-  inset: 0;
+  /* Taller than the window by as far as they drift (from 70px down to 190px up, see the last
+     underwater keyframes), so the light and bubbles reach the top and bottom edges the whole time. */
+  inset: -70px 0 -190px;
   opacity: 0;
   animation: underwater 1.35s ease-in-out 0.16s forwards;
 }

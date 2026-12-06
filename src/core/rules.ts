@@ -65,6 +65,12 @@ export const TUNING = {
   voyagePayStep: 0.25,
   /** Leaks the previous team already patched, per voyage (index 0 = first voyage). */
   legacyPatches: [0, 0, 1, 1, 1],
+  /**
+   * An inherited vibe-coded leak is never among this many cards at the top of the deck, so there is
+   * always a vote or two before it can come back (otherwise one voyage in nine opened with a burst
+   * before anyone had voted).
+   */
+  inheritedSafeCards: 2,
 };
 
 /** How many can sail: the player plus three, five or seven rivals. */
@@ -144,6 +150,8 @@ export class Voyage {
   turn = 0;
   drawPile: string[] = [];
   patched = new Set<string>();
+  /** Rooms whose vibe-coded leak was inherited from the last team (still in the deck, or since burst). */
+  inherited = new Set<string>();
   rooms: Record<string, RoomState> = {};
   /** The managers on this voyage, in seat order: everyone, unless a smaller crew was named. */
   readonly crew: ManagerId[];
@@ -164,8 +172,10 @@ export class Voyage {
     this.drawPile = this.rng.shuffle(ROOMS.map((r) => r.id));
     for (const r of ROOMS) this.rooms[r.id] = 'dry';
     const legacy = TUNING.legacyPatches[Math.min(voyageNumber, TUNING.legacyPatches.length) - 1] ?? 0;
-    for (const id of this.rng.shuffle([...this.drawPile]).slice(0, legacy)) {
+    const deeper = this.drawPile.slice(TUNING.inheritedSafeCards);
+    for (const id of this.rng.shuffle(deeper).slice(0, legacy)) {
       this.patched.add(id);
+      this.inherited.add(id);
       this.rooms[id] = 'patched';
     }
     this.managers = Object.fromEntries(

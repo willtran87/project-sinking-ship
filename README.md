@@ -6,7 +6,7 @@ A ten-minute push-your-luck game. You are one of eight engineering managers on t
 
 ## How to play
 
-On your first visit a short opening plays: four scenes from the S.S. Synergy's archive, from her launch day keynote to the night she starts taking on water. Skip it straight to the title screen, or replay it any time with **🎬 Intro**.
+Each time the game loads, a short opening is ready to play: four scenes from the S.S. Synergy's archive, from her launch day keynote to the night she starts taking on water. It waits on a calm night at sea with a quiet lullaby (once the browser allows sound, after your first click or key press). Press **▶ Press to board** (or Enter) to watch it, or skip straight to the title screen; replay it any time with **🎬 Intro**.
 
 New to it? Press **Tutorial** on the title screen for a two-minute, hands-on walkthrough at the table size you picked. **🖼 Live Scene** hides the menu so you can watch the ship: click a manager on deck to hear them, and click the sea or press `Esc` to come back.
 
@@ -25,7 +25,7 @@ A career is five voyages. The richest manager at the end wins.
 
 - **A vibe-coded leak can never be engineered later.** Once the deck holds as many vibe-coded leaks as the hull has points, the ship is certain to sink. The banner under the top bar always tells you how many more she can take.
 - **Hazard Pay:** every burst raises all pay by 30% for the rest of the voyage.
-- **Later voyages pay more** (up to double on the fifth) and start with leaks the last team already vibe-coded.
+- **Later voyages pay more** (up to double on the fifth). From the third, each starts with a vibe-coded leak **inherited** from the last team: its room is tagged INHERITED, and it will come back as a burst, though never among the first two cards. Knowing it is in the deck tends to make the table play safer.
 - **The deck is open information:** the top bar shows how many cards are left, how many are vibe-coded leaks, and the chance the next flip is a burst.
 - **The standings are always on show:** the crew panel re-sorts into career order at the start of each voyage, a crown marks the leader, and every card shows a live rank. Your own card tells you what resigning right now would bank and where it would leave you (for example, "Resign now → bank $120K, #2 of 8").
 
@@ -58,7 +58,7 @@ You play one; the computer plays the rest. Pick the table size on the title scre
 
 ### Replaying a career
 
-Add `?seed=1234` to the URL to replay a specific career exactly. Your career count, wins, best total and whether you have seen the opening are kept in this browser's `localStorage` only. Add `?intro=1` to play the opening again, or `?intro=0` to skip it.
+Add `?seed=1234` to the URL to replay a specific career exactly. Your career count, wins and best total are kept in this browser's `localStorage` only. Add `?intro=0` to go straight to the title screen without the opening.
 
 ## Development
 
@@ -97,12 +97,13 @@ src/
   ui/styles.css      in-game styling
   ui/assets.ts       room art addresses
   ui/sound.ts        synthesised in-game sound effects
-  ui/music.ts        title, voyage, victory and defeat music
+  ui/music.ts        the opening's waiting lullaby, and title, voyage, victory and defeat music
   ui/wipe.ts         the wave transition between screens
   ui/seaBackdrop.ts  the stormy sea behind the voyage screen and tutorial: rain, lightning, the ship
                      riding the swell, the sea over her rooms after a breach, and hull splashes
   ui/endScene.ts     the career-end scene behind the podium
-  ui/coldOpen.ts     the opening sequence on a first visit (four scenes, then the camera cranes down to the deck)
+  ui/coldOpen.ts     the opening on every load: the Press to board screen, then four scenes and the
+                     camera craning down to the deck
   ui/coldOpen.css    opening sequence styling
   ui/title.ts        title screen: logo, roster, table size, start and tutorial buttons, ship feed, Live Scene
   ui/title.css       title screen styling
@@ -110,8 +111,9 @@ src/
   ui/SoundFX.ts      title ambience and ship horn
   ui/tutorial.ts     the hands-on tutorial
   ui/tutorial.css    tutorial styling
-  visuals/           parallax sea and sky, water textures, the hull pour effect, and the pixel
-                     splashes shared by the title and the voyage screen (PixelSplash.ts)
+  visuals/           parallax sea and sky, water textures, the hull pour effect, the pixel
+                     splashes shared by the title and the voyage screen (PixelSplash.ts), and the
+                     voyage screen's rain and lightning (Storm.ts)
 public/assets/       portraits, room art, title, opening and ending art
 tests/
   rules.test.ts      rule-by-rule tests
@@ -131,11 +133,11 @@ Career win rates for a scripted player, across every seat. The 8-player column i
 | How you play | 4 players | 6 players | 8 players |
 | --- | --- | --- | --- |
 | Always vibe code, never resign | 0% | 0% | 0% |
-| Always vibe code, resign at the last moment | — | — | 0% |
-| Always engineer | 2 to 10% | 2 to 8% | 3 to 7% |
-| Vote the way Travis does | 27 to 44% | 25 to 34% | 23 to 30% |
+| Always vibe code, resign at the last moment | — | — | 0 to 1% |
+| Always engineer | 2 to 8% | 2 to 6% | 3 to 5% |
+| Vote the way Travis does | 29 to 45% | 25 to 37% | 24 to 30% |
 
-Always engineering earns less than a fair share; playing the ship the way Travis does beats a fair share at every table size. Vibe wins about a quarter of all votes, and about one voyage in five ends with the ship going down: Brian and JJ will each, once a voyage, vote Vibe on the leak that dooms her and try to get out before she bursts. A player who always vibe codes drowns in about two voyages in five, and even one who always engineers sinks now and then. A voyage lasts about ten flips and sees two bursts on average. Every computer manager wins some careers. In all-computer careers at eight, Travis wins 23%, Evan 22%, Girish 19%, Michael 12%, Brian and Tim 6% each, JJ 5%, and Justin 4%.
+Always engineering earns less than a fair share; playing the ship the way Travis does beats a fair share at every table size. Vibe wins about a quarter of all votes, and about one voyage in five ends with the ship going down: Brian and JJ will each, once a voyage, vote Vibe on the leak that dooms her and try to get out before she bursts. A player who always vibe codes drowns in about two voyages in five, and even one who always engineers sinks now and then. A voyage lasts about ten flips and sees two bursts on average. Every computer manager wins some careers. In all-computer careers at eight, Evan wins 24%, Travis 22%, Girish 18%, Michael 12%, Tim 6%, Brian and JJ 5% each, and Justin 4%.
 
 ## The earlier tactical game
 

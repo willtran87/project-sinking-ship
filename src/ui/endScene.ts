@@ -331,9 +331,11 @@ export class EndScene {
     }
     ctx.imageSmoothingEnabled = false;
 
-    // Main rotor, edge-on: a soft blur with two pairs of blades sweeping through it.
-    const hubX = left + dw * 0.4;
-    const hubY = top + 5;
+    // Main rotor, edge-on: a soft blur with two pairs of blades sweeping through it, centred on the
+    // rotor head at the top of the mast (x 298, y 8 in heli_empty.png, which is 812 pixels wide).
+    const art = dw / (img.naturalWidth || 812);
+    const hubX = left + 298 * art;
+    const hubY = top + 8 * art;
     const reach = 290;
     ctx.fillStyle = 'rgba(203, 213, 225, 0.14)';
     ctx.fillRect(hubX - reach, hubY - 4, reach * 2, 8);

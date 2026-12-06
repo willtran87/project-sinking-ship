@@ -70,7 +70,8 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: radial-gradient(circle at 50% 48%, rgba(6, 14, 34, 0.38) 0%, rgba(2, 5, 14, 0.86) 100%);
+  /* A soft vignette over the storm behind: clear around the plaque, darker towards the edges. */
+  background: radial-gradient(ellipse 70% 75% at 50% 48%, rgba(4, 10, 26, 0.12) 0%, rgba(2, 5, 14, 0.5) 100%);
 }
 
 .co-plaque {
@@ -83,14 +84,24 @@
   text-align: center;
   gap: 14px;
   padding: 26px 28px 22px;
-  background: linear-gradient(180deg, rgba(14, 26, 52, 0.95) 0%, rgba(6, 12, 26, 0.98) 100%);
+  /* Frosted glass in a brass frame: the storm shows softly through it. */
+  background: linear-gradient(180deg, rgba(14, 26, 52, 0.72) 0%, rgba(6, 12, 26, 0.84) 100%);
+  -webkit-backdrop-filter: blur(7px) saturate(1.15);
+  backdrop-filter: blur(7px) saturate(1.15);
   border: 2px solid #d4a13e;
   border-radius: 14px;
   box-shadow:
-    0 24px 60px rgba(0, 0, 0, 0.88),
+    0 24px 60px rgba(0, 0, 0, 0.7),
+    0 0 46px rgba(251, 191, 36, 0.14),
     inset 0 0 0 2px rgba(253, 224, 71, 0.14),
     inset 0 1px 0 rgba(254, 249, 195, 0.4);
-  animation: coPlaqueIn 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: coPlaqueIn 0.45s cubic-bezier(0.16, 1, 0.3, 1), coPlaqueFloat 7s ease-in-out 0.45s infinite;
+}
+
+/* After it arrives, it rides the swell a little, like everything else at sea. */
+@keyframes coPlaqueFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(-0.25deg); }
 }
 
 @keyframes coPlaqueIn {
@@ -154,6 +165,13 @@
     0 10px 26px rgba(14, 165, 233, 0.4),
     inset 0 1px 0 rgba(255, 255, 255, 0.35);
   transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+  animation: coBoardGlow 2.6s ease-in-out infinite;
+}
+
+/* A slow pulse of light, so it reads as the way in. */
+@keyframes coBoardGlow {
+  0%, 100% { box-shadow: 0 5px 0 #082f49, 0 10px 26px rgba(14, 165, 233, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+  50% { box-shadow: 0 5px 0 #082f49, 0 10px 34px rgba(56, 189, 248, 0.68), 0 0 22px rgba(253, 224, 71, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
 }
 
 .co-board-btn:hover,
@@ -187,6 +205,54 @@
 
 .co-skip-link:hover {
   color: #fde047;
+}
+
+/* ==================== GENTLE TRANSITIONS ==================== */
+/* Arriving: the sea and sky fade up from black, then the plaque drifts into place and the audio
+   button appears. */
+.co-overlay[data-mode='gate'] .co-canvas { animation: coFadeUp 1.4s ease-out both; }
+.co-overlay[data-mode='gate'] .ts-top-utils { animation: coFadeUp 0.9s ease-out 1.1s both; }
+.co-overlay[data-mode='gate'] .co-plaque {
+  animation:
+    coPlaqueArrive 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both,
+    coPlaqueFloat 7s ease-in-out 1.65s infinite;
+}
+
+@keyframes coFadeUp {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes coPlaqueArrive {
+  from { opacity: 0; transform: translateY(18px) scale(0.985); filter: blur(3px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+/* Boarding: the plaque fades and sinks away, the sea dims to black... */
+.co-overlay.boarding .co-plaque { animation: coPlaqueLeave 0.75s ease-in both; }
+.co-overlay.boarding .co-canvas,
+.co-overlay.boarding .ts-top-utils,
+.co-overlay.boarding .co-gate-stage { animation: coFadeDown 0.95s ease-in both; }
+
+@keyframes coPlaqueLeave {
+  to { opacity: 0; transform: translateY(22px) scale(0.98); filter: blur(4px); }
+}
+
+@keyframes coFadeDown {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* ...and the first scene fades up from black, its caption bars easing in just after. */
+.co-overlay[data-mode='playing'] .co-canvas { animation: coFadeUp 1.2s ease-out both; }
+.co-overlay[data-mode='playing'] .co-bar { animation: coFadeUp 0.9s ease-out 0.5s both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .co-overlay[data-mode] .co-canvas,
+  .co-overlay[data-mode] .ts-top-utils,
+  .co-overlay[data-mode] .co-plaque,
+  .co-overlay[data-mode] .co-bar,
+  .co-overlay.boarding .co-gate-stage { animation: none; }
 }
 
 /* ==================== CINEMA LETTERBOX BARS ==================== */
@@ -310,7 +376,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .co-plaque,
-  .co-rec-dot {
+  .co-rec-dot,
+  .co-board-btn {
     animation: none;
   }
 }

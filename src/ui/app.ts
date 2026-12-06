@@ -165,7 +165,7 @@ export class App {
       (id) => this.showTutorial(id),
       () => {
         music.stop();
-        this.coldOpen.show(true);
+        this.coldOpen.show();
       },
     );
     this.coldOpen = new ColdOpen(
@@ -180,7 +180,7 @@ export class App {
       () => waveWipe(() => this.startCareer(this.me), `VOYAGE 1 OF ${TUNING.voyages}`, VOYAGE_LINE[0]),
     );
     if (!this.previewFromUrl()) {
-      if (shouldShowColdOpen()) this.coldOpen.show(false);
+      if (shouldShowColdOpen()) this.coldOpen.show();
       else this.showTitle();
     }
   }
@@ -343,9 +343,10 @@ export class App {
     const aboard = v.managers[this.me].status === 'aboard';
     if (v.current.kind === 'burst') {
       const lost = v.burstLossK[this.me] ?? 0;
+      const what = v.inherited.has(v.current.roomId) ? `The last team's vibe code burst in the ${room}` : `Burst in the ${room}`;
       return aboard
-        ? `Burst in the ${room}. Hull ${v.hull} of ${TUNING.maxHull} left.${lost ? ` You lost ${money(lost)}.` : ''} Stay or resign?`
-        : `Burst in the ${room}. Hull ${v.hull} of ${TUNING.maxHull} left.`;
+        ? `${what}. Hull ${v.hull} of ${TUNING.maxHull} left.${lost ? ` You lost ${money(lost)}.` : ''} Stay or resign?`
+        : `${what}. Hull ${v.hull} of ${TUNING.maxHull} left.`;
     }
     if (!aboard) return `Leak in the ${room}.`;
     const pv = v.preview(this.me);
@@ -819,7 +820,17 @@ export class App {
       const st = v.rooms[r.id];
       const now = (v.current?.roomId ?? this.rec?.roomId) === r.id;
       const tag =
-        st === 'leaking' ? 'LEAK!' : st === 'patched' ? 'VIBE CODED' : st === 'fixed' ? 'ENGINEERED' : st === 'flooded' ? 'FLOODED' : '';
+        st === 'leaking'
+          ? 'LEAK!'
+          : st === 'patched'
+            ? v.inherited.has(r.id)
+              ? 'INHERITED'
+              : 'VIBE CODED'
+            : st === 'fixed'
+              ? 'ENGINEERED'
+              : st === 'flooded'
+                ? 'FLOODED'
+                : '';
       // One-off effect for whatever just happened to this room.
       let fx = '';
       if (this.rec?.roomId === r.id && this.rec.kind === 'leak') fx = `fx-${this.rec.result}`;
@@ -994,7 +1005,8 @@ export class App {
       <span>Bank ${money(myPay)}</span><small>Board the chopper. Done for this voyage.</small></button>`;
     if (v.current?.kind === 'burst') {
       const lost = v.burstLossK[this.me] ?? 0;
-      return `<div class="ptext burst"><h3>VIBE CODE BURST: the ${room} floods</h3>
+      const inherited = v.inherited.has(v.current.roomId);
+      return `<div class="ptext burst"><h3>${inherited ? 'INHERITED VIBE CODE BURST' : 'VIBE CODE BURST'}: the ${room} floods</h3>
         <p>Hull ${v.hull}/${TUNING.maxHull}. Everyone aboard lost ${pct(TUNING.burstLossShare)} of their pay${lost ? ` (you ${money(-lost)})` : ''}. Pay is now ×${v.hazardMult.toFixed(2).replace(/\.?0+$/, '')}.</p>
         ${this.coachLine()}</div>
         <div class="choices"><button class="choice stay" data-act="choose" data-c="stay">${this.peek('0')}<kbd>1</kbd><i class="ico">⚓</i><b>STAY</b>
@@ -1107,7 +1119,7 @@ export class App {
       icon = '🌊';
       scene = 'sunk';
       head = 'You went down with the ship';
-      sub = `The ${ROOM_BY_ID[last.roomId].name} vibe code burst and that was the last of the hull. ${money(m.payK)} lost.`;
+      sub = `The ${v.inherited.has(last.roomId) ? "last team's " : ''}${ROOM_BY_ID[last.roomId].name} vibe code burst and that was the last of the hull. ${money(m.payK)} lost.`;
     } else if (m.status === 'port') {
       cls = 'good';
       icon = '⚓';
@@ -1151,7 +1163,7 @@ export class App {
         ${this.leftAt ? `<p class="missed">${this.missedLine()}</p>` : ''}
         <div class="srows">${rows}</div>
         <button class="choice go wide" data-act="after"><kbd>Space</kbd><b>${done ? 'FINAL RESULT' : `VOYAGE ${v.number + 1}`}</b>
-          <span>${done ? 'See who is richest' : `Pay ×${1 + TUNING.voyagePayStep * v.number}, ${TUNING.legacyPatches[v.number] === 1 ? '1 leak' : `${TUNING.legacyPatches[v.number] ?? 0} leaks`} already vibe-coded`}</span></button>
+          <span>${done ? 'See who is richest' : `Pay ×${1 + TUNING.voyagePayStep * v.number}, ${TUNING.legacyPatches[v.number] === 1 ? '1 vibe-coded leak' : `${TUNING.legacyPatches[v.number] ?? 0} vibe-coded leaks`} inherited from the last team`}</span></button>
       </div>
     </div>`;
   }

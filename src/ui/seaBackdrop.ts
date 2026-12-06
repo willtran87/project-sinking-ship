@@ -1,23 +1,6 @@
 import { PixelSplash } from '../visuals/PixelSplash';
+import { drawLightningBolt, drawRain, lightningAt } from '../visuals/Storm';
 import { TitleParallaxBackdrop, type TitleParallaxTransform } from '../visuals/TitleParallaxBackdrop';
-
-/** A fixed pseudo-random number in [0, 1) for each n, so each raindrop keeps its own speed and place. */
-function noise01(n: number): number {
-  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-}
-
-/**
- * The rain, as on the title: slanting streaks, each with its own speed and length, in two depths. Far
- * rain is fine, faint and slower; near rain longer, brighter and faster. `perScreen` is how many streaks
- * fill a 1600 x 900 window (scaled to the window's area).
- */
-const RAIN_LAYERS = [
-  { perScreen: 160, speed: [560, 820], len: [9, 16], width: 1.2, color: 'rgba(170, 200, 250, 0.2)' },
-  { perScreen: 150, speed: [880, 1360], len: [16, 32], width: 1.9, color: 'rgba(186, 214, 255, 0.32)' },
-  { perScreen: 18, speed: [1300, 1700], len: [36, 56], width: 2.2, color: 'rgba(214, 232, 255, 0.4)' },
-] as const;
-const RAIN_SLANT = 0.3;
 
 /**
  * The night sea and sky from the title screen, drawn full-window behind the voyage screen:
@@ -319,85 +302,6 @@ export class SeaBackdrop {
   }
 
   /**
-   * Lightning, as on the title: one strike roughly every 13 seconds, at an unpredictable moment. Returns
-   * where this strike is in its life (`local`, or -1 between strikes) and how bright its flash is: a
-   * sharp first flash, then a softer second one.
-   */
-  private lightningAt(t: number): { k: number; local: number; flash: number } {
-    const k = Math.floor(t / 13);
-    const local = t - (k * 13 + 4 + noise01(k) * 7);
-    if (local < 0 || local > 0.6) return { k, local: -1, flash: 0 };
-    const first = Math.exp(-local * 13);
-    const second = local > 0.13 ? Math.exp(-(local - 0.13) * 16) * 0.75 : 0;
-    return { k, local, flash: Math.max(first, second) };
-  }
-
-  /**
-   * The bolt, as on the title: jagged, with one fork, from the top of the view down to just above the
-   * horizon, in a different place each strike and kept clear of the moon. In scene coordinates;
-   * `v` is the part of the scene the window shows.
-   */
-  private drawLightningBolt(ctx: CanvasRenderingContext2D, storm: { k: number; local: number; flash: number }, v: { x: number; y: number; w: number; h: number }): void {
-    if (storm.local < 0 || storm.local > 0.24) return;
-    let x = v.x + v.w * (0.12 + noise01(storm.k * 3 + 1) * 0.8);
-    if (Math.abs(x - 686) < 90) x += 180;
-    let y = v.y + 10;
-    const endY = 372 + noise01(storm.k * 3 + 2) * 30;
-    const pts: Array<[number, number]> = [[x, y]];
-    const steps = 11;
-    for (let i = 1; i <= steps; i++) {
-      x += (noise01(storm.k * 17 + i) - 0.5) * 64;
-      y += (endY - v.y - 10) / steps;
-      pts.push([Math.round(x / 2) * 2, Math.round(y / 2) * 2]);
-    }
-    const fork = 4 + Math.floor(noise01(storm.k * 5) * 4);
-    const branch: Array<[number, number]> = [pts[fork]];
-    for (let i = 1; i <= 4; i++) {
-      const [bx, by] = branch[i - 1];
-      branch.push([bx + 22 + noise01(storm.k * 29 + i) * 26, by + 20 + noise01(storm.k * 31 + i) * 16]);
-    }
-    const a = Math.min(1, storm.flash * 1.4);
-    const stroke = (line: Array<[number, number]>, width: number, colour: string) => {
-      ctx.strokeStyle = colour;
-      ctx.lineWidth = width;
-      ctx.beginPath();
-      line.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
-      ctx.stroke();
-    };
-    ctx.save();
-    ctx.lineJoin = 'miter';
-    stroke(pts, 9, `rgba(125, 190, 255, ${a * 0.22})`);
-    stroke(pts, 3, `rgba(224, 242, 254, ${a})`);
-    stroke(branch, 5, `rgba(125, 190, 255, ${a * 0.18})`);
-    stroke(branch, 2, `rgba(224, 242, 254, ${a * 0.8})`);
-    ctx.restore();
-  }
-
-  /** Rain over the whole window, drawn on top of the sea (and so still behind the voyage screen). */
-  private drawRain(ctx: CanvasRenderingContext2D, t: number, cssW: number, cssH: number, dpr: number): void {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const area = (cssW * cssH) / (1600 * 900);
-    const span = cssW + cssH * RAIN_SLANT;
-    ctx.lineCap = 'round';
-    RAIN_LAYERS.forEach((layer, li) => {
-      const n = Math.round(layer.perScreen * area);
-      const path = new Path2D();
-      for (let i = 0; i < n; i++) {
-        const seed = i + li * 1000;
-        const speed = layer.speed[0] + noise01(seed) * (layer.speed[1] - layer.speed[0]);
-        const len = layer.len[0] + noise01(seed + 400) * (layer.len[1] - layer.len[0]);
-        const y = ((noise01(seed + 200) * cssH + t * speed) % (cssH + 80)) - 40;
-        const x = ((noise01(seed + 100) * span + t * 40) % span) - y * RAIN_SLANT + cssH * RAIN_SLANT * 0.5;
-        path.moveTo(x, y);
-        path.lineTo(x - len * RAIN_SLANT, y + len);
-      }
-      ctx.lineWidth = layer.width;
-      ctx.strokeStyle = layer.color;
-      ctx.stroke(path);
-    });
-  }
-
-  /**
    * Rock the ship on the swell: a slow heave, a gentle roll and a little sway, all on different
    * periods so the motion never repeats exactly. Each breach makes it bigger and adds a quicker, choppy
    * shake on top. Uses the ship's own `translate` and `rotate`, which add to the tilt and the lurch and
@@ -469,10 +373,10 @@ export class SeaBackdrop {
     ctx.imageSmoothingEnabled = false;
     this.parallax.drawBackgroundAndBehindShipOcean(ctx, t, tr);
     // Lightning in the far sky, behind the nearer sea, as on the title.
-    const storm = this.lightningAt(t);
-    this.drawLightningBolt(ctx, storm, { x: -offX / scale, y: -offY / scale, w: cssW / scale, h: cssH / scale });
+    const storm = lightningAt(t);
+    drawLightningBolt(ctx, storm, { x: -offX / scale, y: -offY / scale, w: cssW / scale, h: cssH / scale });
     this.parallax.drawHullContactAndForegroundWaves(ctx, t, tr, false);
-    this.drawRain(ctx, t, cssW, cssH, dpr);
+    drawRain(ctx, t, cssW, cssH, dpr);
     // The strike lights up the whole sea and sky for a moment.
     if (storm.flash > 0.01) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
