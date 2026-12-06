@@ -1,5 +1,13 @@
 import { getSharedPixelWaterAssets } from './PixelWaterTextures';
 
+/**
+ * The title ship's heave on the swell, in scene pixels (down is positive), without the pointer's
+ * parallax. Shared so whatever reacts to it (the splashes as she bottoms out) stays in step.
+ */
+export function shipHeave(t: number): number {
+  return Math.sin(t * 1.65) * 7 + Math.cos(t * 0.85) * 3.2;
+}
+
 export interface TitleParallaxTransform {
   shipOffsetX: number;
   shipOffsetY: number;
@@ -96,12 +104,12 @@ export class TitleParallaxBackdrop {
     const pxBase = -this.smoothPtrX * 26;
     const pyBase = -this.smoothPtrY * 13;
 
-    const shipSwellX = Math.sin(t * 1.05) * 3.5;
-    const shipSwellY = Math.sin(t * 1.65) * 4.5 + Math.cos(t * 0.85) * 2.0;
+    const shipSwellX = Math.sin(t * 1.05) * 5.5;
+    const shipSwellY = shipHeave(t);
 
     const shipOffsetX = Math.round(pxBase * 0.74 + shipSwellX);
     const shipOffsetY = Math.round(pyBase * 0.66 + shipSwellY);
-    const shipRollRad = Math.sin(t * 1.25) * 0.0065;
+    const shipRollRad = Math.sin(t * 1.25) * 0.011;
 
     return {
       shipOffsetX,
@@ -299,17 +307,30 @@ export class TitleParallaxBackdrop {
       // Lower Moon-Path Shimmer Ribbons Across the Mid-Ocean Swell Crests
       this.drawMidSwellMoonGlints(ctx, moonX, horizonY + 58, t, pxBase);
 
-      this.drawOrbitalWavePlane(ctx, this.midWaveImg, {
-        baseY: horizonY + 124,
-        drawH: 262,
-        scrollX: 688 + t * 18.5 + pxBase * 0.72,
-        orbitRx: 5.5,
-        orbitRy: 3.5,
-        swellFreq: -1.95,
-        phase: 2.4,
-        t,
-      });
+      this.drawLowerSwell(ctx, t, horizonY, pxBase);
     }
+  }
+
+  /** The lower of the two mid-ocean swell planes behind the ship. */
+  private drawLowerSwell(ctx: CanvasRenderingContext2D, t: number, horizonY: number, pxBase: number): void {
+    this.drawOrbitalWavePlane(ctx, this.midWaveImg, {
+      baseY: horizonY + 124,
+      drawH: 262,
+      scrollX: 688 + t * 18.5 + pxBase * 0.72,
+      orbitRx: 5.5,
+      orbitRy: 3.5,
+      swellFreq: -1.95,
+      phase: 2.4,
+      t,
+    });
+  }
+
+  /**
+   * Only the lower mid-ocean swell, where the backdrop draws it, with nothing behind it.
+   * Laid over a flooding ship's rooms.
+   */
+  public drawFloodSwell(ctx: CanvasRenderingContext2D, t: number, tr: TitleParallaxTransform): void {
+    if (this.midLoaded) this.drawLowerSwell(ctx, t, Math.round(426 + tr.pyBase * 0.34), tr.pxBase);
   }
 
   /**

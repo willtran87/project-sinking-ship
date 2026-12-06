@@ -6,7 +6,9 @@ A ten-minute push-your-luck game. You are one of eight engineering managers on t
 
 ## How to play
 
-New to it? Press **Tutorial** on the title screen for a two-minute, hands-on walkthrough at the table size you picked.
+On your first visit a short opening plays: four scenes from the S.S. Synergy's archive, from her launch day keynote to the night she starts taking on water. Skip it straight to the title screen, or replay it any time with **🎬 Intro**.
+
+New to it? Press **Tutorial** on the title screen for a two-minute, hands-on walkthrough at the table size you picked. **🖼 Live Scene** hides the menu so you can watch the ship: click a manager on deck to hear them, and click the sea or press `Esc` to come back.
 
 1. Each turn a leak appears in one of the nine rooms. Everyone secretly votes **Vibe**, **Engineer** or **Resign**.
 2. **The majority decides, and only the winning side is paid.** Ties go to Engineer.
@@ -56,7 +58,7 @@ You play one; the computer plays the rest. Pick the table size on the title scre
 
 ### Replaying a career
 
-Add `?seed=1234` to the URL to replay a specific career exactly. Your career count, wins and best total are kept in this browser's `localStorage` only.
+Add `?seed=1234` to the URL to replay a specific career exactly. Your career count, wins, best total and whether you have seen the opening are kept in this browser's `localStorage` only. Add `?intro=1` to play the opening again, or `?intro=0` to skip it.
 
 ## Development
 
@@ -97,16 +99,20 @@ src/
   ui/sound.ts        synthesised in-game sound effects
   ui/music.ts        title, voyage, victory and defeat music
   ui/wipe.ts         the wave transition between screens
-  ui/seaBackdrop.ts  stormy sea behind the voyage screen and tutorial
+  ui/seaBackdrop.ts  the stormy sea behind the voyage screen and tutorial: rain, lightning, the ship
+                     riding the swell, the sea over her rooms after a breach, and hull splashes
   ui/endScene.ts     the career-end scene behind the podium
-  ui/title.ts        title screen: logo, roster, table size, start and tutorial buttons, ship feed
+  ui/coldOpen.ts     the opening sequence on a first visit (four scenes, then the camera cranes down to the deck)
+  ui/coldOpen.css    opening sequence styling
+  ui/title.ts        title screen: logo, roster, table size, start and tutorial buttons, ship feed, Live Scene
   ui/title.css       title screen styling
-  ui/TitleSplashAnimator.ts   the live title scene: ship, managers on deck, chopper, speech bubbles
+  ui/TitleSplashAnimator.ts   the live title scene: ship, managers on deck, chopper, speech bubbles, splashes
   ui/SoundFX.ts      title ambience and ship horn
   ui/tutorial.ts     the hands-on tutorial
   ui/tutorial.css    tutorial styling
-  visuals/           parallax sea and sky, water textures and the hull pour effect
-public/assets/       portraits, room art, title and ending art
+  visuals/           parallax sea and sky, water textures, the hull pour effect, and the pixel
+                     splashes shared by the title and the voyage screen (PixelSplash.ts)
+public/assets/       portraits, room art, title, opening and ending art
 tests/
   rules.test.ts      rule-by-rule tests
   balance.test.ts    Monte Carlo guard rails

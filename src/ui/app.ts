@@ -23,6 +23,7 @@ import { roomArt } from './assets';
 import { Tutorial } from './tutorial';
 import { isWiping, waveWipe } from './wipe';
 import { isMuted, sfx, toggleMute } from './sound';
+import { ColdOpen, shouldShowColdOpen } from './coldOpen';
 import { TitleScreen, savedCrewSize } from './title';
 
 type Phase = 'title' | 'tutorial' | 'choose' | 'reveal' | 'watch' | 'summary' | 'final';
@@ -53,6 +54,8 @@ const ARRIVE_MS = 1250;
 
 /** How long a card takes to travel from the deck to its room and turn over. */
 const DEAL_MS = 620;
+/** How far up the rooms the sea is laid over them after no, one and two breaches, as a share of their height. */
+const FLOOD_LEVELS = [0, 0.33, 1];
 
 const VOTE_ICON: Record<Choice, string> = { patch: '🤖', fix: '🔧', leave: '🚁', stay: '⚓' };
 const VOTE_LABEL: Record<Choice, string> = { patch: 'VIBE', fix: 'ENGINEER', leave: 'RESIGN', stay: 'STAY' };
@@ -120,6 +123,7 @@ export class App {
   /** True for the first render of a voyage, so the screen assembles itself once. */
   private arriving = false;
   private title: TitleScreen;
+  private coldOpen: ColdOpen;
   private sea = new SeaBackdrop();
   private tutorial!: Tutorial;
   private endScene = new EndScene();
@@ -159,6 +163,15 @@ export class App {
         return s.careers ? `Careers ${s.careers} · Wins ${s.wins} · Best ${money(s.bestK)}` : 'No careers played yet';
       },
       (id) => this.showTutorial(id),
+      () => {
+        music.stop();
+        this.coldOpen.show(true);
+      },
+    );
+    this.coldOpen = new ColdOpen(
+      document.body,
+      (kind) => this.showTitle(kind === 'handoff'),
+      () => music.refresh(),
     );
     this.tutorial = new Tutorial(
       document.body,
@@ -166,7 +179,10 @@ export class App {
       () => waveWipe(() => this.showTitle()),
       () => waveWipe(() => this.startCareer(this.me), `VOYAGE 1 OF ${TUNING.voyages}`, VOYAGE_LINE[0]),
     );
-    if (!this.previewFromUrl()) this.showTitle();
+    if (!this.previewFromUrl()) {
+      if (shouldShowColdOpen()) this.coldOpen.show(false);
+      else this.showTitle();
+    }
   }
 
   /**
@@ -207,14 +223,14 @@ export class App {
     this.tutorial.show();
   }
 
-  private showTitle(): void {
+  private showTitle(fromColdOpen = false): void {
     clearTimeout(this.timer);
     this.tutorial.hide();
     this.sea.stop();
     this.root.classList.remove('in-game');
     this.phase = 'title';
     this.root.innerHTML = '';
-    this.title.show();
+    this.title.show({ fromColdOpen });
   }
 
   private startCareer(me: ManagerId): void {
@@ -301,6 +317,16 @@ export class App {
       return this.career.totals[id] + (m.status === 'left' || m.status === 'port' ? m.bankedK : 0);
     };
     return 1 + this.crew.filter((id) => id !== this.me && safe(id) > mine).length;
+  }
+
+  /**
+   * How far up the rooms the sea is laid over them, as a share of their height: not at all on a sound
+   * ship, over the bottom row after one breach, and up to the horizon after two or once she has sunk.
+   * The sea never moves; only more of it is in front of the ship.
+   */
+  private floodLevel(): number {
+    if (this.v.outcome === 'sunk') return FLOOD_LEVELS[2];
+    return FLOOD_LEVELS[Math.min(2, this.v.bursts)];
   }
 
   /** Hand a sentence to screen readers. Cleared first so the same words twice are still read. */
@@ -570,6 +596,16 @@ export class App {
       this.countPay(1500);
     } else {
       this.root.innerHTML = this.gameHtml();
+      // The sea is laid over a little more of the rooms with every breach, once the burst card lands.
+      const breached = this.fresh && (this.v.current?.kind === 'burst' || this.v.outcome === 'sunk');
+      this.sea.setFlood(
+        this.root.querySelector<HTMLElement>('.game'),
+        this.floodLevel(),
+        FLOOD_LEVELS[1],
+        breached ? DEAL_MS + (this.arriving ? ARRIVE_MS : 0) : 0,
+      );
+      // White water splashes up at the hull's corners as she lurches (after the card lands).
+      if (breached) this.sea.splash(this.deal && !this.v.over ? (this.arriving ? 2400 : 1150) : 0);
       this.countPay();
       if (this.payout) this.flyMoney();
       this.payout = false;
@@ -855,8 +891,7 @@ export class App {
             <div class="planks"><span class="hmark ${ready}">H</span></div>
           </div>
           <div class="rooms">${rooms}</div>
-          <div class="sea-rise ${jolt ? 'surge' : ''}" style="--rise:${v.bursts};--rise-was:${Math.max(0, v.bursts - 1)}"><i class="surf"></i></div>
-          ${jolt ? '<i class="hullsplash l"></i><i class="hullsplash r"></i><i class="groan"></i>' : ''}
+          ${jolt ? '<i class="groan"></i>' : ''}
         </section>
         ${v.outcome === 'sunk' ? '<div class="sunkspot"><i></i><i></i></div>' : ''}
         <aside class="crew" data-n="${this.crew.length}" style="--n:${this.crew.length}">${crew}</aside>
