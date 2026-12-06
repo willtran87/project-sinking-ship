@@ -299,17 +299,30 @@ export class TitleParallaxBackdrop {
       // Lower Moon-Path Shimmer Ribbons Across the Mid-Ocean Swell Crests
       this.drawMidSwellMoonGlints(ctx, moonX, horizonY + 58, t, pxBase);
 
-      this.drawOrbitalWavePlane(ctx, this.midWaveImg, {
-        baseY: horizonY + 124,
-        drawH: 262,
-        scrollX: 688 + t * 18.5 + pxBase * 0.72,
-        orbitRx: 5.5,
-        orbitRy: 3.5,
-        swellFreq: -1.95,
-        phase: 2.4,
-        t,
-      });
+      this.drawLowerSwell(ctx, t, horizonY, pxBase);
     }
+  }
+
+  /** The lower of the two mid-ocean swell planes behind the ship. */
+  private drawLowerSwell(ctx: CanvasRenderingContext2D, t: number, horizonY: number, pxBase: number): void {
+    this.drawOrbitalWavePlane(ctx, this.midWaveImg, {
+      baseY: horizonY + 124,
+      drawH: 262,
+      scrollX: 688 + t * 18.5 + pxBase * 0.72,
+      orbitRx: 5.5,
+      orbitRy: 3.5,
+      swellFreq: -1.95,
+      phase: 2.4,
+      t,
+    });
+  }
+
+  /**
+   * Only the lower mid-ocean swell, where the backdrop draws it, with nothing behind it.
+   * Laid over a flooding ship's rooms.
+   */
+  public drawFloodSwell(ctx: CanvasRenderingContext2D, t: number, tr: TitleParallaxTransform): void {
+    if (this.midLoaded) this.drawLowerSwell(ctx, t, Math.round(426 + tr.pyBase * 0.34), tr.pxBase);
   }
 
   /**

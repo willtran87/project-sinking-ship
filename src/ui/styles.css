@@ -291,11 +291,6 @@ kbd {
 
 .room.s-flooded {
   border-color: #1d4ed8;
-  filter: saturate(0.6);
-}
-
-.room.s-flooded .water {
-  height: 100%;
 }
 
 .room.s-flooded .rtag {
@@ -748,19 +743,8 @@ tr.me td {
   animation: slosh 0.9s linear infinite;
 }
 
-.room.s-leaking .water::before,
-.room.s-flooded .water::before {
+.room.s-leaking .water::before {
   display: block;
-}
-
-.room.s-flooded .water::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(circle, rgba(224, 242, 254, 0.55) 2px, transparent 3px), radial-gradient(circle, rgba(224, 242, 254, 0.4) 1.5px, transparent 2.5px);
-  background-size: 46px 62px, 31px 47px;
-  background-position: 8px 0, 22px 20px;
-  animation: bubbles 2.4s linear infinite;
 }
 
 /* A leak: a jet of water spraying across the room from the breach. */
@@ -867,11 +851,6 @@ tr.me td {
 
 @keyframes slosh {
   to { transform: translateX(16px); }
-}
-
-@keyframes bubbles {
-  from { transform: translateY(18%); }
-  to { transform: translateY(-18%); }
 }
 
 @keyframes sprayJet {
@@ -1092,22 +1071,6 @@ tr.me td {
   left: 6px;
 }
 
-/* The sea climbs the hull with every burst. */
-.sea-rise {
-  position: absolute;
-  left: -6px;
-  right: -6px;
-  bottom: -10px;
-  pointer-events: none;
-  border-radius: 0 0 150px 34px / 0 0 78px 34px;
-  background:
-    url('/assets/world/ocean_layer_fore.png') 0 0 / auto 58px repeat-x,
-    linear-gradient(rgba(24, 104, 166, 0), rgba(24, 104, 166, 0.5) 40px, rgba(11, 35, 80, 0.72));
-  animation: seaDrift 9s linear infinite;
-  opacity: 0.92;
-  z-index: 3;
-}
-
 /* Crew cards. */
 .mgr {
   border-left: 5px solid var(--c);
@@ -1182,9 +1145,6 @@ tr.me td {
   50% { transform: translateY(-12px); }
 }
 
-@keyframes seaDrift {
-  to { background-position: -360px 0, 0 0; }
-}
 
 @media (max-width: 900px) {
   .topdeck { margin-top: 0; }
@@ -1890,14 +1850,6 @@ tr.me td {
   text-shadow: 0 0 8px rgba(52, 211, 153, 0.9);
 }
 
-/* Flooded: light rippling through the water. */
-.room.s-flooded .water {
-  background:
-    radial-gradient(ellipse at 30% 20%, rgba(186, 230, 253, 0.28), transparent 40%) 0 0 / 180% 160%,
-    linear-gradient(rgba(56, 189, 248, 0.55), rgba(30, 64, 175, 0.88));
-  animation: caustics 5s ease-in-out infinite alternate;
-}
-
 /* Reveal: the two sides of the vote, face by face. */
 .tally {
   display: grid;
@@ -2007,11 +1959,6 @@ tr.me td {
 @keyframes sheen {
   from { background-position: 140% 0, 0 0; }
   to { background-position: -100% 0, 0 0; }
-}
-
-@keyframes caustics {
-  from { background-position: 0% 0%, 0 0; }
-  to { background-position: 100% 60%, 0 0; }
 }
 
 @keyframes alarmPulse {
@@ -2222,11 +2169,6 @@ tr.me td {
   35% { transform: translateY(calc(var(--sink, 0) * 9px + 10px)) rotate(calc(var(--tilt, 0deg) - 2.2deg)); }
 }
 
-.sea-rise {
-  height: calc(var(--rise, 0) * 8% + 3%);
-  transition: height 1.6s ease-out;
-}
-
 /* A burst waits for its card to land before the screen reacts. */
 .game.dealt.shake { animation-delay: 0.62s; }
 .game.dealt .alarm { animation-delay: 0.62s; animation-fill-mode: both; }
@@ -2275,7 +2217,6 @@ tr.me td {
 .room.s-dry::after { animation: lamp 6s ease-in-out infinite; }
 .room:nth-child(2n).s-dry::after { animation-delay: -2.1s; animation-duration: 7.3s; }
 .room:nth-child(3n).s-dry::after { animation-delay: -4.4s; animation-duration: 5.2s; }
-.room.s-flooded::before { filter: brightness(0.75) saturate(0.8) hue-rotate(8deg); }
 
 /* A leak keeps coming: the water creeps up while the vote is open. */
 .room.s-leaking .water { animation: creep 7s ease-in-out infinite alternate; }
@@ -2592,14 +2533,6 @@ tr.me td {
 }
 
 .room.s-leaking .water { animation: creep 7s ease-in-out infinite alternate, waterFlow 7s linear infinite; }
-.room.s-flooded .water {
-  background:
-    linear-gradient(rgba(240, 249, 255, 0.75), rgba(240, 249, 255, 0)) 0 0 / 100% 3px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7 Q15 0 30 7 T60 7 T90 7 T120 7 V0 H0Z' fill='%23bae6fd' fill-opacity='.38'/%3E%3C/svg%3E") 0 0 / 120px 14px repeat-x,
-    radial-gradient(ellipse 60% 40% at 30% 35%, rgba(186, 230, 253, 0.3), transparent 70%) 0 0 / 220% 200%,
-    linear-gradient(rgba(56, 189, 248, 0.5), rgba(37, 99, 235, 0.7) 45%, rgba(23, 37, 84, 0.92));
-  animation: waterFlow 9s linear infinite;
-}
 
 /* The crest: a soft wave riding the surface, in place of the old scalloped foam. */
 .water::before {
@@ -2620,46 +2553,6 @@ tr.me td {
 
 @keyframes crest {
   to { background-position: 90px 0; }
-}
-
-/* --- The sea climbing the hull: two wave lines at different speeds over deep water. */
-.sea-rise {
-  background:
-    url('/assets/world/ocean_layer_fore.png') 0 0 / auto 62px repeat-x,
-    linear-gradient(rgba(24, 104, 166, 0), rgba(20, 92, 158, 0.62) 44px, rgba(13, 48, 104, 0.82) 60%, rgba(6, 18, 48, 0.94));
-  opacity: 1;
-}
-
-.sea-rise::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -16px;
-  height: 62px;
-  background: url('/assets/world/ocean_layer_fore.png') 140px 0 / auto 62px repeat-x;
-  filter: brightness(0.62) saturate(1.1);
-  opacity: 0.85;
-  z-index: -1;
-  animation: seaBack 15s linear infinite;
-}
-
-.sea-rise::after {
-  content: '';
-  position: absolute;
-  inset: 40px 0 0;
-  background: radial-gradient(ellipse 50% 60% at 30% 0%, rgba(125, 211, 252, 0.22), transparent 70%) 0 0 / 200% 100%;
-  animation: seaGlow 8s ease-in-out infinite alternate;
-  border-radius: inherit;
-}
-
-@keyframes seaBack {
-  from { background-position: 140px 0; }
-  to { background-position: 500px 0; }
-}
-
-@keyframes seaGlow {
-  to { background-position: 100% 0; }
 }
 
 /* --- Engineered: the whole room reads as sealed. Steel plating is welded across the floor where
@@ -2738,22 +2631,146 @@ tr.me td {
   .room.s-fixed .weld::before { font-size: 9px; }
 }
 
-/* A flooded room: you can still see it down there, under shafts of light. */
-.room.s-flooded .water {
-  background:
-    repeating-linear-gradient(104deg, transparent 0 30px, rgba(186, 230, 253, 0.1) 30px 44px, transparent 44px 70px) 0 0 / 200% 100%,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7 Q15 0 30 7 T60 7 T90 7 T120 7 V0 H0Z' fill='%23bae6fd' fill-opacity='.3'/%3E%3C/svg%3E") 0 0 / 120px 14px repeat-x,
-    radial-gradient(ellipse 60% 40% at 30% 35%, rgba(186, 230, 253, 0.26), transparent 70%) 0 0 / 220% 200%,
-    linear-gradient(rgba(56, 189, 248, 0.34), rgba(37, 99, 235, 0.46) 45%, rgba(23, 37, 84, 0.74));
-  animation: floodLight 11s linear infinite;
+/* ============================================================ the sea, over the ship */
+/* After a breach the backdrop's waves are drawn again, where they already are, in front of the ship:
+   over the bottom row after one breach, up to the horizon after two (see SeaBackdrop.setFlood). They
+   sit above the ship but below the rest of the voyage screen, and are see-through enough that the
+   rooms stay visible beneath them. */
+.flood-sea {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.6;
 }
 
-.room.s-flooded::before { filter: brightness(0.95) saturate(0.9) hue-rotate(6deg); }
+.game > .top,
+.game > .read,
+.game > .prompt,
+.board > .crew {
+  position: relative;
+  z-index: 3;
+}
 
-@keyframes floodLight {
-  from { background-position: 0 0, 0 0, 0% 0%, 0 0; }
-  50% { background-position: -70px 0, -60px 0, 100% 60%, 0 0; }
-  to { background-position: -140px 0, -120px 0, 0% 0%, 0 0; }
+/* ============================================================ a flooded room, under water */
+/* You look down into the drowned room: its art still there, tinted deep blue-green, under a pocket
+   of trapped air and a rolling waterline, with light shafts and caustics wavering through the water
+   and bubbles rising from the floor. */
+.room.s-flooded::before { filter: brightness(0.6) saturate(0.8) hue-rotate(14deg) contrast(1.05); }
+
+.room.s-flooded .water {
+  height: 100%;
+  background:
+    linear-gradient(180deg, rgba(3, 8, 24, 0.82) 0 11%, transparent 11%),
+    linear-gradient(180deg, transparent 11%, rgba(103, 232, 249, 0.14) 13%, rgba(14, 116, 144, 0.32) 50%, rgba(8, 28, 66, 0.82));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: inset 0 -22px 30px rgba(2, 6, 23, 0.6);
+  animation: none;
+}
+
+/* The waterline: a bright, gently rolling surface just below the ceiling. */
+.room.s-flooded .water::before {
+  content: '';
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(11% - 5px);
+  height: 10px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5 Q11.25 1.5 22.5 5 T45 5 T67.5 5 T90 5 V10 H0Z' fill='%23bae6fd' fill-opacity='.22'/%3E%3Cpath d='M0 5 Q11.25 1.5 22.5 5 T45 5 T67.5 5 T90 5' fill='none' stroke='%23e0f2fe' stroke-width='1.6'/%3E%3C/svg%3E") 0 0 / 90px 10px repeat-x;
+  filter: drop-shadow(0 0 4px rgba(186, 230, 253, 0.8));
+  animation: floodSurface 3.4s linear infinite;
+}
+
+/* Bubbles: rings of different sizes rising at different speeds, fading as they near the surface. */
+.room.s-flooded .water::after {
+  content: '';
+  position: absolute;
+  inset: 12% 0 0;
+  /* Each size repeats only about once per room's width, at its own height, so they never line up. */
+  background-image:
+    radial-gradient(circle 4px, transparent 0 1.6px, rgba(224, 242, 254, 0.8) 2px 2.7px, transparent 3.2px),
+    radial-gradient(circle 3px, transparent 0 1px, rgba(224, 242, 254, 0.7) 1.3px 1.9px, transparent 2.3px),
+    radial-gradient(circle 5px, transparent 0 2.4px, rgba(224, 242, 254, 0.6) 2.8px 3.6px, transparent 4.1px),
+    radial-gradient(circle 2px, rgba(240, 249, 255, 0.8) 0 1px, transparent 1.6px),
+    radial-gradient(circle 3px, transparent 0 1.3px, rgba(224, 242, 254, 0.6) 1.7px 2.3px, transparent 2.8px),
+    radial-gradient(circle 2px, rgba(240, 249, 255, 0.7) 0 0.9px, transparent 1.5px);
+  background-repeat: repeat;
+  background-size: 163px 121px, 137px 147px, 181px 104px, 107px 139px, 197px 169px, 121px 114px;
+  background-position: 31px 40px, 100px 90px, 60px 10px, 15px 70px, 140px 50px, 80px 95px;
+  -webkit-mask-image: linear-gradient(to top, #000 55%, transparent 96%);
+  mask-image: linear-gradient(to top, #000 55%, transparent 96%);
+  animation: floodBubbles 9s linear infinite;
+}
+
+/* Light shafts slanting down from the surface, slowly swaying; caustics drifting across the room. */
+.room.s-flooded .spray,
+.room.s-flooded .spray::before,
+.room.s-flooded .spray::after {
+  all: unset;
+}
+
+.room.s-flooded .spray {
+  display: block;
+  position: absolute;
+  inset: 11% -10% 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(100deg, transparent 0 18px, rgba(186, 230, 253, 0.24) 26px, transparent 36px 62px);
+  filter: blur(3px);
+  mix-blend-mode: screen;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 85%);
+  mask-image: linear-gradient(to bottom, #000, transparent 85%);
+  animation: floodRays 8s ease-in-out infinite alternate;
+}
+
+.room.s-flooded .spray::before,
+.room.s-flooded .spray::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%23e0f2fe' stroke-width='1.4' stroke-opacity='.8'%3E%3Cpath d='M0 30 C30 10 50 50 80 30 S120 10 140 30'/%3E%3Cpath d='M0 85 C25 65 55 105 85 85 S125 65 140 85'/%3E%3Cpath d='M25 0 C10 30 45 55 25 80 S10 120 25 140'/%3E%3Cpath d='M95 0 C115 35 80 60 100 90 S115 125 95 140'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 140px 140px;
+  opacity: 0.5;
+  filter: blur(1.2px);
+  animation: floodCausticA 12s linear infinite;
+}
+
+.room.s-flooded .spray::after {
+  background-size: 190px 170px;
+  opacity: 0.34;
+  animation: floodCausticB 17s linear infinite;
+}
+
+@keyframes floodSurface {
+  to { background-position: -90px 0; }
+}
+
+@keyframes floodBubbles {
+  to { background-position: 31px -81px, 100px -57px, 60px -94px, 15px -69px, 140px -119px, 80px -19px; }
+}
+
+@keyframes floodRays {
+  from { transform: translateX(-5%) skewX(-5deg); }
+  to { transform: translateX(5%) skewX(5deg); }
+}
+
+@keyframes floodCausticA {
+  to { background-position: 140px 70px; }
+}
+
+@keyframes floodCausticB {
+  to { background-position: -190px 85px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room.s-flooded .water::before,
+  .room.s-flooded .water::after,
+  .room.s-flooded .spray,
+  .room.s-flooded .spray::before,
+  .room.s-flooded .spray::after { animation: none; }
 }
 
 /* ============================================================ the fly-by after you resign */
@@ -2888,44 +2905,6 @@ tr.me td {
 
 /* ============================================================ the sea surging, and a proper leak */
 
-/* --- A burst: the sea heaves up the hull, overshoots, and settles at its new level, with a
-   line of white water breaking along the top as it comes. */
-.sea-rise.surge {
-  animation: seaDrift 9s linear infinite, seaSurge 2.6s cubic-bezier(0.3, 0.1, 0.3, 1) both;
-}
-
-.game.dealt .sea-rise.surge { animation-delay: 0s, 0.62s; }
-
-.surf {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -6px;
-  height: 34px;
-  opacity: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 50% 100% at 50% 100%, rgba(240, 249, 255, 0.95), rgba(186, 230, 253, 0.5) 45%, transparent 72%) 0 0 / 90px 100% repeat-x;
-  filter: blur(1.5px);
-}
-
-.sea-rise.surge .surf { animation: surfBreak 2.6s ease-out both; }
-.game.dealt .sea-rise.surge .surf { animation-delay: 0.62s; }
-
-@keyframes seaSurge {
-  0% { height: calc(var(--rise-was, 0) * 8% + 3%); filter: brightness(1); }
-  38% { height: calc(var(--rise, 0) * 8% + 9%); filter: brightness(1.28); }
-  62% { height: calc(var(--rise, 0) * 8% + 1.5%); }
-  82% { height: calc(var(--rise, 0) * 8% + 4%); filter: brightness(1.05); }
-  100% { height: calc(var(--rise, 0) * 8% + 3%); filter: brightness(1); }
-}
-
-@keyframes surfBreak {
-  0% { opacity: 0; transform: translateX(0) scaleY(0.4); }
-  30% { opacity: 1; transform: translateX(-30px) scaleY(1.5); }
-  60% { opacity: 0.7; transform: translateX(-55px) scaleY(1); }
-  100% { opacity: 0; transform: translateX(-90px) scaleY(0.5); }
-}
 
 /* --- A leak: water forces through a split seam, arcs across the room and boils where it lands. */
 .spray {
@@ -2957,25 +2936,11 @@ tr.me td {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sea-rise.surge, .sea-rise.surge .surf, .room.s-leaking::before { animation: none; }
+  .room.s-leaking::before { animation: none; }
 }
 
-/* The breach sits below the room's name, and the surf is a flatter line of white water. */
+/* The breach sits below the room's name. */
 .spray { top: 27%; bottom: 10%; left: 4%; }
-
-.surf {
-  height: 20px;
-  top: 2px;
-  background: radial-gradient(ellipse 50% 100% at 50% 100%, rgba(240, 249, 255, 0.8), rgba(186, 230, 253, 0.35) 50%, transparent 74%) 0 0 / 170px 100% repeat-x;
-  filter: blur(2.5px);
-}
-
-@keyframes surfBreak {
-  0% { opacity: 0; transform: translateX(0) scaleY(0.4); }
-  30% { opacity: 0.75; transform: translateX(-40px) scaleY(1.3); }
-  60% { opacity: 0.45; transform: translateX(-75px) scaleY(1); }
-  100% { opacity: 0; transform: translateX(-120px) scaleY(0.5); }
-}
 
 /* A different leak: a burst pipe in the ceiling pours straight down into the rising water,
    with thinner trickles and drips either side. */
@@ -3307,6 +3272,58 @@ tr.me td {
 /* The chopper does not go down with her: it lifts clear. */
 .ship.sinking .heli { animation: flee 1.5s ease-in 0.3s forwards; }
 
+/* Before she goes under, the rooms lose everything that makes them boxes: names, status tags, tape,
+   welds, water effects, outlines and inner shadows fade away, so the hull sinks as one shape. The sink
+   itself (and what follows it) waits for that. */
+.ship.sinking .rname,
+.ship.sinking .rtag,
+.ship.sinking .tape,
+.ship.sinking .weld,
+.ship.sinking .water,
+.ship.sinking .spray,
+.ship.sinking .actor,
+.ship.sinking .room::after {
+  animation: fadeAway 0.6s ease-out forwards;
+}
+
+.ship.sinking .room {
+  animation: boxAway 0.6s ease-out forwards;
+}
+
+@keyframes fadeAway {
+  to { opacity: 0; }
+}
+
+/* The rooms close up into one picture: no gaps between them and no rounded corners. */
+.ship.sinking .rooms {
+  animation: gapAway 0.6s ease-out forwards;
+}
+
+@keyframes boxAway {
+  to { border-color: transparent; border-width: 0; box-shadow: none; outline-color: transparent; border-radius: 0; }
+}
+
+@keyframes gapAway {
+  to { gap: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ship.sinking .rname, .ship.sinking .rtag, .ship.sinking .tape, .ship.sinking .weld,
+  .ship.sinking .water, .ship.sinking .spray, .ship.sinking .actor, .ship.sinking .room::after {
+    animation: none;
+    opacity: 0;
+  }
+  .ship.sinking .room { animation: none; border-color: transparent; border-width: 0; box-shadow: none; outline-color: transparent; border-radius: 0; }
+  .ship.sinking .rooms { animation: none; gap: 0; }
+}
+
+.ship.sinking { animation-delay: 0.7s; animation-fill-mode: both; }
+.ship.sinking .room::before { animation-delay: 0.7s; animation-fill-mode: both; }
+.ship.sinking .deckhand { animation-delay: 1.2s; }
+.sunkspot { animation-delay: 3.1s; }
+.modal.scene-sunk { animation-delay: 2.8s; }
+.modal.scene-sunk .sheet { animation-delay: 2.9s; }
+
 @keyframes flee {
   25% { transform: translate(0, -30px) rotate(-6deg); opacity: 1; }
   100% { transform: translate(520px, -420px) rotate(10deg); opacity: 0; }
@@ -3426,9 +3443,7 @@ tr.me td {
 .game.arrive.dealt .alarm,
 .game.arrive.dealt .ship.lurch,
 .game.arrive.dealt .ship.lurch .room::before,
-.game.arrive.dealt .groan,
-.game.arrive.dealt .sea-rise.surge .surf { animation-delay: 1.87s; }
-.game.arrive.dealt .sea-rise.surge { animation-delay: 0s, 1.87s; }
+.game.arrive.dealt .groan { animation-delay: 1.87s; }
 .game.arrive.dealt .ship.lurch .deckhand,
 .game.arrive.dealt .ship.lurch .heli { animation-delay: 1.97s; }
 .game.arrive.dealt .hullsplash { animation-delay: 2.4s; }
