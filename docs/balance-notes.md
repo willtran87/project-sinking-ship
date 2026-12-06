@@ -287,7 +287,15 @@ Quick sweeps, one seed set; 8 players unless stated.
 
 At 4 and 6 players the skew pushed always engineering over the balance limit and did little for the late game, so it is on at 8 only. Removing day-one debt opened the late game most but handed careers to the early bailers and broke always engineering at both ends: day-one debt earns its place.
 
-### 17. Final settings
+### 17. The managers' resign caution at 1 hull (kept as it is)
+
+*Found in code review:* when deciding whether to resign on a leak card, the managers treat any burst at 1 hull as one that could sink her, even when every vibe-coded leak in the deck is small (and cannot). Judging it by size instead was tried.
+
+*Result (three seed sets):* the managers stayed aboard longer and the balance moved a long way. Always engineering fell to 22.5 / 14 / 5% at 4 / 6 / 8 players, reading the ship rose to 33 / 32.5 / 26%, late close votes at 8 fell from 13.3% to 10.6%, and Tim and Justin fell to 2.6% and 1.3% of careers (Evan 26%, Girish 21%).
+
+*Kept:* the caution is part of the tuned temperaments. The code says so (`wouldLeave` in rivals.ts). Restoring it reproduced the validated numbers exactly.
+
+### 18. Final settings
 
 | Setting | Value |
 | --- | --- |

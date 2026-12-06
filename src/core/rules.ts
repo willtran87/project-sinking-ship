@@ -236,7 +236,7 @@ export class Voyage {
     if (this.crew.length >= TUNING.smallLateMinCrew) {
       // Small leaks come late: deal the sizes by deck position, small ones toward the back.
       const keyed = bag.map((z) => ({ z, k: (z === 'S' ? 1 : 0) + this.rng.next() * TUNING.smallLateNoise })).sort((a, b) => a.k - b.k);
-      this.drawPile.forEach((id, i) => (this.sizes[id] = keyed[i].z));
+      this.drawPile.forEach((id, i) => (this.sizes[id] = keyed[i]?.z ?? 'M'));
     }
     const legacy = TUNING.legacyPatches[Math.min(voyageNumber, TUNING.legacyPatches.length) - 1] ?? 0;
     const deeper = this.drawPile.slice(TUNING.inheritedSafeCards);

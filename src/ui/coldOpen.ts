@@ -4983,7 +4983,7 @@ export class ColdOpen {
     ctx.rotate(-0.108);
     ctx.font = '800 11.5px "JetBrains Mono", monospace';
     ctx.fillStyle = '#4ade80';
-    ctx.fillText('HAZARD BONUS ↗', 8, 14);
+    ctx.fillText('VIBE BONUS ↗', 8, 14);
     if (Math.sin(t * 14) > -0.5) {
       ctx.fillStyle = '#f87171';
       ctx.fillText('BUOYANCY: CRITICAL ↘', 8, 31);

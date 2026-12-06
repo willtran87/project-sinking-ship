@@ -129,9 +129,14 @@ function damageNow(v: Voyage): number {
   return v.current ? v.damageIfVibed : 1;
 }
 
+/** Whether a vibe-coded leak already in the deck would sink her when it bursts (by its size). */
+function deckCanSink(v: Voyage): boolean {
+  return v.drawPile.some((r) => v.patched.has(r) && v.damageOf(r) >= v.hull);
+}
+
 /** Burst odds weighted by what a burst would cost. 0 is safe, 1 is "the next flip probably ends it". */
 export function dangerOf(v: Voyage, odds = v.burstOdds): number {
-  return odds * (v.hull <= 1 ? 1 : TUNING.burstLossShare);
+  return odds * (deckCanSink(v) ? 1 : TUNING.burstLossShare);
 }
 
 /** Would this rival, following their own rule, vote to fix the leak now showing? */
@@ -163,7 +168,11 @@ function wouldLeave(v: Voyage, id: ManagerId, playLike: ManagerId, jitter: numbe
   const oddsNext =
     kind === 'leak' ? 0.5 * v.oddsIfCurrent('patched') + 0.5 * v.oddsIfCurrent('fixed') : v.burstOdds;
   // A burst that could sink her takes it all (or what sinking does not keep); otherwise a share.
-  const couldSink = v.drawPile.some((r) => v.patched.has(r) && v.damageOf(r) >= v.hull) || (kind === 'burst' ? false : v.hull <= 1);
+  // Deliberately cautious: on a leak card at 1 hull, any burst is treated as one that could sink her,
+  // even a small one that cannot. The balance is tuned with this caution (docs/balance-notes.md, tuning
+  // log 17): judging it by size made the managers stay too long, and always engineering, Tim and late
+  // close votes all collapsed.
+  const couldSink = deckCanSink(v) || (kind === 'burst' ? false : v.hull <= 1);
   const lossIfBurst = couldSink ? stack : stack * burstShare(v, id);
   const fresh = v.drawPile.filter((r) => !v.patched.has(r)).length + (kind === 'leak' ? 1 : 0);
   const upside = (fresh > 0 ? v.preview(id).patchK : 0) + v.portBonusFor(id);

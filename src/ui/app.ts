@@ -355,12 +355,20 @@ export class App {
 
   /**
    * How far up the rooms the sea is laid over them, as a share of their height: not at all on a sound
-   * ship, over the bottom row after one breach, and up to the horizon after two or once she has sunk.
-   * The sea never moves; only more of it is in front of the ship.
+   * ship, over the bottom row after one hull point is lost, and up to the horizon after two or once she
+   * has sunk. The sea never moves; only more of it is in front of the ship.
    */
   private floodLevel(): number {
     if (this.v.outcome === 'sunk') return FLOOD_LEVELS[2];
-    return FLOOD_LEVELS[Math.min(2, this.v.bursts)];
+    return FLOOD_LEVELS[Math.min(2, this.hullLost())];
+  }
+
+  /**
+   * Hull points lost so far this voyage (0 to maxHull). The water, the ship's list and the music follow
+   * this, not the number of bursts: a small burst costs pay but no hull, a large one two points.
+   */
+  private hullLost(): number {
+    return Math.min(TUNING.maxHull, Math.max(0, TUNING.maxHull - this.v.hull));
   }
 
   /** Hand a sentence to screen readers. Cleared first so the same words twice are still read. */
@@ -626,7 +634,7 @@ export class App {
     else this.sea.stop();
     // Music follows the screen: the voyage piece builds with each burst and peaks once she is doomed.
     if (this.phase === 'final') music.play(this.wonLast ? 'victory' : 'defeat');
-    else if (inGame) music.play('voyage', this.v.outcome === 'sunk' || isDoomed(this.v) ? 3 : Math.min(2, this.v.bursts));
+    else if (inGame) music.play('voyage', this.v.outcome === 'sunk' || isDoomed(this.v) ? 3 : Math.min(2, this.hullLost()));
     window.clearInterval(this.podiumTimer);
     window.clearInterval(this.chatTimer);
     if (inGame) this.chatTimer = window.setInterval(() => this.chatter(), 3400);
@@ -885,7 +893,9 @@ export class App {
     if (!key || (this.coachShown.has(key) && key !== this.lastCoach)) return '';
     this.coachShown.add(key);
     this.lastCoach = key;
-    return `<div class="coach">${COACH[key as keyof typeof COACH]}</div>`;
+    // The burst tip offers the chopper only while it is waiting; once it has flown, say so instead.
+    const tip = key === 'burst' && v.chopper !== 'waiting' ? COACH.burstGone : COACH[key as keyof typeof COACH];
+    return `<div class="coach">${tip}</div>`;
   }
   private lastCoach = '';
 
@@ -1026,6 +1036,9 @@ export class App {
     const crew = order.map((id) => this.managerHtml(id, table, hopTo)).join('');
 
     const jolt = this.fresh && (v.current?.kind === 'burst' || v.outcome === 'sunk');
+    // The ship lists and settles by hull lost (a small burst jolts her but costs no hull).
+    const lost = this.hullLost();
+    const lostWas = Math.max(0, lost - (v.current?.kind === 'burst' ? v.damageOf(v.current.roomId) : 0));
     const shipCls = v.outcome === 'sunk' ? 'sinking' : jolt ? 'lurch' : '';
     const pickup = this.rec?.leavers.length ? 'pickup' : '';
     const dealt = this.deal && !v.over ? 'dealt' : '';
@@ -1058,7 +1071,7 @@ export class App {
       </header>
       <div class="read pv-now ${hint.cls}">${hint.text}</div>${pv.read}
       <main class="board">
-        <section class="ship ${shipCls}" style="--tilt:${(-1.7 * v.bursts).toFixed(1)}deg;--tilt-was:${(-1.7 * Math.max(0, v.bursts - 1)).toFixed(1)}deg;--sink:${v.bursts};--sink-was:${Math.max(0, v.bursts - 1)}">
+        <section class="ship ${shipCls}" style="--tilt:${(-1.7 * lost).toFixed(1)}deg;--tilt-was:${(-1.7 * lostWas).toFixed(1)}deg;--sink:${lost};--sink-was:${lostWas}">
           <div class="topdeck">
             ${hands}${leaving}
             <div class="pad ${ready} ${padState}"><div class="heli ${pickup} ${ready} ${landing} ${away}"><img class="chopper" src="assets/sprites/heli_empty.png" alt="" /><i class="rotor"></i><i class="trotor"></i></div><div class="seats">${gone}</div></div>
