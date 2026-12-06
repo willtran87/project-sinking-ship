@@ -22,7 +22,7 @@ const SCENES: readonly SceneMeta[] = [
   {
     exhibit: 'ARCHIVE 01 // DRYDOCK KEYNOTE',
     kicker: 'Q1 LAUNCH DAY',
-    caption: 'The S.S. Synergy ships ahead of schedule. Engineering headcount reduced to zero prompts.',
+    caption: 'The S.S. Synergy ships ahead of schedule. Engineering headcount reduced to zero.',
     dur: SCENE_DUR,
   },
   {
