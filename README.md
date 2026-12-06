@@ -131,11 +131,11 @@ Career win rates for a scripted player, across every seat. The 8-player column i
 | How you play | 4 players | 6 players | 8 players |
 | --- | --- | --- | --- |
 | Always vibe code, never resign | 0% | 0% | 0% |
-| Always vibe code, resign at the last moment | — | — | 0% |
-| Always engineer | 2 to 10% | 2 to 8% | 3 to 7% |
-| Vote the way Travis does | 27 to 44% | 25 to 34% | 23 to 30% |
+| Always vibe code, resign at the last moment | — | — | 0 to 1% |
+| Always engineer | 2 to 8% | 2 to 6% | 3 to 5% |
+| Vote the way Travis does | 29 to 45% | 25 to 37% | 24 to 30% |
 
-Always engineering earns less than a fair share; playing the ship the way Travis does beats a fair share at every table size. Vibe wins about a quarter of all votes, and about one voyage in five ends with the ship going down: Brian and JJ will each, once a voyage, vote Vibe on the leak that dooms her and try to get out before she bursts. A player who always vibe codes drowns in about two voyages in five, and even one who always engineers sinks now and then. A voyage lasts about ten flips and sees two bursts on average. Every computer manager wins some careers. In all-computer careers at eight, Travis wins 23%, Evan 22%, Girish 19%, Michael 12%, Brian and Tim 6% each, JJ 5%, and Justin 4%.
+Always engineering earns less than a fair share; playing the ship the way Travis does beats a fair share at every table size. Vibe wins about a quarter of all votes, and about one voyage in five ends with the ship going down: Brian and JJ will each, once a voyage, vote Vibe on the leak that dooms her and try to get out before she bursts. A player who always vibe codes drowns in about two voyages in five, and even one who always engineers sinks now and then. A voyage lasts about ten flips and sees two bursts on average. Every computer manager wins some careers. In all-computer careers at eight, Evan wins 24%, Travis 22%, Girish 18%, Michael 12%, Tim 6%, Brian and JJ 5% each, and Justin 4%.
 
 ## The earlier tactical game
 
