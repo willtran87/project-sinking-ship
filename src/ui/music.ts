@@ -4,8 +4,9 @@
  * Four pieces, each played by a step sequencer. Together they tell one story about the ship's band:
  *  - title    corporate hold music on a sinking ship: a moody minor lounge tune coming through a
  *             waterlogged speaker (muffled, warbling, with broken notes and dropouts)
- *  - voyage   the cruise lounge band: a sunny calypso that warps, drags and finally sounds as if heard
- *             from underwater as the ship gets into trouble (tension 0 to 3)
+ *  - voyage   the cruise lounge band: a sunny calypso that, from the first burst, is heard as if from
+ *             underwater (muffled, swaying, echoing, full of bubbles), warping, dragging and sinking
+ *             deeper with each burst (tension 0 to 3)
  *  - victory  a brass fanfare over the beat of helicopter rotors: you got out with the money
  *  - defeat   the band's last song: the hymn "Nearer, My God, to Thee" (Lowell Mason's 1856 tune
  *             Bethany, public domain) on the band's steel drum, over soft organ chords
@@ -55,7 +56,17 @@ const SONGS: Record<Track, { bpm: number; chords: Chord[] }> = {
 
 let wanted: Track | null = null;
 let tension = 0;
-let playing: { track: Track; out: GainNode; timer: number } | null = null;
+/**
+ * The piece now playing: its output, its scheduler, and for a voyage the underwater sound's sweep
+ * oscillator and echo (stopped and faded out with it).
+ */
+let playing: {
+  track: Track;
+  out: GainNode;
+  timer: number;
+  extras?: AudioScheduledSourceNode[];
+  tail?: GainNode | null;
+} | null = null;
 let waitingForGesture = false;
 
 function tone(
@@ -237,7 +248,7 @@ function bubble(a: AudioContext, out: AudioNode, at: number): void {
  * plus a little random wavering, both growing with each burst.
  */
 function bandDrift(at: number): number {
-  const depth = [0, 9, 22, 38][tension];
+  const depth = [0, 26, 34, 44][tension];
   const wobble = Math.sin(at * Math.PI * 2 * 0.33) * depth;
   const waver = (Math.random() * 2 - 1) * depth * 0.4;
   return wobble + waver;
@@ -246,8 +257,19 @@ function bandDrift(at: number): number {
 /** The voyage band's tempo: it drags as the ship takes on water. */
 const VOYAGE_DRAG = [0, 4, 10, 20];
 
-/** How open the band's sound is: full, then dulling, then muffled as if heard from underwater. */
-const VOYAGE_CUTOFF = [5200, 4200, 2400, 650];
+/**
+ * How open the band's sound is: full on a sound ship, then from the first breach plainly underwater,
+ * sinking deeper with each one.
+ */
+const VOYAGE_CUTOFF = [5200, 1100, 750, 500];
+/** How boxy (resonant) the muffle is: none above water, a hollow ring below it. */
+const VOYAGE_RING = [0.7, 3.2, 3.8, 4.5];
+/** How far the muffle sweeps up and down, in Hz, as if water were moving overhead. */
+const VOYAGE_SWAY = [0, 280, 210, 150];
+/** How loud the dark echo off the flooded hull is. */
+const VOYAGE_ECHO = [0, 0.38, 0.44, 0.5];
+/** How often a bubble rises through the music, per sixteenth note. */
+const VOYAGE_BUBBLES = [0, 0.09, 0.15, 0.22];
 
 /** Play one sixteenth-note step of a piece. `sixteenth` is that step's length in seconds. */
 function playStep(a: AudioContext, out: AudioNode, track: Track, step: number, at: number, sixteenth: number): void {
@@ -348,9 +370,9 @@ function playStep(a: AudioContext, out: AudioNode, track: Track, step: number, a
     return;
   }
 
-  // Voyage: the cruise lounge band, playing on. It starts sunny and in tune; every burst knocks it a
-  // little further out of tune and off its notes, and once the ship is doomed it is heard as if from
-  // underwater (the muffling itself is the band's filter, set in begin()).
+  // Voyage: the cruise lounge band, playing on. It starts sunny and in tune; from the first burst it is
+  // heard as if from underwater (muffled, swaying, echoing and full of bubbles: see begin()), and every
+  // burst knocks it further out of tune and off its notes.
   const cents = bandDrift(at);
   // Missed notes: the band loses its place more often as the water rises.
   const misses = [0, 0.08, 0.18, 0.3][tension];
@@ -376,22 +398,38 @@ function playStep(a: AudioContext, out: AudioNode, track: Track, step: number, a
     pan(a, out, hz(n), at, 0.05, cents);
   }
   // Light percussion: shaker on the off-sixteenths, a soft kick, and a conga answering it.
-  if (pos % 2 === 1 && tension < 3) hiss(a, out, at, 0.03, 0.02, 8000, 'highpass');
+  // (Under water, the crisp shaker is the first thing lost.)
+  if (pos % 2 === 1 && tension < 1) hiss(a, out, at, 0.03, 0.02, 8000, 'highpass');
   if (pos === 0 || pos === 8) kick(a, out, at, 0.12);
   if ((pos === 6 || pos === 7) && plays()) tone(a, out, hz(chord.root + 7), at, sixteenth * 0.9, 'sine', 0.05, 0.003, cents);
-  // Doomed: bubbles rise through the music.
-  if (tension >= 3 && Math.random() < 0.22) bubble(a, out, at + Math.random() * sixteenth);
+  // Under water: bubbles rise through the music, more of them with every burst.
+  if (Math.random() < VOYAGE_BUBBLES[tension]) bubble(a, out, at + Math.random() * sixteenth);
 }
 
 function stopPlaying(): void {
   if (!playing) return;
-  const { out, timer } = playing;
+  const { out, timer, extras, tail } = playing;
   window.clearInterval(timer);
   const a = out.context;
   out.gain.cancelScheduledValues(a.currentTime);
   out.gain.setValueAtTime(out.gain.value, a.currentTime);
   out.gain.linearRampToValueAtTime(0, a.currentTime + 0.6);
-  window.setTimeout(() => out.disconnect(), 900);
+  if (tail) {
+    tail.gain.cancelScheduledValues(a.currentTime);
+    tail.gain.setValueAtTime(tail.gain.value, a.currentTime);
+    tail.gain.linearRampToValueAtTime(0, a.currentTime + 0.6);
+  }
+  window.setTimeout(() => {
+    out.disconnect();
+    tail?.disconnect();
+    for (const n of extras ?? []) {
+      try {
+        n.stop();
+      } catch {
+        /* already stopped */
+      }
+    }
+  }, 900);
   playing = null;
 }
 
@@ -407,9 +445,37 @@ function begin(track: Track): void {
   soften.type = 'lowpass';
   // The title's hold music comes through a waterlogged speaker: heavily muffled, with a boxy ring.
   soften.frequency.value = track === 'voyage' ? VOYAGE_CUTOFF[tension] : track === 'title' ? 1050 : 5200;
-  soften.Q.value = track === 'voyage' && tension >= 3 ? 4 : track === 'title' ? 2.6 : 0.7;
+  soften.Q.value = track === 'voyage' ? VOYAGE_RING[tension] : track === 'title' ? 2.6 : 0.7;
   const startedAt = a.currentTime;
   out.connect(soften).connect(a.destination);
+
+  // Under water (a voyage after a burst): the muffle sways slowly up and down, and a dark echo comes
+  // back off the flooded hull. Both are silent on a sound ship and ease in with the water.
+  let sway: GainNode | null = null;
+  let echo: GainNode | null = null;
+  const underwaterNodes: AudioScheduledSourceNode[] = [];
+  if (track === 'voyage') {
+    const lfo = a.createOscillator();
+    lfo.frequency.value = 0.23;
+    sway = a.createGain();
+    sway.gain.value = VOYAGE_SWAY[tension];
+    lfo.connect(sway).connect(soften.frequency);
+    lfo.start();
+    underwaterNodes.push(lfo);
+
+    const delay = a.createDelay(1);
+    delay.delayTime.value = 0.27;
+    const feedback = a.createGain();
+    feedback.gain.value = 0.42;
+    const dark = a.createBiquadFilter();
+    dark.type = 'lowpass';
+    dark.frequency.value = 600;
+    echo = a.createGain();
+    echo.gain.value = VOYAGE_ECHO[tension];
+    soften.connect(delay);
+    delay.connect(dark).connect(feedback).connect(delay);
+    dark.connect(echo).connect(a.destination);
+  }
 
   let step = 0;
   let next = a.currentTime + 0.1;
@@ -417,7 +483,9 @@ function begin(track: Track): void {
     if (track === 'voyage') {
       // Ease towards the current level's sound rather than jumping.
       soften.frequency.setTargetAtTime(VOYAGE_CUTOFF[tension], a.currentTime, 0.8);
-      soften.Q.setTargetAtTime(tension >= 3 ? 4 : 0.7, a.currentTime, 0.8);
+      soften.Q.setTargetAtTime(VOYAGE_RING[tension], a.currentTime, 0.8);
+      sway?.gain.setTargetAtTime(VOYAGE_SWAY[tension], a.currentTime, 0.8);
+      echo?.gain.setTargetAtTime(VOYAGE_ECHO[tension], a.currentTime, 0.8);
     }
     // The title's speaker now and then cuts out for a moment (once the fade-in is done). This runs
     // about twelve times a second, so this works out at roughly one dropout every 12 to 15 seconds.
@@ -440,7 +508,7 @@ function begin(track: Track): void {
     }
   };
   tick();
-  playing = { track, out, timer: window.setInterval(tick, 80) };
+  playing = { track, out, timer: window.setInterval(tick, 80), extras: underwaterNodes, tail: echo };
 }
 
 export const music = {
