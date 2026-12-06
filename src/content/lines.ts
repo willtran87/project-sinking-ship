@@ -612,10 +612,10 @@ export function pickLine(id: ManagerId, kind: LineKind, crew: readonly ManagerId
 }
 
 export const COACH = {
-  first: 'First time? Everyone votes at once, in secret. Only the winning side gets paid.',
-  tight: 'One more vibe-coded leak dooms the ship. Expect most rivals to vote Engineer now.',
-  burst: 'A vibe-coded leak came back. Three bursts sink the ship, and anyone aboard loses everything.',
-  rich: 'Resigning banks your pay for good. Staying earns more, if the ship holds.',
+  first: 'First time? Everyone votes at once, in secret. Only the winning side gets paid. Until someone vibe codes, Engineer pays a little more.',
+  tight: 'One more medium or large vibe-coded leak dooms the ship. Expect most rivals to vote Engineer on those now; small leaks are still fair game.',
+  burst: 'A vibe-coded leak came back. When the hull runs out the ship sinks, and anyone aboard loses everything. The chopper has landed: one trip, for everyone who resigns together.',
+  rich: 'Resigning banks your pay for good, but there is only one chopper. Staying earns more, if the ship holds.',
 };
 
 /** Small talk on the top deck while a vote is open, by how much trouble the ship is in. */

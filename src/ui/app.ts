@@ -59,6 +59,19 @@ const FLOOD_LEVELS = [0, 0.33, 1];
 
 const VOTE_ICON: Record<Choice, string> = { patch: '🤖', fix: '🔧', leave: '🚁', stay: '⚓' };
 const VOTE_LABEL: Record<Choice, string> = { patch: 'VIBE', fix: 'ENGINEER', leave: 'RESIGN', stay: 'STAY' };
+/** Leak sizes, as shown on the rooms and in the prompt. */
+const SIZE_WORD = { S: 'SMALL', M: 'MEDIUM', L: 'LARGE' } as const;
+const hullText = (n: number) => (n === 0 ? 'no hull' : `${n} hull`);
+/** What a vibe-coded leak of each size will cost when it bursts, shown on its room's chip. */
+const STAKE = { S: '-PAY', M: '-1 HULL', L: '-2 HULL' } as const;
+
+/** The voyage's one chopper, in the top bar. */
+const CHOPPER_LABEL = { coming: 'NOT YET', waiting: 'WAITING', gone: 'GONE' } as const;
+const CHOPPER_TITLE = {
+  coming: 'One chopper a voyage. It lands after the first burst; nobody can resign before then.',
+  waiting: 'The chopper is waiting. Everyone who resigns on the same vote leaves on it, then it is gone.',
+  gone: 'The chopper has flown. Everyone still aboard stays to the end.',
+} as const;
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
@@ -152,6 +165,18 @@ export class App {
   constructor(private root: HTMLElement) {
     root.addEventListener('click', (e) => this.onClick(e));
     window.addEventListener('keydown', (e) => this.onKey(e));
+    // Hovering or focusing Vibe or Engineer previews, in the top bar, what happens if that side wins.
+    const preview = (e: Event, on: boolean) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>('.choice.patch, .choice.fix');
+      const game = root.querySelector<HTMLElement>('.game');
+      if (!btn || !game) return;
+      if (on) game.dataset.pv = btn.classList.contains('patch') ? 'patch' : 'fix';
+      else delete game.dataset.pv;
+    };
+    root.addEventListener('pointerover', (e) => preview(e, true));
+    root.addEventListener('pointerout', (e) => preview(e, false));
+    root.addEventListener('focusin', (e) => preview(e, true));
+    root.addEventListener('focusout', (e) => preview(e, false));
     this.title = new TitleScreen(
       document.body,
       (id, size) => {
@@ -335,6 +360,16 @@ export class App {
     window.setTimeout(() => (this.live.textContent = text), 60);
   }
 
+  /** What a burst cost: everyone aboard loses a share of their pay, whoever vibe coded it a little more. */
+  private burstLossText(lost: number): string {
+    const v = this.v;
+    const authors = v.burstAuthors.filter((id) => v.managers[id].status === 'aboard');
+    const mine = lost ? ` (you ${money(-lost)})` : '';
+    if (v.current && v.damageOf(v.current.roomId) === 0) return `A small leak: no hull lost. All aboard lost ${pct(TUNING.smallBurstLoss)} of their pay${mine}.`;
+    if (!authors.length) return `Everyone aboard lost ${pct(TUNING.burstLossShare)} of their pay${mine}.`;
+    return `All aboard lost ${pct(TUNING.burstLossShare)} of their pay, its vibe coders ${pct(TUNING.burstBlameShare)}${mine}.`;
+  }
+
   /** The card now showing, in words, with what each vote pays. */
   private cardNews(): string {
     const v = this.v;
@@ -343,14 +378,19 @@ export class App {
     const aboard = v.managers[this.me].status === 'aboard';
     if (v.current.kind === 'burst') {
       const lost = v.burstLossK[this.me] ?? 0;
-      const what = v.inherited.has(v.current.roomId) ? `The last team's vibe code burst in the ${room}` : `Burst in the ${room}`;
+      const size = SIZE_WORD[v.sizes[v.current.roomId]].toLowerCase();
+      const d = v.damageOf(v.current.roomId);
+      const what = `${v.inherited.has(v.current.roomId) ? `The last team's vibe code burst in the ${room}` : `A ${size} burst in the ${room}`}, ${d ? `${d} hull lost` : 'no hull lost'}`;
+      const mine = d && v.burstAuthors.includes(this.me) ? ' Your patch, so you lose a little more.' : '';
       return aboard
-        ? `${what}. Hull ${v.hull} of ${TUNING.maxHull} left.${lost ? ` You lost ${money(lost)}.` : ''} Stay or resign?`
+        ? `${what}. Hull ${Math.max(0, v.hull)} of ${TUNING.maxHull} left.${lost ? ` You lost ${money(lost)}.${mine}` : ''} ${v.canResign ? 'The chopper is waiting. Stay or resign?' : 'The chopper has gone. You are aboard to the end.'}`
         : `${what}. Hull ${v.hull} of ${TUNING.maxHull} left.`;
     }
     if (!aboard) return `Leak in the ${room}.`;
     const pv = v.preview(this.me);
-    return `Leak in the ${room}. Vibe pays ${money(pv.patchK)}, Engineer pays ${money(pv.fixK)}. Burst risk ${Math.round(v.burstOdds * 100)}%. ${this.hintLine().text}`;
+    const size = SIZE_WORD[v.sizes[v.current.roomId]].toLowerCase();
+    const grows = v.growsIfVibed ? ` It is the first vibe code this voyage, so if Vibe wins it grows to ${SIZE_WORD[v.sizeIfVibed].toLowerCase()} (${hullText(v.damageIfVibed)} if it bursts).` : '';
+    return `A ${size} leak in the ${room}, ${hullText(v.damageOf(v.current.roomId))} if it bursts.${grows} Vibe pays ${money(pv.patchK)}, Engineer pays ${money(pv.fixK)}. Next flip: ${pct(v.burstOdds)} chance of a burst, ${pct(v.hullOdds)} that it costs hull. ${this.hintLine().text}`;
   }
 
   /** Sounds, reactions and pay changes for the card that has just been flipped. */
@@ -365,7 +405,8 @@ export class App {
       const talkers = v.aboard.filter((id) => id !== this.me);
       if (talkers.length) this.say(talkers[Math.floor(Math.random() * talkers.length)], 'burst');
     } else {
-      window.setTimeout(() => sfx.leak(), DEAL_MS + wait);
+      const size = v.current ? v.sizes[v.current.roomId] : 'M';
+      window.setTimeout(() => sfx.leak(size), DEAL_MS + wait);
     }
     this.deal = true;
   }
@@ -482,7 +523,7 @@ export class App {
       m.status === 'sunk'
         ? `You went down with the ship and lost ${money(m.payK)}.`
         : m.status === 'port'
-          ? `Made port. You banked ${money(m.bankedK)}.`
+          ? `Made port. You banked ${money(m.bankedK)}${m.portBonusK ? `, with a ${money(m.portBonusK)} port bonus` : ''}.`
           : `You resigned with ${money(m.bankedK)}. ${v.outcome === 'sunk' ? 'The ship sank behind you.' : v.outcome === 'port' ? 'The ship made port without you.' : 'Everyone abandoned ship.'}`;
     this.announce(
       `Voyage ${v.number} over. ${what} You are ${place} of ${this.crew.length} with ${money(this.career.totals[this.me])}.`,
@@ -687,27 +728,43 @@ export class App {
     if (!deck || matchMedia('(prefers-reduced-motion: reduce)').matches) return land();
     const from = deck.getBoundingClientRect();
     const to = room.getBoundingClientRect();
+    const isBurst = room.dataset.kind === 'burst';
+    const rSize = (room.dataset.size as 'S' | 'M' | 'L') || 'M';
+    const rName = room.querySelector('.rname')?.textContent ?? '';
     const card = document.createElement('div');
     card.className = `dealcard k-${room.dataset.kind}`;
     card.style.cssText = `left:${to.left}px;top:${to.top}px;width:${to.width}px;height:${to.height}px`;
-    card.innerHTML = `<b>${room.dataset.kind === 'burst' ? 'BURST!' : 'LEAK'}</b>`;
+    card.innerHTML = `<div class="dealcard-inner k-${room.dataset.kind} z-${rSize}">
+      <div class="dc-face dc-back">
+        <span class="dc-crest">★ S.S. SYNERGY ★</span>
+        <small>INCIDENT DECK</small>
+      </div>
+      <div class="dc-face dc-front">
+        <span class="dc-kicker">${isBurst ? '⚠ PATCH FAILURE' : `${SIZE_WORD[rSize]} INCIDENT`}</span>
+        <b>${isBurst ? 'BURST!' : 'LEAK!'}</b>
+        <small>${esc(rName)}</small>
+      </div>
+    </div>`;
     document.body.appendChild(card);
     const dx = from.left + from.width / 2 - (to.left + to.width / 2);
     const dy = from.top + from.height / 2 - (to.top + to.height / 2);
     const travel = DEAL_MS - 200;
     card.animate(
       [
-        { transform: `translate(${dx}px, ${dy}px) scale(0.1) rotate(-200deg)`, opacity: 0.6 },
-        { transform: 'translate(0, 0) scale(1.06) rotate(0deg)', opacity: 1, offset: 0.85 },
+        { transform: `translate(${dx}px, ${dy}px) scale(0.14) rotate(-18deg)`, opacity: 0.7 },
+        { transform: 'translate(0, 0) scale(1.06) rotate(0deg)', opacity: 1, offset: 0.78 },
         { transform: 'translate(0, 0) scale(1) rotate(0deg)', opacity: 1 },
       ],
       { duration: travel, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'forwards' },
     );
     window.setTimeout(() => {
       card.classList.add('turned');
+    }, Math.max(120, travel - 80));
+    window.setTimeout(() => {
       land();
-    }, travel + 120);
-    window.setTimeout(() => card.remove(), DEAL_MS + 600);
+      card.classList.add('dissolve');
+    }, travel + 160);
+    window.setTimeout(() => card.remove(), DEAL_MS + 420);
   }
 
   /** Banknotes burst out of the room that was just voted on and fly to everyone who got paid. */
@@ -783,11 +840,17 @@ export class App {
     if (isDoomed(v)) {
       return {
         cls: 'doom',
-        text: `DOOMED: ${v.patchedInDeck} vibe-coded ${v.patchedInDeck === 1 ? 'leak' : 'leaks'} in the deck, ${v.hull} hull left. She will sink. Get paid, then resign.`,
+        text: `DOOMED: the vibe-coded leaks in the deck will take ${v.patchedDamageInDeck} hull, and ${v.hull} is left. She will sink. ${
+          v.chopper === 'waiting'
+            ? 'Get paid, then resign before the chopper goes.'
+            : v.chopper === 'coming'
+              ? 'The chopper comes after the first burst.'
+              : 'The chopper has gone.'
+        }`,
       };
     }
-    if (slack === 1) return { cls: 'tight', text: 'One more vibe-coded leak dooms the ship.' };
-    return { cls: '', text: `Room for ${slack - 1} more vibe-coded ${slack - 1 === 1 ? 'leak' : 'leaks'}. One past that dooms her.` };
+    if (slack === 1) return { cls: 'tight', text: 'One more medium or large vibe-coded leak dooms the ship. Small ones cannot hurt the hull.' };
+    return { cls: '', text: `Vibe code can still take ${slack - 1} more hull without dooming her. Medium leaks take 1, large 2, small none.` };
   }
 
   private coachLine(): string {
@@ -809,12 +872,43 @@ export class App {
     const v = this.v;
     const meState = v.managers[this.me];
     const hint = this.hintLine();
-    const hull = Array.from({ length: TUNING.maxHull }, (_, i) => `<span class="pip ${i < v.hull ? 'on' : ''}"></span>`).join('');
+    // The hull points a burst has just taken flash as they go out, when its card lands.
+    const struck = this.fresh && v.current?.kind === 'burst' ? v.damageOf(v.current.roomId) : 0;
+    const hull = Array.from({ length: TUNING.maxHull }, (_, i) => `<span class="pip ${i < v.hull ? 'on' : ''} ${i >= v.hull && i < v.hull + struck ? 'lost' : ''}"></span>`).join('');
     const bad = v.patchedInDeck;
+    // The vibe-coded cards still in the deck, largest first, coloured by size like the room chips.
+    const bySize = { L: 0, M: 1, S: 2 } as const;
+    const badSizes = v.drawPile.filter((id) => v.patched.has(id)).map((id) => v.sizes[id]).sort((a, b) => bySize[a] - bySize[b]);
     const deckCards =
-      Array.from({ length: bad }, () => '<span class="dc bad"></span>').join('') +
+      badSizes.map((z) => `<span class="dc bad z-${z}" title="${SIZE_WORD[z].toLowerCase()} vibe-coded leak"></span>`).join('') +
       Array.from({ length: v.drawPile.length - bad }, () => '<span class="dc"></span>').join('');
     const odds = v.burstOdds;
+    const hullOdds = v.hullOdds;
+    const riskHtml = (o: number, h: number, cls = '') =>
+      `<div class="risk ${cls} ${h >= 0.5 ? 'hot' : h >= 0.25 ? 'warm' : ''}" title="The next card flipped: the chance it is a burst, and the chance that burst costs hull (a medium or large leak). Small bursts only cost pay.">
+          <span>NEXT FLIP</span><div class="riskbar"><i class="hit" style="width:${Math.round(h * 100)}%"></i><i class="graze" style="width:${Math.round((o - h) * 100)}%"></i></div><b>${pct(o)} burst</b><em>${pct(h)} hull</em></div>`;
+    // While the player is choosing on a leak, the top bar can preview each side winning (see the
+    // pointer and focus handlers): Vibe puts the leak back in the deck, Engineer takes it out for good.
+    const choosing = this.phase === 'choose' && !this.rec && v.current?.kind === 'leak' && meState.status === 'aboard';
+    let pv = { deck: '', bad: '', risk: '', read: '' };
+    if (choosing && v.current) {
+      const z = v.sizeIfVibed;
+      const d = v.damageIfVibed;
+      const slackAfter = slackOf(v) - d;
+      const doomedNow = isDoomed(v);
+      const read =
+        slackAfter <= 0
+          ? { cls: 'doom', text: doomedNow ? `IF VIBE WINS: still doomed, the deck's vibe code would take ${v.patchedDamageInDeck + d} hull with ${v.hull} left.` : `IF VIBE WINS: DOOMED. The vibe-coded leaks would take ${v.patchedDamageInDeck + d} hull, and ${v.hull} is left. She would sink.` }
+          : slackAfter === 1
+            ? { cls: 'tight', text: `IF VIBE WINS: one more medium or large vibe-coded leak would doom her.` }
+            : { cls: '', text: `IF VIBE WINS: she could still take ${slackAfter - 1} more hull of vibe code.` };
+      pv = {
+        deck: `<span class="dc bad z-${z} pv-patch ghost"></span>`,
+        bad: `<b class="pv-patch">${bad + 1} will burst${v.patchedDamageInDeck + d ? `, ${v.patchedDamageInDeck + d} hull` : ''}</b>`,
+        risk: riskHtml(v.oddsIfCurrent('patched'), v.hullOddsIfCurrent('patched'), 'pv-patch') + riskHtml(v.oddsIfCurrent('fixed'), v.hullOddsIfCurrent('fixed'), 'pv-fix'),
+        read: `<div class="read pv-patch ${read.cls}">${read.text}</div><div class="read pv-fix ${hint.cls}">IF ENGINEER WINS: the leak is gone for good. ${hint.text}</div>`,
+      };
+    }
 
     const rooms = ROOMS.map((r) => {
       const st = v.rooms[r.id];
@@ -837,9 +931,27 @@ export class App {
       else if (this.fresh && v.current?.roomId === r.id) fx = v.current.kind === 'burst' ? 'fx-burst' : 'fx-leak';
       else if (this.fresh && v.outcome === 'sunk' && v.log[v.log.length - 1]?.roomId === r.id) fx = 'fx-burst';
       const dealing = this.deal && v.current?.roomId === r.id && !v.over;
-      return `<div class="room s-${st} ${now ? 'now' : ''} ${dealing ? 'dealing' : fx}" data-fx="${fx}" data-kind="${v.current?.kind ?? ''}" style="--img:url('${roomArt(r.id)}')">
+      const z = v.sizes[r.id];
+      // A vibe-coded room is a time bomb: its chip names the stake, and it ticks faster as the next flip gets riskier.
+      const bomb = st === 'patched';
+      const tick = bomb ? `--tick:${(2.4 - 1.8 * Math.min(1, odds * 2)).toFixed(2)}s` : '';
+      const chip = st === 'dry'
+        ? ''
+        : `<span class="rsize z-${z} ${bomb ? 'bomb' : ''} ${v.grown === r.id ? 'grown' : ''}" title="${v.grown === r.id ? 'grew a size when it was first vibe coded: ' : ''}${SIZE_WORD[z].toLowerCase()} leak: ${hullText(v.damageOf(r.id))}${z === 'S' ? ` and ${pct(TUNING.smallBurstLoss)} of pay` : ''} if its vibe code bursts">${SIZE_WORD[z]}${bomb ? ` · ${STAKE[z]}` : ''}</span>`;
+      // The burst just flipped: what it cost floats up out of the room.
+      const burstHere = this.fresh && v.current?.kind === 'burst' && v.current.roomId === r.id;
+      let dmg = '';
+      if (burstHere) {
+        const d = v.damageOf(r.id);
+        const lost = v.burstLossK[this.me] ?? 0;
+        const mine = d && v.burstAuthors.includes(this.me) ? ' · YOUR PATCH' : '';
+        dmg = `<div class="dmg" aria-hidden="true"><b class="${d ? 'hurt' : 'graze'}">${d ? `-${d} HULL` : 'NO HULL'}</b>${lost ? `<i>-${money(lost)}${mine}</i>` : ''}</div>`;
+      }
+      // A leak's size is a surprise until its card flips (inherited leaks are already known).
+      return `<div class="room s-${st} ${st === 'dry' ? '' : `z-${z}`} ${bomb ? 'bomb' : ''} ${now ? 'now' : ''} ${dealing ? 'dealing' : fx}" data-fx="${fx}" data-kind="${v.current?.kind ?? ''}" style="--img:url('${roomArt(r.id)}');${tick}">
         <div class="water"></div><div class="spray"></div><div class="tape"></div><div class="weld"></div><i class="actor"></i>
         <span class="rname">${r.name}</span>${tag ? `<span class="rtag">${tag}</span>` : ''}
+        ${chip}${dmg}
       </div>`;
     }).join('');
 
@@ -878,27 +990,31 @@ export class App {
           <img src="assets/sprites/${id}_1.png" alt="" /><span>${id === this.me ? 'YOU' : PROFILES[id].name}</span></div>`;
       })
       .join('');
-    const ready = isDoomed(v) && !v.over ? 'ready' : '';
+    const ready = isDoomed(v) && !v.over && v.chopper === 'waiting' ? 'ready' : '';
+    // The one chopper: not on the pad until the first burst (it lands then), and gone once it has flown.
+    const landing = this.fresh && v.current?.kind === 'burst' && v.bursts === 1 && v.chopper === 'waiting' ? 'landing' : '';
+    const away = !pickup && v.chopper !== 'waiting' && v.outcome !== 'sunk' ? 'away' : '';
+    const padState = pickup ? '' : v.chopper === 'gone' ? 'gone' : v.chopper === 'coming' ? 'coming' : '';
     return `<div class="game ${jolt ? 'shake' : ''} ${dealt} ${this.arriving ? 'arrive' : ''}">
       ${jolt ? '<div class="alarm"></div>' : ''}
       <header class="top">
         <div class="pill">VOYAGE ${v.number}/${TUNING.voyages}</div>
         <div class="pill dim">PAY ×${v.hazardMult.toFixed(2).replace(/\.?0+$/, '')}</div>
         <div class="hull">HULL ${hull}</div>
-        <div class="deck" title="Cards left in the deck. Amber cards are vibe-coded leaks that will burst.">DECK ${deckCards || '<i>empty</i>'}
-          <b>${v.drawPile.length ? `${bad} of ${v.drawPile.length} will burst` : v.over ? '' : 'last card'}</b></div>
-        <div class="risk ${odds >= 0.5 ? 'hot' : odds >= 0.25 ? 'warm' : ''}" title="Chance the next card flipped is a burst">
-          <span>BURST RISK</span><div class="riskbar"><i style="width:${Math.round(odds * 100)}%"></i></div><b>${pct(odds)}</b></div>
+        <div class="deck" title="Cards left in the deck. Coloured cards are vibe-coded leaks that will burst: red large (2 hull), amber medium (1 hull), green small (no hull).">DECK ${pv.deck}${deckCards || (pv.deck ? '' : '<i>empty</i>')}
+          <b class="pv-deck">${v.drawPile.length ? `${bad} will burst${v.patchedDamageInDeck ? `, ${v.patchedDamageInDeck} hull` : ''}` : v.over ? '' : 'last card'}</b>${pv.bad}</div>
+        <div class="pill chopper-${v.chopper}" title="${CHOPPER_TITLE[v.chopper]}">🚁 ${CHOPPER_LABEL[v.chopper]}</div>
+        ${riskHtml(odds, hullOdds, 'pv-now pv-keep')}${pv.risk}
         <span class="grow"></span>
         ${this.seedLabel ? `<div class="pill dim">${esc(this.seedLabel)}</div>` : ''}
         <button class="icon" data-act="mute" title="Sound [M]">${isMuted() ? '🔇' : '🔊'}</button>
       </header>
-      <div class="read ${hint.cls}">${hint.text}</div>
+      <div class="read pv-now ${hint.cls}">${hint.text}</div>${pv.read}
       <main class="board">
         <section class="ship ${shipCls}" style="--tilt:${(-1.7 * v.bursts).toFixed(1)}deg;--tilt-was:${(-1.7 * Math.max(0, v.bursts - 1)).toFixed(1)}deg;--sink:${v.bursts};--sink-was:${Math.max(0, v.bursts - 1)}">
           <div class="topdeck">
             ${hands}${leaving}
-            <div class="pad ${ready}"><div class="heli ${pickup} ${ready}"><img class="chopper" src="assets/sprites/heli_empty.png" alt="" /><i class="rotor"></i><i class="trotor"></i></div><div class="seats">${gone}</div></div>
+            <div class="pad ${ready} ${padState}"><div class="heli ${pickup} ${ready} ${landing} ${away}"><img class="chopper" src="assets/sprites/heli_empty.png" alt="" /><i class="rotor"></i><i class="trotor"></i></div><div class="seats">${gone}</div></div>
             <div class="planks"><span class="hmark ${ready}">H</span></div>
           </div>
           <div class="rooms">${rooms}</div>
@@ -945,7 +1061,9 @@ export class App {
     // The player's own card: where resigning right now would leave them.
     const hint =
       mine && this.phase === 'choose' && m.status === 'aboard' && m.payK > 0
-        ? `<div class="mhint">Resign now → bank ${money(m.payK)}, #${this.rankIfResign()} of ${this.crew.length}</div>`
+        ? v.canResign
+          ? `<div class="mhint">Resign now → bank ${money(m.payK)}, #${this.rankIfResign()} of ${this.crew.length}</div>`
+          : `<div class="mhint">${v.chopper === 'coming' ? 'No chopper until the first burst' : 'Chopper gone: aboard to the end'}</div>`
         : '';
     // A burst rocks every card still aboard; the winning side of a vote glows as it is paid.
     const hit = this.fresh && ((v.current?.kind === 'burst' && m.status === 'aboard') || m.status === 'sunk');
@@ -1001,26 +1119,47 @@ export class App {
     }
     const pv = v.preview(this.me);
     const alone = v.aboard.length === 1;
-    const leave = `<button class="choice leave" data-act="choose" data-c="leave">${this.peek('1')}<kbd>3</kbd><i class="ico">🚁</i><b>RESIGN</b>
-      <span>Bank ${money(myPay)}</span><small>Board the chopper. Done for this voyage.</small></button>`;
+    const bonus = v.portBonusFor(this.me);
+    const leave = v.canResign
+      ? `<button class="choice leave" data-act="choose" data-c="leave">${this.peek('1')}<kbd>3</kbd><i class="ico">🚁</i><b>RESIGN</b>
+      <span>Bank ${money(myPay)}</span><small>One trip: everyone resigning now${bonus ? ` · gives up ${money(bonus)} port bonus` : ''}</small></button>`
+      : `<button class="choice leave off" disabled><kbd>3</kbd><i class="ico">🚁</i><b>RESIGN</b>
+      <span>${v.chopper === 'coming' ? 'No chopper yet' : 'Chopper gone'}</span><small>${v.chopper === 'coming' ? 'It comes after the first burst.' : 'It has flown. You are aboard to the end.'}</small></button>`;
     if (v.current?.kind === 'burst') {
       const lost = v.burstLossK[this.me] ?? 0;
       const inherited = v.inherited.has(v.current.roomId);
-      return `<div class="ptext burst"><h3>${inherited ? 'INHERITED VIBE CODE BURST' : 'VIBE CODE BURST'}: the ${room} floods</h3>
-        <p>Hull ${v.hull}/${TUNING.maxHull}. Everyone aboard lost ${pct(TUNING.burstLossShare)} of their pay${lost ? ` (you ${money(-lost)})` : ''}. Pay is now ×${v.hazardMult.toFixed(2).replace(/\.?0+$/, '')}.</p>
+      return `<div class="ptext burst"><h3>${inherited ? 'INHERITED ' : ''}${SIZE_WORD[v.sizes[v.current.roomId]]} BURST: the ${room} floods</h3>
+        <p>Hull ${v.hull}/${TUNING.maxHull}. ${this.burstLossText(lost)} Pay is now ×${v.hazardMult.toFixed(2).replace(/\.?0+$/, '')}.</p>
         ${this.coachLine()}</div>
         <div class="choices"><button class="choice stay" data-act="choose" data-c="stay">${this.peek('0')}<kbd>1</kbd><i class="ico">⚓</i><b>STAY</b>
-          <span>Keep earning</span><small>Next flip: ${pct(v.burstOdds)} chance of another burst</small></button>${leave}</div>`;
+          <span>Keep earning</span><small>Next flip ${pct(v.burstOdds)} burst${myPay ? ` · if she sinks: -${money(myPay)}` : `, ${pct(v.hullOdds)} hull`}</small></button>${leave}</div>`;
     }
+    const portBonus = Math.round(TUNING.portBonusPerFixK * v.payMult);
     const rule = alone
       ? 'You are alone aboard: your vote decides.'
       : 'Secret vote. Majority decides; only the winning side is paid. Ties go to Engineer.';
-    return `<div class="ptext"><h3>LEAK in the ${room}</h3><p>${rule}</p>${this.coachLine()}</div>
+    const size = v.current ? v.sizes[v.current.roomId] : 'M';
+    // The first vibe code of a voyage at 6 or 8 grows the leak: its stakes are at the grown size.
+    const grows = v.growsIfVibed;
+    const dmg = v.damageIfVibed;
+    // Your own stake in dollars: if Vibe wins with your vote, what its burst would cost you (as its
+    // vibe coder) on the pay you would then hold; or, if it dooms her, everything you would hold.
+    const ifWon = myPay + pv.patchK;
+    const share = v.sizeIfVibed === 'S' ? TUNING.smallBurstLoss : TUNING.burstBlameShare;
+    const dooms = !isDoomed(v) && slackOf(v) - dmg <= 0;
+    const vibeStake = dooms
+      ? v.chopper === 'gone'
+        ? `Dooms her: you sink with ${money(ifWon)}`
+        : `Dooms her: ${money(ifWon)} sinks with you unless you resign`
+      : `Its burst: ${hullText(dmg)}, about -${money(Math.round(ifWon * share))} to you`;
+    const growNote = grows ? `<p class="grows">First vibe code this voyage: this leak <b>grows to ${SIZE_WORD[v.sizeIfVibed]}</b> if Vibe wins.</p>` : '';
+    const pvOdds = (r: 'patched' | 'fixed') => `If it wins, next flip: ${pct(v.oddsIfCurrent(r))} burst, ${pct(v.hullOddsIfCurrent(r))} hull.`;
+    return `<div class="ptext"><h3>${SIZE_WORD[size]} LEAK in the ${room}</h3>${growNote || `<p>${rule}</p>`}${this.coachLine()}</div>
       <div class="choices">
-        <button class="choice patch" data-act="choose" data-c="patch">${this.peek('2')}<kbd>1</kbd><i class="ico">🤖</i><b>VIBE</b>
-          <span>+${money(pv.patchK)} if it wins</span><small>Leak goes back in the deck (next flip ${pct(v.oddsIfCurrent('patched'))} burst)</small></button>
-        <button class="choice fix" data-act="choose" data-c="fix">${this.peek('0')}<kbd>2</kbd><i class="ico">🔧</i><b>ENGINEER</b>
-          <span>+${money(pv.fixK)} if it wins</span><small>Leak gone for good (next flip ${pct(v.oddsIfCurrent('fixed'))} burst)</small></button>
+        <button class="choice patch" data-act="choose" data-c="patch" title="${pvOdds('patched')}">${this.peek('2')}<kbd>1</kbd><i class="ico">🤖</i><b>VIBE</b>
+          <span>+${money(pv.patchK)} if it wins</span><small>${grows ? `Grows to ${SIZE_WORD[v.sizeIfVibed]}. ` : 'Back in the deck. '}${vibeStake}</small></button>
+        <button class="choice fix" data-act="choose" data-c="fix" title="${pvOdds('fixed')}">${this.peek('0')}<kbd>2</kbd><i class="ico">🔧</i><b>ENGINEER</b>
+          <span>+${money(pv.fixK)} if it wins</span><small>${v.cleanStart ? 'Clean start pay. ' : ''}Gone for good, no burst · +${money(portBonus)} at port</small></button>
         ${leave}
       </div>`;
   }
@@ -1041,7 +1180,8 @@ export class App {
     } else if (rec.result === 'patched') {
       cls = 'patch';
       head = `VIBE CODED ${patch.length}–${fix.length}`;
-      body = `${names(patch, this.me)} +${pay(patch)}. The ${room} leak goes back in the deck.`;
+      const grew = this.v.grown === rec.roomId && this.v.log.find((r) => r.result === 'patched') === rec;
+      body = `${names(patch, this.me)} +${pay(patch)}. The ${room} leak goes back in the deck${grew ? `, grown to ${SIZE_WORD[this.v.sizes[rec.roomId]]}` : ''}.`;
       if (fix.length) body += ` ${names(fix, this.me)} ${fix.length === 1 && fix[0] !== this.me ? 'gets' : 'get'} nothing.`;
     } else if (rec.result === 'fixed') {
       cls = 'fix';
@@ -1125,7 +1265,7 @@ export class App {
       icon = '⚓';
       scene = 'port';
       head = `Made port with ${money(m.bankedK)}`;
-      sub = 'Every leak dealt with. The ship somehow survives another voyage.';
+      sub = `Every leak dealt with. The ship somehow survives another voyage.${m.portBonusK ? ` Your Engineer votes earned a ${money(m.portBonusK)} port bonus.` : ''}`;
     } else {
       cls = v.outcome === 'sunk' ? 'good' : '';
       icon = '🚁';
@@ -1142,7 +1282,7 @@ export class App {
         const res =
           s.status === 'sunk'
             ? `<span class="neg">SUNK · lost ${money(s.payK)}</span>`
-            : `<span class="pos">+${money(s.bankedK)}</span> <i>${s.status === 'port' ? 'made port' : `resigned on flip ${s.leftOnTurn}`}</i>`;
+            : `<span class="pos">+${money(s.bankedK)}</span> <i>${s.status === 'port' ? `made port${s.portBonusK ? ` (${money(s.portBonusK)} bonus)` : ''}` : `resigned on flip ${s.leftOnTurn}`}</i>`;
         const say = this.speech[id] ? `<q>${esc(this.speech[id]!)}</q>` : '';
         return `<div class="srow ${id === this.me ? 'me' : ''} ${s.status === 'sunk' ? 'lost' : ''}" style="--c:${PROFILES[id].color};--i:${i}">
           <span class="medal">${medals[i] || i + 1}</span>

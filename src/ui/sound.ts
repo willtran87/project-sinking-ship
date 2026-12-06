@@ -60,7 +60,16 @@ export const sfx = {
     tone(990, 0.08, 0.14);
   },
   stiffed: () => tone(180, 0, 0.22, 'sawtooth', 0.05, 110),
-  leak: () => tone(300, 0, 0.16, 'triangle', 0.08, 200),
+  /** A leak opening: a drip for a small one, a gush for a large one (with a rush of water under it). */
+  leak: (size: 'S' | 'M' | 'L' = 'M') => {
+    if (size === 'S') {
+      tone(520, 0, 0.09, 'triangle', 0.05, 380);
+      tone(470, 0.14, 0.07, 'triangle', 0.035, 340);
+      return;
+    }
+    tone(size === 'L' ? 220 : 300, 0, size === 'L' ? 0.3 : 0.16, 'triangle', size === 'L' ? 0.1 : 0.08, size === 'L' ? 120 : 200);
+    if (size === 'L') noise(0, 0.55, 0.08);
+  },
   burst: () => {
     noise(0, 0.45);
     tone(140, 0, 0.4, 'sawtooth', 0.07, 50);
