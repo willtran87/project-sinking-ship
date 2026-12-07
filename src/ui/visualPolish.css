@@ -73,6 +73,9 @@
   height: 84%;
   width: auto;
   max-width: 80%;
+  /* A grid item's automatic minimum width follows its aspect ratio and would override max-width,
+     pushing the patch off the side of a tall, narrow room; without it the art shrinks to fit, centred. */
+  min-width: 0;
   aspect-ratio: 424 / 419;
   /* Drop-shadow and cyan/magenta bloom are pre-baked into vibe_patch.webp — zero runtime CSS filter! */
   background: url('/assets/fx/vibe_patch.webp?v=5') center / contain no-repeat;
@@ -131,6 +134,7 @@
   height: 78%;
   width: auto;
   max-width: 76%;
+  min-width: 0; /* as the vibe patch: stay inside a tall, narrow room, centred */
   aspect-ratio: 324 / 324;
   transform: none;
   /* Drop-shadow and emerald bloom are pre-baked into eng_clamp.webp — zero runtime CSS filter! */

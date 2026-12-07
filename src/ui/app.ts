@@ -1006,7 +1006,7 @@ export class App {
       const dio = hasRoomDiorama(r.id);
       return `<div class="room ${dio ? 'has-diorama' : ''} s-${st} ${st === 'dry' ? '' : `z-${z}`} ${bomb ? 'bomb' : ''} ${now ? 'now' : ''} ${dealing ? 'dealing' : fx}" data-fx="${fx}" data-kind="${v.current?.kind ?? ''}" data-size="${z}" style="${dio ? '' : `--img:url('${roomArt(r.id)}');`}${tick}">
         ${dio ? renderRoomDiorama(r.id) : ''}
-        <div class="water"></div><div class="spray"></div><div class="tape"></div><div class="weld"></div><i class="actor"></i>
+        <div class="water"><i class="bubbles"></i></div><div class="spray"></div><div class="tape"></div><div class="weld"></div><i class="actor"></i>
         <span class="rname">${r.name}</span>${tag ? `<span class="rtag">${tag}</span>` : ''}
         ${chip}${dmg}
       </div>`;

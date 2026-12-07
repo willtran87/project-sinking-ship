@@ -31,7 +31,7 @@ const room = (id: string, name: string, state: string, tag = '', extra = ''): st
   const dio = hasRoomDiorama(id);
   return `<div class="room ${dio ? 'has-diorama' : ''} s-${state} ${extra}" ${dio ? '' : `style="--img:url('${roomArt(id)}')"`}>
     ${dio ? renderRoomDiorama(id) : ''}
-    <div class="water"></div><div class="spray"></div><div class="tape"></div><div class="weld"></div><i class="actor"></i>
+    <div class="water"><i class="bubbles"></i></div><div class="spray"></div><div class="tape"></div><div class="weld"></div><i class="actor"></i>
     <span class="rname">${name}</span>${tag ? `<span class="rtag">${tag}</span>` : ''}
   </div>`;
 };

@@ -564,17 +564,26 @@ const MAX_SIDE_CROP = 0.1;
  * bottom, so the waves always meet the ship feed. In a window taller than 16:9 the frame is scaled up
  * to fill more of the height, cropping up to a tenth of its width off the left (behind the menu, so
  * the helicopter on the right is never cut); any height still left over goes to the sky.
- * `x` is negative when the left is cropped.
+ * `x` is negative when the left is cropped. `fixed` is false where the menu is laid out for a phone
+ * (title.css below 901px) and the scene fills the band above it instead.
+ * A portrait monitor wider than that is `stacked`: the whole frame, uncropped, across the bottom of
+ * the window, and the menu in the sky above it (see title.ts), rather than beside a ship too small to see.
  */
-export function titleFrame(cssW: number, cssH: number): { fixed: boolean; scale: number; x: number; y: number } {
+export function titleFrame(
+  cssW: number,
+  cssH: number,
+): { fixed: boolean; stacked: boolean; scale: number; x: number; y: number } {
   const byWidth = cssW / FRAME_W;
   const byHeight = cssH / FRAME_H;
+  const fixed = cssW > 900 || (cssW >= 820 && cssW >= cssH);
+  const stacked = fixed && cssH > cssW;
   const tall = byHeight > byWidth;
-  const scale = tall ? Math.min(byHeight, byWidth / (1 - MAX_SIDE_CROP)) : byHeight;
+  const scale = stacked ? byWidth : tall ? Math.min(byHeight, byWidth / (1 - MAX_SIDE_CROP)) : byHeight;
   return {
-    fixed: cssW >= 820 && cssW >= cssH,
+    fixed,
+    stacked,
     scale,
-    x: tall ? cssW - FRAME_W * scale : (cssW - FRAME_W * scale) / 2,
+    x: tall && !stacked ? cssW - FRAME_W * scale : (cssW - FRAME_W * scale) / 2,
     y: cssH - FRAME_H * scale,
   };
 }
@@ -725,6 +734,14 @@ const TAIL_ROTOR = { x: 423.5, y: 82 - HELI_CROP_TOP, radius: 28 };
 export class TitleSplashAnimator {
   private wrapEl: HTMLElement | null = null;
   private stageCanvas: HTMLCanvasElement;
+  /**
+   * The stage's size on screen, in CSS pixels, measured only when it changes (see syncSize). Reading
+   * an element's size makes the browser lay out the page there and then, and this is needed every frame.
+   */
+  private cssW = 0;
+  private cssH = 0;
+  private sizeDirty = true;
+  private resizeObs = new ResizeObserver(() => (this.sizeDirty = true));
 
   private bgImg: HTMLImageElement;
   private lightsImg: HTMLImageElement;
@@ -1172,7 +1189,12 @@ export class TitleSplashAnimator {
     },
   ): void {
     const prevSelected = this.selectedId;
+    if (this.wrapEl !== container) {
+      if (this.wrapEl) this.resizeObs.unobserve(this.wrapEl);
+      this.resizeObs.observe(container);
+    }
     this.wrapEl = container;
+    this.sizeDirty = true;
     this.selectedId = opts.selectedId;
     this.inspectArtOnly = opts.inspectArtOnly;
     this.dimmedPanelMode = opts.dimmedPanelMode;
@@ -1380,8 +1402,13 @@ export class TitleSplashAnimator {
 
   private syncSize(): void {
     if (!this.wrapEl) return;
-    const cssW = Math.max(320, this.wrapEl.clientWidth || window.innerWidth);
-    const cssH = Math.max(240, this.wrapEl.clientHeight || window.innerHeight);
+    if (this.sizeDirty) {
+      this.sizeDirty = false;
+      this.cssW = Math.max(320, this.wrapEl.clientWidth || window.innerWidth);
+      this.cssH = Math.max(240, this.wrapEl.clientHeight || window.innerHeight);
+    }
+    const cssW = this.cssW;
+    const cssH = this.cssH;
     // One canvas pixel per screen pixel. (This used to be forced up to 1.5x on ordinary screens and
     // then squeezed back down by the browser without filtering, which blurred fine detail.)
     const dpr = Math.min(2.25, Math.max(1, window.devicePixelRatio || 1));
@@ -1419,8 +1446,10 @@ export class TitleSplashAnimator {
       this.stageCanvas.width = fbW;
       this.stageCanvas.height = fbH;
     }
-    this.stageCanvas.style.width = `${cssW}px`;
-    this.stageCanvas.style.height = `${cssH}px`;
+    const styleW = `${cssW}px`;
+    const styleH = `${cssH}px`;
+    if (this.stageCanvas.style.width !== styleW) this.stageCanvas.style.width = styleW;
+    if (this.stageCanvas.style.height !== styleH) this.stageCanvas.style.height = styleH;
   }
 
   private stepActorsAndVapor(dt: number): void {
@@ -1608,8 +1637,7 @@ export class TitleSplashAnimator {
     const ctx = this.stageCanvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr =
-      this.stageCanvas.width / Math.max(1, this.stageCanvas.clientWidth || window.innerWidth);
+    const dpr = this.stageCanvas.width / Math.max(1, this.cssW || window.innerWidth);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#040814';
     ctx.fillRect(0, 0, this.stageCanvas.width, this.stageCanvas.height);
@@ -2055,7 +2083,7 @@ export class TitleSplashAnimator {
       // The sprites are drawn smaller than they were painted. Shrinking without filtering throws
       // pixels away and leaves faces and edges ragged, so filter whenever the sprite is being
       // reduced, and keep hard pixels only when it is being enlarged.
-      const backing = this.stageCanvas.width / Math.max(1, this.stageCanvas.clientWidth || window.innerWidth);
+      const backing = this.stageCanvas.width / Math.max(1, this.cssW || window.innerWidth);
       const shrinking = pixelScale * this.viewScale * backing < 1;
       ctx.imageSmoothingEnabled = shrinking;
       if (shrinking) ctx.imageSmoothingQuality = 'high';
@@ -2433,8 +2461,8 @@ export class TitleSplashAnimator {
 
   /** The part of the scene the screen is showing, in scene pixels. */
   private viewBounds(): { x: number; y: number; w: number; h: number } {
-    const cssW = this.stageCanvas.clientWidth || window.innerWidth;
-    const cssH = this.stageCanvas.clientHeight || window.innerHeight;
+    const cssW = this.cssW || window.innerWidth;
+    const cssH = this.cssH || window.innerHeight;
     return {
       x: -this.viewOffsetX / this.viewScale - 4,
       y: -this.viewOffsetY / this.viewScale - 4,
@@ -2745,7 +2773,7 @@ export class TitleSplashAnimator {
     const bw = Math.round(nameW + copyW + 34);
     const bh = 26;
 
-    const cssW = this.stageCanvas.clientWidth || window.innerWidth;
+    const cssW = this.cssW || window.innerWidth;
     const visRightImgX = Math.min(
       1358,
       (cssW - this.viewOffsetX) / Math.max(0.001, this.viewScale) - 14,

@@ -797,10 +797,8 @@ export class ColdOpen {
     const dpr = Math.min(2.25, Math.max(1, window.devicePixelRatio || 1));
     const cssW = w / dpr;
     const cssH = h / dpr;
-    // The painted scene is 1376 x 768. Fill the window, keeping the sea along the bottom edge.
-    const scale = Math.max(cssW / 1376, cssH / 768);
-    const offX = (cssW - 1376 * scale) / 2;
-    const offY = cssH - 768 * scale;
+    // The painted scene is 1376 x 768, fitted to the window's height with the sea along the bottom edge.
+    const { scale, offX, offY } = TitleParallaxBackdrop.frame(cssW, cssH);
     const sea = this.gateSea;
     sea.setExtents(-offX / scale - 40, -offY / scale - 40, (cssW - offX) / scale + 40);
     const tr = sea.stepAndComputeTransform(t, dt);
@@ -834,13 +832,17 @@ export class ColdOpen {
     const botPx = (botEl ? botEl.offsetHeight : 76) * dpr;
     const availH = Math.max(120, fbH - topPx - botPx);
 
-    const scale = Math.max(fbW / SCENE_W, availH / SCENE_H);
+    // Fitted whole inside the aperture, like a film: a wider window shows dark bars at the sides, a
+    // taller one (a phone) dark bars above and below, and no part of the scene is ever cut off.
+    const scale = Math.min(fbW / SCENE_W, availH / SCENE_H);
     const offX = (fbW - SCENE_W * scale) * 0.5;
     const offY = topPx + (availH - SCENE_H * scale) * 0.5;
+    const clipX = Math.max(0, Math.floor(offX));
+    const clipY = Math.max(topPx, Math.floor(offY));
 
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, topPx, fbW, availH);
+    ctx.rect(clipX, clipY, fbW - 2 * clipX, Math.min(availH, Math.ceil(SCENE_H * scale)));
     ctx.clip();
     ctx.translate(offX, offY);
     ctx.scale(scale, scale);
