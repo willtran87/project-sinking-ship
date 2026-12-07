@@ -84,6 +84,17 @@ export class TitleParallaxBackdrop {
   private maxX = 1476;
   private skyTop = -70;
 
+  /**
+   * Where the painted 1376 x 768 scene sits in a window of this size, at an even scale, with the sea
+   * along the bottom edge. It is always fitted to the window's height: a narrower window crops the
+   * scene's sides, and a wider one shows the sea and sky running on past them (see setExtents), so a
+   * very wide window never blows the scene up and cuts off its sky.
+   */
+  public static frame(cssW: number, cssH: number): { scale: number; offX: number; offY: number } {
+    const scale = cssH / 768;
+    return { scale, offX: (cssW - 1376 * scale) / 2, offY: cssH - 768 * scale };
+  }
+
   /** Called when the view shows more than the painted scene, so sky and sea reach the screen edges. */
   public setExtents(minX: number, skyTop: number, maxX: number): void {
     this.minX = Math.min(-100, Math.floor(minX));

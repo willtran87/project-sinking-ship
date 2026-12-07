@@ -73,6 +73,8 @@ export class SeaBackdrop {
     this.flood.className = 'flood-sea';
     this.flood.setAttribute('aria-hidden', 'true');
     window.addEventListener('resize', () => (this.layoutDirty = true));
+    // On a phone the voyage screen scrolls under the window-fixed flood canvas: measure the rooms again.
+    window.addEventListener('scroll', () => (this.layoutDirty = true), { passive: true });
     // The screen's shake (the quake animation on .game) moves the flood canvas with it; it is placed
     // back over the window once when the shake starts, and put back when it ends.
     const onShake = (e: AnimationEvent, on: boolean) => {
@@ -360,10 +362,8 @@ export class SeaBackdrop {
     const ctx = this.canvas.getContext('2d');
     if (!ctx) return;
 
-    // The painted scene is 1376 x 768. Fill the window, keeping the sea along the bottom edge.
-    const scale = Math.max(cssW / 1376, cssH / 768);
-    const offX = (cssW - 1376 * scale) / 2;
-    const offY = cssH - 768 * scale;
+    // The painted scene is 1376 x 768, fitted to the window's height with the sea along the bottom edge.
+    const { scale, offX, offY } = TitleParallaxBackdrop.frame(cssW, cssH);
     this.parallax.setExtents(-offX / scale - 40, -offY / scale - 40, (cssW - offX) / scale + 40);
     const tr = this.parallax.stepAndComputeTransform(t, dt);
 

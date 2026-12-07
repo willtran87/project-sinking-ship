@@ -1,6 +1,14 @@
 import type { ManagerId } from '../core/rules';
 import { TitleParallaxBackdrop, type TitleParallaxTransform } from '../visuals/TitleParallaxBackdrop';
 
+/** The painted scene's size, in scene pixels. */
+const SCENE_W = 1376;
+const SCENE_H = 768;
+/** The middle of the action (the ship and the helicopter, about y 120 to 560), in scene pixels. */
+const ACTION_MID_Y = 340;
+/** Most of the scene's width a tall window may crop, half off each side. */
+const END_MAX_SIDE_CROP = 0.08;
+
 /**
  * The living scene behind the career result, on the same sea and sky as the title.
  *  - Lost: the ship, with nobody left aboard, is already standing on her stern, bow high, and
@@ -27,8 +35,16 @@ export class EndScene {
   private me: ManagerId | null = null;
   private started = 0;
   private last = 0;
+  /**
+   * The open band between the result's banner and its podium, in window pixels: in a window taller
+   * than the scene the ship and helicopter are placed in it (see place). Measured on a resize and while
+   * the page settles in, not every frame (reading the layout makes the browser lay the page out).
+   */
+  private band: { top: number; bottom: number } | null = null;
+  private bandDirty = true;
 
   constructor() {
+    window.addEventListener('resize', () => (this.bandDirty = true));
     this.canvas.className = 'end-scene';
     this.canvas.setAttribute('aria-hidden', 'true');
     this.parallax.showFlare = false;
@@ -54,6 +70,7 @@ export class EndScene {
     this.canvas.style.display = '';
     this.started = performance.now();
     this.last = this.started;
+    this.bandDirty = true;
     if (this.running) return;
     this.running = true;
     const loop = (now: number) => {
@@ -110,10 +127,7 @@ export class EndScene {
     const ctx = this.canvas.getContext('2d');
     if (!ctx) return;
 
-    // The painted scene is 1376 x 768. Fill the window; keep the sea along the bottom edge.
-    const scale = Math.max(cssW / 1376, cssH / 768);
-    const offX = (cssW - 1376 * scale) / 2;
-    const offY = cssH - 768 * scale;
+    const { scale, offX, offY } = this.place(cssW, cssH, t);
     const view = { x: -offX / scale, y: -offY / scale, w: cssW / scale, h: cssH / scale };
     this.parallax.setExtents(view.x - 40, view.y - 40, view.x + view.w + 40);
     const tr = this.parallax.stepAndComputeTransform(t, dt);
@@ -135,6 +149,18 @@ export class EndScene {
       this.drawSinkingShip(ctx, t);
     }
     this.parallax.drawHullContactAndForegroundWaves(ctx, t, tr, false);
+    // A tall window that lifts the scene off its bottom edge: deep water below the painted sea, the
+    // nearest waves fading down into it so there is no edge where the painting stops.
+    const below = view.y + view.h - SCENE_H;
+    if (below > 0) {
+      const fade = 110;
+      const deep = ctx.createLinearGradient(0, SCENE_H - fade, 0, SCENE_H + below);
+      deep.addColorStop(0, 'rgba(13, 31, 63, 0)');
+      deep.addColorStop(fade / (fade + below), '#0d1f3f');
+      deep.addColorStop(1, '#050a18');
+      ctx.fillStyle = deep;
+      ctx.fillRect(view.x, SCENE_H - fade, view.w, below + fade);
+    }
     if (this.won) this.drawEscape(ctx, t, dpr * scale);
     else this.drawFoam(ctx, t);
     this.drawRain(ctx, t, view);
@@ -152,6 +178,31 @@ export class EndScene {
     shade.addColorStop(1, 'rgba(2, 4, 12, 0.55)');
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, w, h);
+  }
+
+  /**
+   * Where the painted scene sits. A window about as wide as the scene or wider: fitted to its height
+   * with the sea along the bottom edge, as on the voyage screen. A taller one (a portrait monitor)
+   * would blow the scene up until only a corner of the ship or helicopter showed, so it is fitted to the
+   * width instead (at most a little of each side cropped), and lifted so the action, the ship and the
+   * helicopter, sits in the open band between the banner and the podium; deep water fills below.
+   */
+  private place(cssW: number, cssH: number, t: number): { scale: number; offX: number; offY: number } {
+    // Fitted to the height while that crops no more than END_MAX_SIDE_CROP (16:9 and wider, and
+    // phones, whose result is a scrolling page over the scene); below that ratio the two fits meet.
+    if (cssW <= 900 || cssW / cssH >= (SCENE_W / SCENE_H) * (1 - END_MAX_SIDE_CROP)) return TitleParallaxBackdrop.frame(cssW, cssH);
+    // The page slides in over its first moments: measure until it has settled, then only on a resize.
+    if (this.bandDirty || t < 1.8) {
+      this.bandDirty = false;
+      const banner = document.querySelector('.final .final-banner')?.getBoundingClientRect();
+      const bottom = document.querySelector('.final .final-bottom')?.getBoundingClientRect();
+      this.band = banner && bottom ? { top: banner.bottom, bottom: Math.min(cssH, bottom.top) } : null;
+    }
+    const scale = Math.min(cssH / SCENE_H, cssW / SCENE_W / (1 - END_MAX_SIDE_CROP));
+    const anchored = cssH - SCENE_H * scale;
+    // A little below the band's middle: the open sky above reads better than open water below.
+    const mid = this.band && this.band.bottom > this.band.top ? this.band.top + (this.band.bottom - this.band.top) * 0.6 : cssH * 0.55;
+    return { scale, offX: (cssW - SCENE_W * scale) / 2, offY: Math.min(anchored, mid - ACTION_MID_Y * scale) };
   }
 
   /** 0 at the start, easing to 1 as the ship settles into its final position. */

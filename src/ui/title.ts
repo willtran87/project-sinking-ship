@@ -6,7 +6,7 @@ import { music } from './music';
 import { waveWipe } from './wipe';
 import { isMuted, sfx, titleAudio, toggleMute } from './sound';
 import { sfx as ambience } from './SoundFX';
-import { TitleSplashAnimator, titleFrame } from './TitleSplashAnimator';
+import { FRAME_H, TitleSplashAnimator, titleFrame } from './TitleSplashAnimator';
 
 
 const PICK_KEY = 'ss_pfl_manager';
@@ -322,9 +322,29 @@ export class TitleScreen {
     const stage = this.rootEl.querySelector<HTMLElement>('.ts-content-stage');
     const panel = this.rootEl.querySelector<HTMLElement>('.ts-hero-panel');
     this.rootEl.classList.toggle('framed', frame.fixed);
+    this.rootEl.classList.toggle('stacked', frame.stacked);
+    if (!stage || !panel) return;
+    if (frame.stacked) {
+      // A portrait monitor: the ship along the bottom, the menu centred in the sky above her and
+      // sized to fill most of it (but never wider than most of the window).
+      const ticker = this.rootEl.querySelector<HTMLElement>('.ts-ticker-bar');
+      stage.style.paddingLeft = '';
+      stage.style.paddingTop = '';
+      stage.style.paddingBottom = `${Math.max(0, Math.round(FRAME_H * frame.scale - (ticker?.offsetHeight ?? 0)))}px`;
+      panel.style.zoom = '1';
+      const natural = panel.getBoundingClientRect();
+      const sky = stage.clientHeight - parseFloat(stage.style.paddingBottom) - 40;
+      const zoom = Math.min((sky * 0.92) / Math.max(1, natural.height), (window.innerWidth * 0.62) / Math.max(1, natural.width), 2.2);
+      panel.style.zoom = String(Math.max(0.6, zoom));
+      return;
+    }
+    stage.style.paddingBottom = '';
     // When a tall window crops the scene's left edge (frame.x < 0), the menu keeps to the screen's edge.
-    if (stage) stage.style.paddingLeft = frame.fixed ? `${Math.round(Math.max(0, frame.x) + 28 * frame.scale)}px` : '';
-    if (panel) panel.style.zoom = frame.fixed ? String(MENU_ZOOM * frame.scale) : '';
+    stage.style.paddingLeft = frame.fixed ? `${Math.round(Math.max(0, frame.x) + 28 * frame.scale)}px` : '';
+    // A tall window puts its spare height into sky above the frame: the menu stays centred on the
+    // frame, beside the ship, not on the whole window.
+    stage.style.paddingTop = frame.fixed && frame.y > 0 ? `${Math.round(frame.y + 20 * frame.scale)}px` : '';
+    panel.style.zoom = frame.fixed ? String(MENU_ZOOM * frame.scale) : '';
   }
 
   private bind(): void {
