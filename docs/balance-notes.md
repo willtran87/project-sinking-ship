@@ -1,6 +1,6 @@
 # Balance notes
 
-How the game's numbers were tuned, what was tried, what the numbers showed, and what to keep in mind next time. The README's "Balance at a glance" gives the headline results; this is the working behind them.
+How the game's numbers were tuned, what was tried, what the numbers showed, and what to keep in mind next time. The README's "Balance at a glance" gives the headline results; this is the working behind them. For the exact payout, probability, slack and AI decision equations themselves, see [balance-and-ai-math.md](balance-and-ai-math.md).
 
 - [How to reproduce](#how-to-reproduce)
 - [Method](#method)

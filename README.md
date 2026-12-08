@@ -141,12 +141,13 @@ tests/
   support/balance-study.ts  the full balance study: seed sets, intervals, the shape of a voyage
 docs/
   game-mechanics-research.md   the research behind this design
+  balance-and-ai-math.md       exact equations for payouts, deck odds, AI rival decisions, and balance guardrails
   balance-notes.md             how the numbers were tuned: method, experiments, findings, lessons
 ```
 
 ### Balance at a glance
 
-Career win rates for a scripted player: the average over every seat, then the worst and best seat. From `tests/support/balance-study.ts` (three independent seed sets, 9,600 careers per row); the method, the 95% intervals, the comparison with the old rules and the whole tuning history are in [docs/balance-notes.md](docs/balance-notes.md). A fair share is one in four, one in six or one in eight.
+Career win rates for a scripted player: the average over every seat, then the worst and best seat. From `tests/support/balance-study.ts` (three independent seed sets, 9,600 careers per row); the exact payout, probability and AI decision equations are in [docs/balance-and-ai-math.md](docs/balance-and-ai-math.md), and the method, 95% intervals, comparison with the old rules and tuning history are in [docs/balance-notes.md](docs/balance-notes.md). A fair share is one in four, one in six or one in eight.
 
 | How you play | 4 players | 6 players | 8 players |
 | --- | --- | --- | --- |
