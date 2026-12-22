@@ -18,6 +18,7 @@ const END_MAX_SIDE_CROP = 0.08;
  */
 export class EndScene {
   private canvas = document.createElement('canvas');
+  private ctx: CanvasRenderingContext2D | null = null;
   private parallax = new TitleParallaxBackdrop();
   private ship = new Image();
   private lights = new Image();
@@ -42,16 +43,28 @@ export class EndScene {
    */
   private band: { top: number; bottom: number } | null = null;
   private bandDirty = true;
+  private assetsLoaded = false;
+  private vignetteGrad: CanvasGradient | null = null;
+  private vignetteW = 0;
+  private vignetteH = 0;
+  private onResizeBound: () => void;
 
   constructor() {
-    window.addEventListener('resize', () => (this.bandDirty = true));
+    this.onResizeBound = () => (this.bandDirty = true);
+    window.addEventListener('resize', this.onResizeBound);
     this.canvas.className = 'end-scene';
     this.canvas.setAttribute('aria-hidden', 'true');
     this.parallax.showFlare = false;
+  }
+
+  /** Lazily fetch end-scene ship layers on first career result instead of eagerly at page load. */
+  private ensureAssets(): void {
+    if (this.assetsLoaded) return;
+    this.assetsLoaded = true;
     // Clean decoupled full-keel hull + shared Title Screen lighting, siren, and neon AI layers
     // so she can be lifted and tilted clear of the water with zero baked halo noise.
-    this.ship.src = 'assets/world/end_ship_hull.webp';
     this.ship.onload = () => this.buildShipMask();
+    this.ship.src = 'assets/world/end_ship_hull.webp';
     this.lights.src = 'assets/world/end_ship_lights.webp';
     this.sirens.src = 'assets/world/title_ship_sirens.webp';
     this.aiSign.src = 'assets/world/title_ship_ai.webp';
@@ -59,12 +72,13 @@ export class EndScene {
 
   start(won: boolean, me: ManagerId): void {
     if (this.running && this.won === won && this.me === me) return;
+    this.ensureAssets();
     this.won = won;
     this.me = me;
     this.seat = { a: new Image(), b: new Image() };
     if (won) {
-      this.heli.src = 'assets/sprites/heli_empty.png';
-      for (const k of ['a', 'b'] as const) this.seat[k].src = `assets/sprites/${me}_seat_${k}.png`;
+      this.heli.src = 'assets/sprites/heli_empty.webp';
+      for (const k of ['a', 'b'] as const) this.seat[k].src = `assets/sprites/${me}_seat_${k}.webp`;
     }
     if (!this.canvas.isConnected) document.body.prepend(this.canvas);
     this.canvas.style.display = '';
@@ -88,6 +102,16 @@ export class EndScene {
     this.canvas.style.display = 'none';
   }
 
+  dispose(): void {
+    this.stop();
+    window.removeEventListener('resize', this.onResizeBound);
+    this.canvas.width = 0;
+    this.canvas.height = 0;
+    this.canvas.remove();
+    this.shipMask = null;
+    this.vignetteGrad = null;
+  }
+
   private noise(n: number): number {
     const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
     return x - Math.floor(x);
@@ -99,7 +123,7 @@ export class EndScene {
     const c = document.createElement('canvas');
     c.width = mw;
     c.height = mh;
-    const g = c.getContext('2d');
+    const g = c.getContext('2d', { willReadFrequently: true });
     if (!g) return;
     g.drawImage(this.ship, 0, 0, mw, mh);
     const d = g.getImageData(0, 0, mw, mh).data;
@@ -108,6 +132,8 @@ export class EndScene {
       mask[i] = d[i * 4 + 3] > 110 ? 1 : 0;
     }
     this.shipMask = mask;
+    c.width = 0;
+    c.height = 0;
   }
 
   private ready(img: HTMLImageElement): boolean {
@@ -124,7 +150,7 @@ export class EndScene {
       this.canvas.width = w;
       this.canvas.height = h;
     }
-    const ctx = this.canvas.getContext('2d');
+    const ctx = (this.ctx ??= this.canvas.getContext('2d', { alpha: false }));
     if (!ctx) return;
 
     const { scale, offX, offY } = this.place(cssW, cssH, t);
@@ -171,12 +197,17 @@ export class EndScene {
       ctx.globalCompositeOperation = 'source-over';
     }
 
-    // Darken the corners a little.
+    // Darken the corners a little (cached radial gradient rebuilt only on canvas resize).
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const shade = ctx.createRadialGradient(w / 2, h * 0.42, h * 0.4, w / 2, h * 0.42, Math.hypot(w, h) * 0.62);
-    shade.addColorStop(0, 'rgba(2, 4, 12, 0)');
-    shade.addColorStop(1, 'rgba(2, 4, 12, 0.55)');
-    ctx.fillStyle = shade;
+    if (!this.vignetteGrad || this.vignetteW !== w || this.vignetteH !== h) {
+      const shade = ctx.createRadialGradient(w / 2, h * 0.42, h * 0.4, w / 2, h * 0.42, Math.hypot(w, h) * 0.62);
+      shade.addColorStop(0, 'rgba(2, 4, 12, 0)');
+      shade.addColorStop(1, 'rgba(2, 4, 12, 0.55)');
+      this.vignetteGrad = shade;
+      this.vignetteW = w;
+      this.vignetteH = h;
+    }
+    ctx.fillStyle = this.vignetteGrad;
     ctx.fillRect(0, 0, w, h);
   }
 

@@ -24,13 +24,13 @@
   inset: 0;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
-  transition: filter 0.3s ease;
+  transition: opacity 0.3s ease;
 }
 .ts-stage-canvas.dimmed {
-  filter: brightness(0.42) saturate(0.9) blur(2px);
+  opacity: 0.45;
 }
 .ts-overlay.mode-art .ts-stage-canvas {
-  filter: none;
+  opacity: 1;
 }
 
 /* Cinematic 0.58s Launch Dive UI Transition */
@@ -88,41 +88,7 @@
   );
 }
 
-/* Top-Right Compact Pill Bar */
-.ts-top-utils {
-  position: absolute;
-  top: 16px;
-  right: 20px;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ts-util-pill {
-  /* No backdrop blur here or on the panels below: the scene behind is redrawn every frame, so the blur
-     was recomputed every frame too, and through a panel this opaque it barely showed. */
-  background: rgba(9, 16, 34, 0.82);
-  border: 1.5px solid rgba(148, 163, 184, 0.45);
-  color: #e2e8f0;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10.5px;
-  font-weight: 800;
-  padding: 6px 12px;
-  border-radius: 999px;
-  cursor: pointer;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
-  transition: transform 0.12s ease, border-color 0.12s ease, color 0.12s ease;
-}
-.ts-util-pill:hover,
-.ts-util-pill.active {
-  transform: translateY(-1px);
-  border-color: #fde047;
-  color: #fef08a;
-}
-.ts-util-pill.muted {
-  border-color: #ef4444;
-  color: #fca5a5;
-}
+/* Shared top-right utility pills live in styles.css so Cold Open has them before title.css loads. */
 
 .ts-content-stage {
   position: relative;
@@ -229,18 +195,7 @@
   0%, 62% { transform: translateX(0); }
   100% { transform: translateX(453.85%); }
 }
-.ts-rivet {
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #fef08a 0%, #b45309 85%);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
-}
-.ts-rivet.tl { top: 6px; left: 6px; }
-.ts-rivet.tr { top: 6px; right: 6px; }
-.ts-rivet.bl { bottom: 6px; left: 6px; }
-.ts-rivet.br { bottom: 6px; right: 6px; }
+/* Corner rivets styled in styles.css (shared with Cold Open brass plaque). */
 
 .ts-logo-top-row {
   display: flex;
@@ -587,11 +542,11 @@
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.13s ease, filter 0.13s ease;
+  transition: transform 0.13s ease, border-color 0.13s ease, box-shadow 0.13s ease;
 }
 .ts-cta:hover {
   transform: translateY(-2px);
-  filter: brightness(1.1);
+  border-color: #fef08a;
 }
 .ts-cta-ico { font-size: 20px; line-height: 1; }
 .ts-cta-txt {

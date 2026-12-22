@@ -1,9 +1,44 @@
 import { PROFILES } from '../content/lines';
 import { MANAGER_IDS as ALL_MANAGER_IDS, type ManagerId } from '../core/rules';
-import { getSharedPixelWaterAssets } from '../visuals/PixelWaterTextures';
+import { getSharedFunnelPuffs } from '../visuals/PixelWaterTextures';
 import { TitleParallaxBackdrop, TitleParallaxTransform, shipHeave } from '../visuals/TitleParallaxBackdrop';
 import { HullPourEffect } from '../visuals/HullPourEffect';
 import { PixelSplash } from '../visuals/PixelSplash';
+import { FrameTaskQueue } from './prefs';
+
+/** Precomputed 256-entry gamma LUT (avoids 3× Math.pow per pixel across 72+ character sprites). */
+export function buildGammaLut(gamma: number): Uint8Array {
+  const lut = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) {
+    lut[i] = Math.min(255, Math.round(255 * Math.pow(i / 255, gamma)));
+  }
+  return lut;
+}
+
+const GAMMA_093_LUT = buildGammaLut(0.93);
+
+/**
+ * Thresholds semi-transparent alpha fringe and applies a gentle 0.93 gamma lift to non-dark
+ * pixels in place using a precomputed LUT (bit-for-bit identical to per-pixel Math.pow).
+ */
+export function cleanSpriteRgbaInPlace(d: Uint8ClampedArray): void {
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 115) {
+      d[i + 3] = 0;
+      continue;
+    }
+    const r = d[i];
+    const g = d[i + 1];
+    const b = d[i + 2];
+    const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+    if (luma > 26) {
+      d[i] = GAMMA_093_LUT[r];
+      d[i + 1] = GAMMA_093_LUT[g];
+      d[i + 2] = GAMMA_093_LUT[b];
+    }
+    d[i + 3] = 255;
+  }
+}
 
 export interface SplashCharHitbox {
   id: ManagerId;
@@ -734,6 +769,7 @@ const TAIL_ROTOR = { x: 423.5, y: 82 - HELI_CROP_TOP, radius: 28 };
 export class TitleSplashAnimator {
   private wrapEl: HTMLElement | null = null;
   private stageCanvas: HTMLCanvasElement;
+  private stageCtx: CanvasRenderingContext2D | null = null;
   /**
    * The stage's size on screen, in CSS pixels, measured only when it changes (see syncSize). Reading
    * an element's size makes the browser lay out the page there and then, and this is needed every frame.
@@ -753,10 +789,13 @@ export class TitleSplashAnimator {
   /** The deck's surface, to keep reflections and shadows on it (see deckSurfacePath). */
   private deckSurface = deckSurfacePath();
   /**
-   * The ship's rim and upper hull along the deck's front edge, cut from the ship art and drawn again
-   * after the crew, so anyone at the edge is behind the rim rather than standing on air in front of it.
+   * The ship's rim and upper hull along the deck's front edge, cropped tightly to its active
+   * bounding box (816x368 instead of full 1376x768) and drawn again after the crew.
    */
-  private deckRim: HTMLCanvasElement | null = null;
+  private deckRim: { canvas: HTMLCanvasElement; x: number; y: number } | null = null;
+  private assetsStarted = false;
+  private disposed = false;
+  private workQueue = new FrameTaskQueue(6);
   /** White water where the hull slaps the sea (the same pixel splashes as in a voyage). */
   private splashes = new PixelSplash();
   /** Which way her heave was last going, to catch the moment she bottoms out; and the next small slap. */
@@ -794,8 +833,16 @@ export class TitleSplashAnimator {
   private wisps: VaporWisp[] = [];
   private emitAccum = 0;
 
-  private activeBark: { id: ManagerId; text: string; timer: number; maxTimer: number; reply?: boolean } | null =
-    null;
+  private activeBark: {
+    id: ManagerId;
+    text: string;
+    timer: number;
+    maxTimer: number;
+    reply?: boolean;
+    nameStr?: string;
+    nameW?: number;
+    copyW?: number;
+  } | null = null;
   private banterCooldown = 1.4;
   private banterTurnIdx = 0;
 
@@ -819,6 +866,7 @@ export class TitleSplashAnimator {
   ) {
     this.stageCanvas = document.createElement('canvas');
     this.stageCanvas.className = 'ts-stage-canvas';
+    this.stageCtx = this.stageCanvas.getContext('2d', { alpha: false });
 
     this.windowPointerListener = (e: PointerEvent) => {
       const w = Math.max(1, window.innerWidth);
@@ -827,34 +875,50 @@ export class TitleSplashAnimator {
     };
 
     this.bgImg = new Image();
-    this.bgImg.src = 'assets/world/title_ship_hull.webp?v=3';
-    this.bgImg.onload = () => {
-      this.bgLoaded = true;
-      this.deckRim = this.buildDeckRim(this.bgImg);
-    };
-
     this.lightsImg = new Image();
-    this.lightsImg.src = 'assets/world/title_ship_lights.webp?v=3';
-    this.lightsImg.onload = () => {
-      this.lightsLoaded = true;
-      this.sternWindows = this.findSternWindows(this.lightsImg, 189, 269);
-    };
-
     this.aiSignImg = new Image();
-    this.aiSignImg.src = 'assets/world/title_ship_ai.webp?v=2';
+    this.sirensImg = new Image();
+
+    this.actors = this.createInitialActors('justin');
+  }
+
+  /** Lazily kick off ship/sprite image loads & time-sliced preprocessing once Title is needed or warmed. */
+  public warm(): void {
+    if (this.assetsStarted || this.disposed) return;
+    this.assetsStarted = true;
+
+    this.bgImg.onload = () => {
+      if (this.disposed) return;
+      this.bgLoaded = true;
+      this.workQueue.enqueue(() => {
+        if (!this.disposed) this.deckRim = this.buildDeckRim(this.bgImg);
+      });
+    };
+    this.bgImg.src = 'assets/world/title_ship_hull.webp?v=3';
+
+    this.lightsImg.onload = () => {
+      if (this.disposed) return;
+      this.lightsLoaded = true;
+      this.workQueue.enqueue(() => {
+        if (!this.disposed) this.sternWindows = this.findSternWindows(this.lightsImg, 189, 269);
+      });
+    };
+    this.lightsImg.src = 'assets/world/title_ship_lights.webp?v=3';
+
     this.aiSignImg.onload = () => {
       this.aiSignLoaded = true;
     };
+    this.aiSignImg.src = 'assets/world/title_ship_ai.webp?v=2';
 
-    this.sirensImg = new Image();
-    this.sirensImg.src = 'assets/world/title_ship_sirens.webp?v=2';
     this.sirensImg.onload = () => {
       this.sirensLoaded = true;
     };
+    this.sirensImg.src = 'assets/world/title_ship_sirens.webp?v=2';
 
-    this.hullPour.build();
+    this.workQueue.enqueue(() => {
+      if (!this.disposed) this.hullPour.ensureBuilt();
+    });
 
-    this.actors = this.createInitialActors('justin');
     this.loadTransparentSpriteAssets();
   }
 
@@ -936,30 +1000,40 @@ export class TitleSplashAnimator {
 
   private loadTransparentSpriteAssets(): void {
     const heliImg = new Image();
-    heliImg.src = 'assets/sprites/helicopter.png';
     heliImg.onload = () => {
-      this.heliCanvas = this.cleanTransparentSprite(heliImg, { cropTopPx: HELI_CROP_TOP });
+      this.workQueue.enqueue(() => {
+        if (!this.disposed) this.heliCanvas = this.cleanTransparentSprite(heliImg, { cropTopPx: HELI_CROP_TOP });
+      });
     };
+    heliImg.src = 'assets/sprites/helicopter.webp';
 
     for (const id of ALL_MANAGER_IDS) {
       Promise.all([
-        this.loadImg(`assets/sprites/${id}_0.png`),
-        this.loadImg(`assets/sprites/${id}_1.png`),
-        this.loadImg(`assets/sprites/${id}_2.png`),
+        this.loadImg(`assets/sprites/${id}_0.webp`),
+        this.loadImg(`assets/sprites/${id}_1.webp`),
+        this.loadImg(`assets/sprites/${id}_2.webp`),
       ])
         .then(([img0, img1, img2]) => {
-          const set = this.buildCharacterFrameSet(id, img0, img1, img2);
-          this.charFrames[id] = set;
-          // Extra poses load separately; any that are missing are simply never used.
-          for (let n = 0; n < EXTRA_POSES; n++) {
-            this.loadImg(`assets/sprites/${id}_p${n}.png`)
-              .then((img) => {
-                const right = this.padTopCanvas(this.cleanTransparentSprite(img), 6);
-                set.poses.right.push(right);
-                set.poses.left.push(this.flipCanvasHorizontal(right));
-              })
-              .catch(() => undefined);
-          }
+          if (this.disposed) return;
+          this.workQueue.enqueue(() => {
+            if (this.disposed) return;
+            const set = this.buildCharacterFrameSet(id, img0, img1, img2);
+            this.charFrames[id] = set;
+            // Extra poses load separately and process time-sliced so 60 fps stays smooth.
+            for (let n = 0; n < EXTRA_POSES; n++) {
+              this.loadImg(`assets/sprites/${id}_p${n}.webp`)
+                .then((img) => {
+                  if (this.disposed) return;
+                  this.workQueue.enqueue(() => {
+                    if (this.disposed) return;
+                    const right = this.padTopCanvas(this.cleanTransparentSprite(img), 6);
+                    set.poses.right.push(right);
+                    set.poses.left.push(this.flipCanvasHorizontal(right));
+                  });
+                })
+                .catch(() => undefined);
+            }
+          });
         })
         .catch(() => {
           // Graceful no-op if asset still loading
@@ -992,23 +1066,7 @@ export class TitleSplashAnimator {
     ctx.drawImage(img, 0, cropTop, w, h, 0, 0, w, h);
 
     const imgData = ctx.getImageData(0, 0, w, h);
-    const d = imgData.data;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4;
-        if (d[i + 3] < 115) {
-          d[i + 3] = 0;
-          continue;
-        }
-        const luma = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-        if (luma > 26) {
-          d[i] = Math.min(255, Math.round(255 * Math.pow(d[i] / 255, 0.93)));
-          d[i + 1] = Math.min(255, Math.round(255 * Math.pow(d[i + 1] / 255, 0.93)));
-          d[i + 2] = Math.min(255, Math.round(255 * Math.pow(d[i + 2] / 255, 0.93)));
-        }
-        d[i + 3] = 255;
-      }
-    }
+    cleanSpriteRgbaInPlace(imgData.data);
     ctx.putImageData(imgData, 0, 0);
     return c;
   }
@@ -1188,6 +1246,7 @@ export class TitleSplashAnimator {
       dimmedPanelMode: boolean;
     },
   ): void {
+    this.warm();
     const prevSelected = this.selectedId;
     if (this.wrapEl !== container) {
       if (this.wrapEl) this.resizeObs.unobserve(this.wrapEl);
@@ -1385,6 +1444,48 @@ export class TitleSplashAnimator {
     }
   }
 
+  /** Cleanly stop loops, observers, queued work, and release offscreen canvases. */
+  public dispose(): void {
+    this.disposed = true;
+    this.stop();
+    this.workQueue.dispose();
+    this.resizeObs.disconnect();
+    this.hullPour.dispose();
+    if (this.deckRim) {
+      this.deckRim.canvas.width = 0;
+      this.deckRim.canvas.height = 0;
+      this.deckRim = null;
+    }
+    if (this.heliCanvas) {
+      this.heliCanvas.width = 0;
+      this.heliCanvas.height = 0;
+      this.heliCanvas = null;
+    }
+    for (const set of Object.values(this.charFrames)) {
+      if (!set) continue;
+      for (const c of Object.values(set.right)) {
+        c.width = 0;
+        c.height = 0;
+      }
+      for (const c of Object.values(set.left)) {
+        c.width = 0;
+        c.height = 0;
+      }
+      for (const c of set.poses.right) {
+        c.width = 0;
+        c.height = 0;
+      }
+      for (const c of set.poses.left) {
+        c.width = 0;
+        c.height = 0;
+      }
+    }
+    this.charFrames = {};
+    this.stageCanvas.width = 0;
+    this.stageCanvas.height = 0;
+    this.wrapEl = null;
+  }
+
   private clientToImageCoords(clientX: number, clientY: number): { x: number; y: number } | null {
     if (!this.wrapEl) return null;
     const rect = this.wrapEl.getBoundingClientRect();
@@ -1411,7 +1512,7 @@ export class TitleSplashAnimator {
     const cssH = this.cssH;
     // One canvas pixel per screen pixel. (This used to be forced up to 1.5x on ordinary screens and
     // then squeezed back down by the browser without filtering, which blurred fine detail.)
-    const dpr = Math.min(2.25, Math.max(1, window.devicePixelRatio || 1));
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
 
     const imgW = 1376;
     const imgH = 768;
@@ -1634,7 +1735,7 @@ export class TitleSplashAnimator {
     const tr = this.parallax.stepAndComputeTransform(t, dt);
     this.lastParallaxTr = tr;
 
-    const ctx = this.stageCanvas.getContext('2d');
+    const ctx = (this.stageCtx ??= this.stageCanvas.getContext('2d', { alpha: false }));
     if (!ctx) return;
 
     const dpr = this.stageCanvas.width / Math.max(1, this.cssW || window.innerWidth);
@@ -2368,7 +2469,8 @@ export class TitleSplashAnimator {
 
   private beam = { ax: 0, ay: 0, bx: 0, by: 0, cx: 0, cy: 0 };
   /** Lit windows on the stern half of the ship; each is a list of [x, y, width] pixel runs. */
-  private sternWindows: Array<Array<[number, number, number]>> = [];
+  /** Cached Path2D per lit stern window cluster (replaces hundreds of 1px scanline fillRect calls/frame). */
+  private sternWindows: Path2D[] = [];
 
   /**
    * Splashes where the hull meets the sea, as in a voyage when the ship rocks: each time she bottoms out
@@ -2396,24 +2498,28 @@ export class TitleSplashAnimator {
     this.splashes.step(ctx, dt);
   }
 
-  /** Cut the band of rim and hull just below the deck's front edge out of the ship art. */
-  private buildDeckRim(img: HTMLImageElement): HTMLCanvasElement {
+  /** Cut the band of rim and hull just below the deck's front edge out of the ship art, cropped tightly. */
+  private buildDeckRim(img: HTMLImageElement): { canvas: HTMLCanvasElement; x: number; y: number } {
+    const x0 = DECK_FRONT_EDGE[0][0];
+    const y0 = 400;
+    const cw = 1376 - x0;
+    const ch = 768 - y0;
     const c = document.createElement('canvas');
-    c.width = 1376;
-    c.height = 768;
-    const g = c.getContext('2d');
-    if (!g) return c;
-    g.drawImage(img, 0, 0, 1376, 768);
+    c.width = cw;
+    c.height = ch;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    if (!g) return { canvas: c, x: x0, y: y0 };
+    g.drawImage(img, x0, y0, cw, ch, 0, 0, cw, ch);
     // A band a little above the traced edge (which is only approximate) down to the rim's depth; at the
     // bow, where the trace follows the rim closely and the pipes' shadows sit just above it, from the
     // edge itself...
     const lift = (x: number) => (x >= 1280 ? 0 : 10);
     const band = new Path2D();
-    band.moveTo(DECK_FRONT_EDGE[0][0], DECK_FRONT_EDGE[0][1] - lift(DECK_FRONT_EDGE[0][0]));
-    for (const [x, y] of DECK_FRONT_EDGE) band.lineTo(x, y - lift(x));
+    band.moveTo(DECK_FRONT_EDGE[0][0] - x0, DECK_FRONT_EDGE[0][1] - lift(DECK_FRONT_EDGE[0][0]) - y0);
+    for (const [x, y] of DECK_FRONT_EDGE) band.lineTo(x - x0, y - lift(x) - y0);
     for (let i = DECK_FRONT_EDGE.length - 1; i >= 0; i--) {
       const [x, y] = DECK_FRONT_EDGE[i];
-      band.lineTo(x, y + DECK_RIM_DEPTH);
+      band.lineTo(x - x0, y + DECK_RIM_DEPTH - y0);
     }
     band.closePath();
     g.globalCompositeOperation = 'destination-in';
@@ -2421,9 +2527,7 @@ export class TitleSplashAnimator {
     g.globalCompositeOperation = 'source-over';
     // ...then the art decides: any deck plank in it is taken out, leaving only the rim, its dark
     // outline and the hull, so no deck is ever drawn over the crew.
-    const x0 = DECK_FRONT_EDGE[0][0];
-    const y0 = 400;
-    const data = g.getImageData(x0, y0, 1376 - x0, 768 - y0);
+    const data = g.getImageData(0, 0, cw, ch);
     const d = data.data;
     for (let i = 0; i < d.length; i += 4) {
       const r = d[i];
@@ -2435,8 +2539,8 @@ export class TitleSplashAnimator {
       const shaded = r > 35 && r >= gr && gr >= b && r - b > 8;
       if (lit || shaded) d[i + 3] = 0;
     }
-    g.putImageData(data, x0, y0);
-    return c;
+    g.putImageData(data, 0, 0);
+    return { canvas: c, x: x0, y: y0 };
   }
 
   /**
@@ -2450,7 +2554,7 @@ export class TitleSplashAnimator {
     ctx.translate(720, 620);
     ctx.rotate(tr.shipRollRad);
     ctx.translate(-720, -620);
-    ctx.drawImage(this.deckRim, 0, 0);
+    ctx.drawImage(this.deckRim.canvas, this.deckRim.x, this.deckRim.y);
     ctx.restore();
   }
 
@@ -2646,7 +2750,7 @@ export class TitleSplashAnimator {
 
   /** Dark smoke streaming off the two funnels in the wind. */
   private drawFunnelSmoke(ctx: CanvasRenderingContext2D, t: number): void {
-    const puffs = getSharedPixelWaterAssets().funnelPuffs;
+    const puffs = getSharedFunnelPuffs();
     if (!puffs.length) return;
     const tops = [
       { x: 262, y: 350 },
@@ -2670,8 +2774,8 @@ export class TitleSplashAnimator {
     ctx.restore();
   }
 
-  /** Find the lit windows on the stern half of the ship so each can shimmer on its own. */
-  private findSternWindows(img: HTMLImageElement, offsetX = 0, offsetY = 0): Array<Array<[number, number, number]>> {
+  /** Find the lit windows on the stern half of the ship and compile each cluster into one Path2D. */
+  private findSternWindows(img: HTMLImageElement, offsetX = 0, offsetY = 0): Path2D[] {
     const rx = Math.max(0, 176 - offsetX);
     const ry = Math.max(0, 310 - offsetY);
     const rw = Math.min(img.naturalWidth - rx, 660);
@@ -2683,9 +2787,11 @@ export class TitleSplashAnimator {
     const g = c.getContext('2d', { willReadFrequently: true })!;
     g.drawImage(img, rx, ry, rw, rh, 0, 0, rw, rh);
     const d = g.getImageData(0, 0, rw, rh).data;
+    c.width = 0;
+    c.height = 0;
     const warm = (i: number) => d[i + 3] > 110 && d[i] > 195 && d[i + 1] > 140 && d[i] - d[i + 2] > 55;
     const seen = new Uint8Array(rw * rh);
-    const found: Array<{ cy: number; runs: Array<[number, number, number]> }> = [];
+    const found: Array<{ cy: number; path: Path2D }> = [];
     for (let start = 0; start < rw * rh; start++) {
       if (seen[start] || !warm(start * 4)) continue;
       const stack = [start];
@@ -2715,10 +2821,12 @@ export class TitleSplashAnimator {
         if (last && last[1] === y && last[0] + last[2] === x) last[2] += 1;
         else runs.push([x, y, 1]);
       }
-      found.push({ cy: sumY / cells.length, runs });
+      const path = new Path2D();
+      for (const [x, y, w] of runs) path.rect(x, y, w, 1);
+      found.push({ cy: sumY / cells.length, path });
     }
     found.sort((p, q) => q.cy - p.cy);
-    return found.map((f) => f.runs);
+    return found.map((f) => f.path);
   }
 
   /**
@@ -2741,7 +2849,7 @@ export class TitleSplashAnimator {
       const a = swell * swell * swell * 0.2;
       if (a < 0.02) continue;
       ctx.fillStyle = `rgba(255, 210, 120, ${a})`;
-      for (const [x, y, w] of wins[i]) ctx.fillRect(x, y, w, 1);
+      ctx.fill(wins[i]);
     }
     ctx.restore();
   }
@@ -2766,10 +2874,11 @@ export class TitleSplashAnimator {
     ctx.translate(-hb.headX, -(hb.headY - 8));
     ctx.globalAlpha = Math.max(0, Math.min(1, popAlpha));
     ctx.font = '700 11.5px "JetBrains Mono", monospace';
-    const nameStr = prof.name.toUpperCase();
-    const copyStr = this.activeBark.text;
-    const nameW = ctx.measureText(nameStr).width;
-    const copyW = ctx.measureText(copyStr).width;
+    const bark = this.activeBark;
+    const nameStr = (bark.nameStr ??= prof.name.toUpperCase());
+    const copyStr = bark.text;
+    const nameW = (bark.nameW ??= ctx.measureText(nameStr).width);
+    const copyW = (bark.copyW ??= ctx.measureText(copyStr).width);
     const bw = Math.round(nameW + copyW + 34);
     const bh = 26;
 
@@ -2781,17 +2890,22 @@ export class TitleSplashAnimator {
     const bx = Math.max(620, Math.min(hb.headX + (visRightImgX - hb.headX) / grow - bw, hb.headX - bw * 0.5));
     const by = Math.max(210, hb.headY - 34 + popOffsetY);
 
-    // Refined Dark-Glass Pill with Subtle Satin Accent Border
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-    ctx.shadowBlur = 10;
-    ctx.shadowOffsetY = 4;
+    // Refined Dark-Glass Pill with layered offset drop-shadow (avoids per-frame ctx.shadowBlur pass)
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+    ctx.beginPath();
+    ctx.roundRect(bx - 2, by + 2, bw + 4, bh + 6, 8);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.beginPath();
+    ctx.roundRect(bx, by + 4, bw, bh, 6);
+    ctx.fill();
+
     ctx.fillStyle = 'rgba(8, 14, 28, 0.92)';
     ctx.strokeStyle = prof.color;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.roundRect(bx, by, bw, bh, 6);
     ctx.fill();
-    ctx.shadowColor = 'transparent';
     ctx.stroke();
 
     const tailX = Math.max(bx + 14, Math.min(bx + bw - 14, hb.headX));

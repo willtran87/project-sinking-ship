@@ -555,6 +555,13 @@ function begin(track: Track): void {
   let step = 0;
   let next = a.currentTime + 0.1;
   const tick = () => {
+    // Skip note scheduling while tab is hidden / AudioContext suspended, and resync on resume so
+    // returning to the tab never fires a burst of catch-up notes.
+    if ((typeof document !== 'undefined' && document.hidden) || a.state !== 'running') {
+      next = a.currentTime + 0.08;
+      return;
+    }
+    if (next < a.currentTime - 0.15) next = a.currentTime + 0.05;
     if (track === 'voyage') {
       // Ease towards the current level's sound rather than jumping.
       soften.frequency.setTargetAtTime(VOYAGE_CUTOFF[tension], a.currentTime, 0.8);

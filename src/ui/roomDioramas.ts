@@ -18,6 +18,25 @@ export function hasRoomDiorama(roomId: string): boolean {
   return DIORAMA_ROOMS.has(roomId);
 }
 
+let prefetchedRoomBgs = false;
+
+/**
+ * Prefetch and async-decode all 9 room background WebPs (~470 KB total) ahead of Voyage 1
+ * (typically during the wave-wipe transition) so rooms never flash blank on first paint.
+ */
+export function prefetchRoomBackgrounds(): void {
+  if (prefetchedRoomBgs || typeof Image === 'undefined') return;
+  prefetchedRoomBgs = true;
+  for (const id of DIORAMA_ROOMS) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = id === 'lounge' ? 'assets/rooms/lounge/bg.webp?v=3' : `assets/rooms/${id}/bg.webp?v=1`;
+    if (typeof img.decode === 'function') {
+      void img.decode().catch(() => undefined);
+    }
+  }
+}
+
 const LOUNGE_HTML = `<div class="rstage rstage-lounge" aria-hidden="true">
     <div class="lp-sea"></div>
     <img class="lp-bg" src="assets/rooms/lounge/bg.webp?v=3" alt="" />
@@ -138,5 +157,6 @@ const ROOM_HTML: Record<string, string> = {
 };
 
 export function renderRoomDiorama(roomId: string): string {
-  return ROOM_HTML[roomId] ?? "";
+  const raw = ROOM_HTML[roomId] ?? '';
+  return raw ? raw.replaceAll('<img ', '<img decoding="async" ') : '';
 }

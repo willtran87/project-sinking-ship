@@ -9,13 +9,32 @@ export class SoundFX {
   } | null = null;
   private unlockListenerBound = false;
 
+  private visBound = false;
+
+  private bindVisibilityOnce(): void {
+    if (this.visBound || typeof document === 'undefined') return;
+    this.visBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (!this.ctx) return;
+      if (document.hidden) {
+        if (this.ctx.state === 'running') void this.ctx.suspend();
+      } else if (!this.muted && this.titleAmbienceWanted && this.ctx.state === 'suspended') {
+        void this.ctx.resume();
+      }
+    });
+  }
+
   private ensureCtx(): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
+    if (typeof document !== 'undefined' && document.hidden) return null;
     if (!this.ctx) {
       const AudioCtor =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtor) this.ctx = new AudioCtor();
+      if (AudioCtor) {
+        this.ctx = new AudioCtor();
+        this.bindVisibilityOnce();
+      }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       void this.ctx.resume();
@@ -52,7 +71,10 @@ export class SoundFX {
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtor) return;
-    if (!this.ctx) this.ctx = new AudioCtor();
+    if (!this.ctx) {
+      this.ctx = new AudioCtor();
+      this.bindVisibilityOnce();
+    }
     if (this.ctx.state === 'suspended') {
       // Wait for first user gesture via bindUnlockListenerOnce so browser console stays 100% clean
       return;

@@ -7,17 +7,13 @@ import { waveWipe } from './wipe';
 import { isMuted, sfx, titleAudio, toggleMute } from './sound';
 import { sfx as ambience } from './SoundFX';
 import { FRAME_H, TitleSplashAnimator, titleFrame } from './TitleSplashAnimator';
+import { CREW_KEY, savedCrewSize } from './prefs';
+import { prefetchRoomBackgrounds } from './roomDioramas';
 
+export { savedCrewSize };
 
 const PICK_KEY = 'ss_pfl_manager';
-const CREW_KEY = 'ss_pfl_crew';
 const CREW_WORDS: Record<CrewSize, string> = { 4: 'You + three rivals, drawn at random', 6: 'You + five rivals, drawn at random', 8: 'The other seven play against you' };
-
-/** The crew size picked last time, or the full table. */
-export function savedCrewSize(): CrewSize {
-  const n = Number(localStorage.getItem(CREW_KEY));
-  return (CREW_SIZES as readonly number[]).includes(n) ? (n as CrewSize) : 8;
-}
 /** Size of the menu on the 1600 x 900 design frame, relative to its natural CSS size. */
 const MENU_ZOOM = 1.26;
 
@@ -55,6 +51,8 @@ export class TitleScreen {
   private intro = false;
   private craneIntro = false;
   private introTimers: number[] = [];
+  private onKeyBound: (e: KeyboardEvent) => void;
+  private onResizeBound: () => void;
 
   constructor(
     parent: HTMLElement,
@@ -77,8 +75,23 @@ export class TitleScreen {
     this.rootEl.className = 'ts-overlay hidden';
     this.rootEl.setAttribute('aria-label', 'Title screen');
     parent.appendChild(this.rootEl);
-    window.addEventListener('keydown', (e) => this.onKey(e), true);
-    window.addEventListener('resize', () => this.visible && this.applyFrame());
+    this.onKeyBound = (e) => this.onKey(e);
+    this.onResizeBound = () => this.visible && this.applyFrame();
+    window.addEventListener('keydown', this.onKeyBound, true);
+    window.addEventListener('resize', this.onResizeBound);
+  }
+
+  /** Politely begin fetching and time-slicing title deck art ahead of Cold Open handoff. */
+  warm(): void {
+    this.animator.warm();
+  }
+
+  dispose(): void {
+    this.hide();
+    window.removeEventListener('keydown', this.onKeyBound, true);
+    window.removeEventListener('resize', this.onResizeBound);
+    this.animator.dispose();
+    this.rootEl.remove();
   }
 
   get visible(): boolean {
@@ -144,7 +157,7 @@ export class TitleScreen {
     if (id === this.selectedId) return this.animator.triggerCharacterBark(id);
     this.selectedId = id;
     localStorage.setItem(PICK_KEY, id);
-    this.render();
+    if (!this.patchSelectionInPlace()) this.render();
   }
 
   private setCrewSize(n: CrewSize): void {
@@ -152,12 +165,61 @@ export class TitleScreen {
     if (n === this.crewSize) return;
     this.crewSize = n;
     localStorage.setItem(CREW_KEY, String(n));
-    this.render();
+    if (!this.patchCrewSizeInPlace()) this.render();
+  }
+
+  /** Update active portrait tile, CTA label, and deck focus without resetting the live ticker or canvas. */
+  private patchSelectionInPlace(): boolean {
+    if (this.artOnly) return false;
+    const panel = this.rootEl.querySelector<HTMLElement>('.ts-hero-panel');
+    const wrap = this.rootEl.querySelector<HTMLElement>('#ts-live-bg-wrap');
+    if (!panel || !wrap) return false;
+    panel.querySelectorAll<HTMLElement>('[data-portrait]').forEach((tile) => {
+      const on = tile.dataset.portrait === this.selectedId;
+      tile.classList.toggle('active', on);
+      const sub = tile.querySelector<HTMLElement>('.ts-pt-sub');
+      if (sub) sub.textContent = on ? '✓ Selected' : 'Select';
+      const imgWrap = tile.querySelector<HTMLElement>('.ts-pt-img-wrap');
+      const badge = imgWrap?.querySelector<HTMLElement>('.ts-pt-badge');
+      if (on && imgWrap && !badge) {
+        const span = document.createElement('span');
+        span.className = 'ts-pt-badge';
+        span.textContent = '✓';
+        imgWrap.appendChild(span);
+      } else if (!on && badge) {
+        badge.remove();
+      }
+    });
+    const ctaTitle = panel.querySelector<HTMLElement>('#ts-btn-launch .ts-cta-txt b');
+    if (ctaTitle) ctaTitle.textContent = `START VOYAGE AS ${PROFILES[this.selectedId].name.toUpperCase()}`;
+    this.animator.mount(wrap, {
+      selectedId: this.selectedId,
+      inspectArtOnly: false,
+      dimmedPanelMode: false,
+    });
+    return true;
+  }
+
+  /** Update player-count radio buttons and hint copy in place without rebuilding Title DOM. */
+  private patchCrewSizeInPlace(): boolean {
+    if (this.artOnly) return false;
+    const panel = this.rootEl.querySelector<HTMLElement>('.ts-hero-panel');
+    if (!panel) return false;
+    const hint = panel.querySelector<HTMLElement>('.ts-roster-hint');
+    if (hint) hint.textContent = CREW_WORDS[this.crewSize];
+    panel.querySelectorAll<HTMLElement>('[data-crew]').forEach((btn) => {
+      const on = Number(btn.dataset.crew) === this.crewSize;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-checked', String(on));
+    });
+    return true;
   }
 
   private launch(): void {
     if (this.launching) return;
     this.launching = true;
+    // Prefetch & decode the 9 room diorama backgrounds during the 1.6s wave wipe so Voyage 1 paints instantly.
+    prefetchRoomBackgrounds();
     ambience.stopTitleAmbience();
     titleAudio.stop();
     const go = () => {
@@ -218,7 +280,13 @@ export class TitleScreen {
       titleAudio.start();
     }
     music.refresh();
-    this.render();
+    const btn = this.rootEl.querySelector<HTMLElement>('#ts-btn-mute');
+    if (btn) {
+      btn.classList.toggle('muted', ambience.muted);
+      btn.textContent = ambience.muted ? '🔇 Muted' : '🔊 Audio';
+    } else {
+      this.render();
+    }
   }
 
   private ctaHtml(id: string, sub: string): string {
@@ -245,7 +313,7 @@ export class TitleScreen {
         const on = id === this.selectedId;
         return `<button class="ts-portrait-tile ${on ? 'active' : ''}" data-portrait="${id}"
             title="Play as ${p.name}" style="--mgr-col:${p.color}">
-          <div class="ts-pt-img-wrap"><img src="${p.portrait}" alt="${p.name}" />${on ? '<span class="ts-pt-badge">✓</span>' : ''}</div>
+          <div class="ts-pt-img-wrap"><img decoding="async" src="${p.portrait}" alt="${p.name}" />${on ? '<span class="ts-pt-badge">✓</span>' : ''}</div>
           <b class="ts-pt-name">${p.name}</b>
           <span class="ts-pt-tag">${TEMPERAMENTS[id].title}</span>
           <span class="ts-pt-sub">${on ? '✓ Selected' : 'Select'}</span>

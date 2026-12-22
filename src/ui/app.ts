@@ -18,16 +18,16 @@ import {
 } from '../core/rules';
 import { TEMPERAMENTS, decideRivals, isDoomed, slackOf } from '../core/rivals';
 import { COACH, PROFILES, pickLine, type LineKind, pickChatter } from '../content/lines';
-import { EndScene } from './endScene';
+import type { EndScene } from './endScene';
 import { music } from './music';
 import { SeaBackdrop } from './seaBackdrop';
-import { roomArt } from './assets';
-import { hasRoomDiorama, renderRoomDiorama } from './roomDioramas';
-import { Tutorial } from './tutorial';
+import { hasRoomDiorama, prefetchRoomBackgrounds, renderRoomDiorama } from './roomDioramas';
+import type { Tutorial } from './tutorial';
 import { isWiping, waveWipe } from './wipe';
 import { isMuted, sfx, toggleMute } from './sound';
-import { ColdOpen, shouldShowColdOpen } from './coldOpen';
-import { TitleScreen, savedCrewSize } from './title';
+import type { ColdOpen } from './coldOpen';
+import type { TitleScreen } from './title';
+import { savedCrewSize, shouldShowColdOpen } from './prefs';
 
 type Phase = 'title' | 'tutorial' | 'choose' | 'reveal' | 'watch' | 'summary' | 'final';
 
@@ -60,7 +60,7 @@ const DEAL_MS = 620;
 /** How far up the rooms the sea is laid over them after no, one and two breaches, as a share of their height. */
 const FLOOD_LEVELS = [0, 0.33, 1];
 
-const pxIcon = (name: string, cls = 'px-ico'): string => `<img class="${cls}" src="assets/fx/${name}.webp?v=2" alt="" />`;
+const pxIcon = (name: string, cls = 'px-ico'): string => `<img decoding="async" class="${cls}" src="assets/fx/${name}.webp?v=2" alt="" />`;
 const VOTE_ICON: Record<Choice, string> = {
   patch: pxIcon('ico_vibe'),
   fix: pxIcon('ico_fix'),
@@ -144,11 +144,16 @@ export class App {
   private deal = false;
   /** True for the first render of a voyage, so the screen assembles itself once. */
   private arriving = false;
-  private title: TitleScreen;
-  private coldOpen: ColdOpen;
-  private sea = new SeaBackdrop();
-  private tutorial!: Tutorial;
-  private endScene = new EndScene();
+  private title: TitleScreen | null = null;
+  private titlePromise: Promise<TitleScreen> | null = null;
+  private coldOpen: ColdOpen | null = null;
+  private coldOpenPromise: Promise<ColdOpen> | null = null;
+  private sea: SeaBackdrop | null = null;
+  private tutorial: Tutorial | null = null;
+  private tutorialPromise: Promise<Tutorial> | null = null;
+  private endScene: EndScene | null = null;
+  private endScenePromise: Promise<EndScene> | null = null;
+  private navSeq = 0;
   private podiumTimer = 0;
   private chatTimer = 0;
   private lastTalker: ManagerId | null = null;
@@ -186,37 +191,118 @@ export class App {
     root.addEventListener('pointerout', (e) => preview(e, false));
     root.addEventListener('focusin', (e) => preview(e, true));
     root.addEventListener('focusout', (e) => preview(e, false));
-    this.title = new TitleScreen(
-      document.body,
-      (id, size) => {
-        this.crewSize = size;
-        this.startCareer(id);
-      },
-      () => {
-        const s = this.stats;
-        return s.careers ? `Careers ${s.careers} · Wins ${s.wins} · Best ${money(s.bestK)}` : 'No careers played yet';
-      },
-      (id) => this.showTutorial(id),
-      () => {
-        music.stop();
-        this.coldOpen.show();
-      },
-    );
-    this.coldOpen = new ColdOpen(
-      document.body,
-      (kind) => this.showTitle(kind === 'handoff'),
-      () => music.refresh(),
-    );
-    this.tutorial = new Tutorial(
-      document.body,
-      () => this.me,
-      () => waveWipe(() => this.showTitle()),
-      () => waveWipe(() => this.startCareer(this.me), `VOYAGE 1 OF ${TUNING.voyages}`, VOYAGE_LINE[0]),
-    );
+    document.addEventListener('visibilitychange', () => this.onVisibilityChange());
     if (!this.previewFromUrl()) {
-      if (shouldShowColdOpen()) this.coldOpen.show();
+      if (shouldShowColdOpen()) this.showColdOpen();
       else this.showTitle();
     }
+  }
+
+  /** Pause background intervals and full-screen canvas loops while the browser tab is hidden. */
+  private onVisibilityChange(): void {
+    const hidden = document.hidden;
+    const inGame = this.phase !== 'title' && this.phase !== 'final' && this.phase !== 'tutorial';
+    if (hidden) {
+      window.clearInterval(this.chatTimer);
+      window.clearInterval(this.podiumTimer);
+      this.chatTimer = 0;
+      this.podiumTimer = 0;
+      this.sea?.stop();
+      this.endScene?.stop();
+    } else {
+      if (inGame || this.phase === 'tutorial') this.sea?.start();
+      if (inGame && !this.chatTimer) this.chatTimer = window.setInterval(() => this.chatter(), 3400);
+      if (this.phase === 'final') {
+        this.endScene?.start(this.wonLast, this.me);
+        if (!this.podiumTimer) this.podiumTimer = window.setInterval(() => this.shufflePodium(), 1700);
+      }
+    }
+  }
+
+  private getSea(): SeaBackdrop {
+    return (this.sea ??= new SeaBackdrop());
+  }
+
+  private ensureColdOpen(): Promise<ColdOpen> {
+    if (this.coldOpen) return Promise.resolve(this.coldOpen);
+    if (!this.coldOpenPromise) {
+      this.coldOpenPromise = import('./coldOpen').then(({ ColdOpen }) => {
+        this.coldOpen = new ColdOpen(
+          document.body,
+          (kind) => this.showTitle(kind === 'handoff'),
+          () => music.refresh(),
+          () => this.warmTitle(),
+        );
+        return this.coldOpen;
+      });
+    }
+    return this.coldOpenPromise;
+  }
+
+  private ensureTitle(): Promise<TitleScreen> {
+    if (this.title) return Promise.resolve(this.title);
+    if (!this.titlePromise) {
+      this.titlePromise = import('./title').then(({ TitleScreen }) => {
+        this.title = new TitleScreen(
+          document.body,
+          (id, size) => {
+            this.crewSize = size;
+            this.startCareer(id);
+          },
+          () => {
+            const s = this.stats;
+            return s.careers ? `Careers ${s.careers} · Wins ${s.wins} · Best ${money(s.bestK)}` : 'No careers played yet';
+          },
+          (id) => this.showTutorial(id),
+          () => {
+            music.stop();
+            this.showColdOpen();
+          },
+        );
+        return this.title;
+      });
+    }
+    return this.titlePromise;
+  }
+
+  /** Prefetch & politely time-slice Title Screen assets during Cold Open playback for instant handoff. */
+  private warmTitle(): void {
+    void this.ensureTitle().then((t) => t.warm());
+  }
+
+  private ensureTutorial(): Promise<Tutorial> {
+    if (this.tutorial) return Promise.resolve(this.tutorial);
+    if (!this.tutorialPromise) {
+      this.tutorialPromise = import('./tutorial').then(({ Tutorial }) => {
+        this.tutorial = new Tutorial(
+          document.body,
+          () => this.me,
+          () => waveWipe(() => this.showTitle()),
+          () => waveWipe(() => this.startCareer(this.me), `VOYAGE 1 OF ${TUNING.voyages}`, VOYAGE_LINE[0]),
+        );
+        return this.tutorial;
+      });
+    }
+    return this.tutorialPromise;
+  }
+
+  private ensureEndScene(): Promise<EndScene> {
+    if (this.endScene) return Promise.resolve(this.endScene);
+    if (!this.endScenePromise) {
+      this.endScenePromise = import('./endScene').then(({ EndScene }) => {
+        this.endScene = new EndScene();
+        return this.endScene;
+      });
+    }
+    return this.endScenePromise;
+  }
+
+  private showColdOpen(): void {
+    const seq = ++this.navSeq;
+    void this.ensureColdOpen().then((co) => {
+      if (seq !== this.navSeq) return;
+      co.show();
+    });
   }
 
   /**
@@ -250,24 +336,39 @@ export class App {
   // ---------------------------------------------------------------- flow
 
   private showTutorial(me: ManagerId): void {
+    const seq = ++this.navSeq;
     this.me = me;
     this.phase = 'tutorial';
     this.root.innerHTML = '';
     this.render();
-    this.tutorial.show();
+    void this.ensureTutorial().then((tut) => {
+      if (seq !== this.navSeq || this.phase !== 'tutorial') return;
+      tut.show();
+    });
   }
 
   private showTitle(fromColdOpen = false): void {
+    const seq = ++this.navSeq;
     clearTimeout(this.timer);
-    this.tutorial.hide();
-    this.sea.stop();
+    this.tutorial?.hide();
+    this.sea?.stop();
+    this.endScene?.stop();
     this.root.classList.remove('in-game');
     this.phase = 'title';
     this.root.innerHTML = '';
-    this.title.show({ fromColdOpen });
+    if (this.title) {
+      this.title.show({ fromColdOpen });
+    } else {
+      void this.ensureTitle().then((title) => {
+        if (seq !== this.navSeq || this.phase !== 'title') return;
+        title.show({ fromColdOpen });
+      });
+    }
   }
 
   private startCareer(me: ManagerId): void {
+    this.navSeq++;
+    prefetchRoomBackgrounds();
     const { seed, label } = pickSeed();
     this.me = me;
     this.seedLabel = label;
@@ -587,10 +688,15 @@ export class App {
     else if (act === 'again') waveWipe(() => this.startCareer(this.me), `VOYAGE 1 OF ${TUNING.voyages}`, VOYAGE_LINE[0]);
     else if (act === 'title') waveWipe(() => this.showTitle());
     else if (act === 'mute') {
-      toggleMute();
-      music.refresh();
-      this.render();
+      this.toggleMuteInPlace();
     }
+  }
+
+  private toggleMuteInPlace(): void {
+    toggleMute();
+    music.refresh();
+    const btn = this.root.querySelector<HTMLElement>('[data-act="mute"]');
+    if (btn) btn.textContent = isMuted() ? '🔇' : '🔊';
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -598,9 +704,8 @@ export class App {
     if (this.phase === 'title' || this.phase === 'tutorial') return;
     const k = e.key.toLowerCase();
     if (k === 'm') {
-      toggleMute();
-      music.refresh();
-      return this.render();
+      this.toggleMuteInPlace();
+      return;
     }
     if (this.phase === 'choose') {
       const burst = this.v.current?.kind === 'burst';
@@ -623,15 +728,15 @@ export class App {
     if (this.phase === 'tutorial') {
       // The tutorial sits over the same stormy sea as a voyage, with the title's music.
       this.root.classList.add('in-game');
-      this.sea.start();
+      this.getSea().start();
       music.play('title');
       return;
     }
-    this.tutorial.hide();
+    this.tutorial?.hide();
     const inGame = this.phase !== 'title' && this.phase !== 'final';
     this.root.classList.toggle('in-game', inGame);
-    if (inGame) this.sea.start();
-    else this.sea.stop();
+    if (inGame) this.getSea().start();
+    else this.sea?.stop();
     // Music follows the screen: the voyage piece builds with each burst and peaks once she is doomed.
     if (this.phase === 'final') music.play(this.wonLast ? 'victory' : 'defeat');
     else if (inGame) music.play('voyage', this.v.outcome === 'sunk' || isDoomed(this.v) ? 3 : Math.min(2, this.hullLost()));
@@ -639,9 +744,17 @@ export class App {
     window.clearInterval(this.chatTimer);
     if (inGame) this.chatTimer = window.setInterval(() => this.chatter(), 3400);
     if (this.phase === 'final') {
-      this.endScene.start(this.wonLast, this.me);
+      if (this.endScene) {
+        this.endScene.start(this.wonLast, this.me);
+      } else {
+        const won = this.wonLast;
+        const me = this.me;
+        void this.ensureEndScene().then((es) => {
+          if (this.phase === 'final') es.start(won, me);
+        });
+      }
       this.podiumTimer = window.setInterval(() => this.shufflePodium(), 1700);
-    } else this.endScene.stop();
+    } else this.endScene?.stop();
     if (this.phase === 'title') return;
     // Redrawing replaces the buttons; a keyboard player keeps their place on the first one.
     const hadFocus = this.root.contains(document.activeElement);
@@ -654,17 +767,22 @@ export class App {
       this.root.innerHTML = this.finalHtml();
       this.countPay(1500);
     } else {
-      this.root.innerHTML = this.gameHtml();
+      const view = this.buildGameView();
+      const canPatch = !this.arriving && this.patchGameDom(view);
+      if (!canPatch) {
+        this.root.innerHTML = this.renderGameViewHtml(view);
+      }
       // The sea is laid over a little more of the rooms with every breach, once the burst card lands.
       const breached = this.fresh && (this.v.current?.kind === 'burst' || this.v.outcome === 'sunk');
-      this.sea.setFlood(
+      const sea = this.getSea();
+      sea.setFlood(
         this.root.querySelector<HTMLElement>('.game'),
         this.floodLevel(),
         FLOOD_LEVELS[1],
         breached ? DEAL_MS + (this.arriving ? ARRIVE_MS : 0) : 0,
       );
       // White water splashes up at the hull's corners as she lurches (after the card lands).
-      if (breached) this.sea.splash(this.deal && !this.v.over ? (this.arriving ? 2400 : 1150) : 0);
+      if (breached) sea.splash(this.deal && !this.v.over ? (this.arriving ? 2400 : 1150) : 0);
       this.countPay();
       if (this.payout) this.flyMoney();
       this.payout = false;
@@ -715,11 +833,11 @@ export class App {
     bubble.textContent = line;
     hand.appendChild(bubble);
     hand.classList.add('talking');
-    img.src = `assets/sprites/${id}_p${Math.floor(Math.random() * 6)}.png`;
+    img.src = `assets/sprites/${id}_p${Math.floor(Math.random() * 6)}.webp`;
     window.setTimeout(() => {
       bubble.remove();
       hand.classList.remove('talking');
-      if (img.isConnected) img.src = `assets/sprites/${id}_0.png`;
+      if (img.isConnected) img.src = `assets/sprites/${id}_0.webp`;
     }, ms);
   }
 
@@ -727,7 +845,7 @@ export class App {
     const el = this.root.querySelector<HTMLImageElement>('.champ[data-rank="0"]');
     if (!el) return;
     const id = el.dataset.id;
-    el.src = `assets/sprites/${id}_${el.src.includes('_win') ? '2' : 'win'}.png`;
+    el.src = `assets/sprites/${id}_${el.src.includes('_win') ? '2' : 'win'}.webp`;
   }
 
   /**
@@ -899,7 +1017,36 @@ export class App {
   }
   private lastCoach = '';
 
-  private gameHtml(): string {
+  private buildGameView(): {
+    gameCls: string;
+    jolt: boolean;
+    topHtml: string;
+    readHtml: string;
+    shipCls: string;
+    tilt: string;
+    tiltWas: string;
+    sink: string;
+    sinkWas: string;
+    topdeckHtml: string;
+    rooms: Array<{
+      id: string;
+      name: string;
+      cls: string;
+      fx: string;
+      kind: string;
+      size: LeakSize;
+      tick: string;
+      dio: boolean;
+      tagHtml: string;
+      chipHtml: string;
+      dmgHtml: string;
+    }>;
+    sunk: boolean;
+    crewCount: number;
+    crewHtml: string;
+    promptHtml: string;
+    summaryHtml: string;
+  } {
     const v = this.v;
     const meState = v.managers[this.me];
     const hint = this.hintLine();
@@ -989,31 +1136,38 @@ export class App {
       const z = v.sizes[r.id];
       // A vibe-coded room is a time bomb: its chip names the stake, and it ticks faster as the next flip gets riskier.
       const bomb = st === 'patched';
-      const tick = bomb ? `--tick:${(2.4 - 1.8 * Math.min(1, odds * 2)).toFixed(2)}s` : '';
-      const chip = st === 'dry'
+      const tick = bomb ? `${(2.4 - 1.8 * Math.min(1, odds * 2)).toFixed(2)}s` : '';
+      const chipHtml = st === 'dry'
         ? ''
         : `<span class="rsize z-${z} ${bomb ? 'bomb' : ''} ${v.grown === r.id ? 'grown' : ''}" title="${v.grown === r.id ? 'day-one debt: grew a size when it was first vibe coded. ' : ''}${SIZE_WORD[z].toLowerCase()} leak: ${hullText(v.damageOf(r.id))}${z === 'S' ? ` and ${pct(TUNING.smallBurstLoss)} of pay` : ''} if its vibe code bursts">${SIZE_WORD[z]}${bomb ? ` · ${STAKE[z]}` : ''}</span>`;
       // The burst just flipped: what it cost floats up out of the room.
       const burstHere = this.fresh && v.current?.kind === 'burst' && v.current.roomId === r.id;
-      let dmg = '';
+      let dmgHtml = '';
       if (burstHere) {
         const d = v.damageOf(r.id);
         const lost = v.burstLossK[this.me] ?? 0;
         const mine = d && v.burstAuthors.includes(this.me) ? ' · YOUR PATCH' : '';
-        dmg = `<div class="dmg" aria-hidden="true"><b class="${d ? 'hurt' : 'graze'}">${d ? `-${d} HULL` : 'NO HULL'}</b>${lost ? `<i>-${money(lost)}${mine}</i>` : ''}</div>`;
+        dmgHtml = `<div class="dmg" aria-hidden="true"><b class="${d ? 'hurt' : 'graze'}">${d ? `-${d} HULL` : 'NO HULL'}</b>${lost ? `<i>-${money(lost)}${mine}</i>` : ''}</div>`;
       }
-      // A leak's size is a surprise until its card flips (inherited leaks are already known).
       const dio = hasRoomDiorama(r.id);
-      return `<div class="room ${dio ? 'has-diorama' : ''} s-${st} ${st === 'dry' ? '' : `z-${z}`} ${bomb ? 'bomb' : ''} ${now ? 'now' : ''} ${dealing ? 'dealing' : fx}" data-fx="${fx}" data-kind="${v.current?.kind ?? ''}" data-size="${z}" style="${dio ? '' : `--img:url('${roomArt(r.id)}');`}${tick}">
-        ${dio ? renderRoomDiorama(r.id) : ''}
-        <div class="water"><i class="bubbles"></i></div><div class="spray"></div><div class="tape"></div><div class="weld"></div><i class="actor"></i>
-        <span class="rname">${r.name}</span>${tag ? `<span class="rtag">${tag}</span>` : ''}
-        ${chip}${dmg}
-      </div>`;
-    }).join('');
+      const cls = `room ${dio ? 'has-diorama' : ''} s-${st} ${st === 'dry' ? '' : `z-${z}`} ${bomb ? 'bomb' : ''} ${now ? 'now' : ''} ${dealing ? 'dealing' : fx}`.replace(/\s+/g, ' ').trim();
+      return {
+        id: r.id,
+        name: r.name,
+        cls,
+        fx,
+        kind: v.current?.kind ?? '',
+        size: z,
+        tick,
+        dio,
+        tagHtml: tag ? `<span class="rtag">${tag}</span>` : '',
+        chipHtml,
+        dmgHtml,
+      };
+    });
 
     const gone = this.crew.filter((id) => v.managers[id].status === 'left')
-      .map((id) => `<img class="seat ${this.rec?.leavers.includes(id) ? 'new' : ''}" src="${PROFILES[id].portrait}" style="--c:${PROFILES[id].color}" alt="${PROFILES[id].name}" />`)
+      .map((id) => `<img decoding="async" class="seat ${this.rec?.leavers.includes(id) ? 'new' : ''}" src="${PROFILES[id].portrait}" style="--c:${PROFILES[id].color}" alt="${PROFILES[id].name}" />`)
       .join('');
 
     // The managers still aboard stand on the top deck; anyone who has resigned is in the chopper.
@@ -1026,20 +1180,20 @@ export class App {
       const pose = mood === 'cheer' ? 'win' : mood === 'slump' ? 'sad' : '0';
       return `<div class="deckhand ${id === this.me ? 'me' : ''} ${mood}" data-id="${id}" style="--c:${PROFILES[id].color};--h:${PROFILES[id].height};--i:${i};left:${deckLeft(i, this.crew.length)}%">
         ${voted ? `<i class="vb v-${voted}" style="animation-delay:${i * 0.16}s">${VOTE_ICON[voted]}</i>` : ''}
-        <img src="assets/sprites/${id}_${pose}.png" alt="" /><span>${id === this.me ? 'YOU' : PROFILES[id].name}</span></div>`;
+        <img decoding="async" src="assets/sprites/${id}_${pose}.webp" alt="" /><span>${id === this.me ? 'YOU' : PROFILES[id].name}</span></div>`;
     }).join('');
 
     const table = this.standings();
     const hopTo = table.leader && table.leader !== this.lastLeader ? table.leader : null;
     this.lastLeader = table.leader;
     const order = this.order.length === this.crew.length ? this.order : this.crew;
-    const crew = order.map((id) => this.managerHtml(id, table, hopTo)).join('');
+    const crewHtml = order.map((id) => this.managerHtml(id, table, hopTo)).join('');
 
     const jolt = this.fresh && (v.current?.kind === 'burst' || v.outcome === 'sunk');
     // The ship lists and settles by hull lost (a small burst jolts her but costs no hull).
     const lost = this.hullLost();
     const lostWas = Math.max(0, lost - (v.current?.kind === 'burst' ? v.damageOf(v.current.roomId) : 0));
-    const shipCls = v.outcome === 'sunk' ? 'sinking' : jolt ? 'lurch' : '';
+    const shipCls = `ship ${v.outcome === 'sunk' ? 'sinking' : jolt ? 'lurch' : ''}`.trim();
     const pickup = this.rec?.leavers.length ? 'pickup' : '';
     const dealt = this.deal && !v.over ? 'dealt' : '';
     // Anyone who has just resigned walks along the deck to the pad before the chopper lifts off.
@@ -1047,7 +1201,7 @@ export class App {
       .map((id) => {
         const i = this.crew.indexOf(id);
         return `<div class="deckhand leaving ${id === this.me ? 'me' : ''}" style="--c:${PROFILES[id].color};--h:${PROFILES[id].height};left:${deckLeft(i, this.crew.length)}%">
-          <img src="assets/sprites/${id}_1.png" alt="" /><span>${id === this.me ? 'YOU' : PROFILES[id].name}</span></div>`;
+          <img decoding="async" src="assets/sprites/${id}_1.webp" alt="" /><span>${id === this.me ? 'YOU' : PROFILES[id].name}</span></div>`;
       })
       .join('');
     const ready = isDoomed(v) && !v.over && v.chopper === 'waiting' ? 'ready' : '';
@@ -1055,37 +1209,162 @@ export class App {
     const landing = this.fresh && v.current?.kind === 'burst' && v.bursts === 1 && v.chopper === 'waiting' ? 'landing' : '';
     const away = !pickup && v.chopper !== 'waiting' && v.outcome !== 'sunk' ? 'away' : '';
     const padState = pickup ? '' : v.chopper === 'gone' ? 'gone' : v.chopper === 'coming' ? 'coming' : '';
-    return `<div class="game ${jolt ? 'shake' : ''} ${dealt} ${this.arriving ? 'arrive' : ''}">
-      ${jolt ? '<div class="alarm"></div>' : ''}
-      <header class="top">
-        <div class="pill">VOYAGE ${v.number}/${TUNING.voyages}</div>
-        <div class="pill dim">PAY ×${v.hazardMult.toFixed(2).replace(/\.?0+$/, '')}</div>
-        <div class="hull" title="Hull points. Green: free. Striped amber or red: already owed to a vibe-coded medium or large leak in the deck. Dark: lost.">HULL ${hull}</div>
-        <div class="deck" title="Cards left in the deck. Coloured cards are vibe-coded leaks that will burst: red large (2 hull), amber medium (1 hull), green small (no hull).">DECK ${pv.deck}${deckCards || (pv.deck ? '' : '<i>empty</i>')}
-          <b class="pv-deck">${v.drawPile.length ? `${bad} will burst${v.patchedDamageInDeck ? `, ${v.patchedDamageInDeck} hull` : ''}` : v.over ? '' : 'last card'}</b>${pv.bad}</div>
-        <div class="pill chopper-${v.chopper}" title="${CHOPPER_TITLE[v.chopper]}">🚁 ${CHOPPER_LABEL[v.chopper]}</div>
-        ${riskHtml(odds, hullOdds, 'pv-now pv-keep')}${pv.risk}
-        <span class="grow"></span>
-        ${this.seedLabel ? `<div class="pill dim">${esc(this.seedLabel)}</div>` : ''}
-        <button class="icon" data-act="mute" title="Sound [M]">${isMuted() ? '🔇' : '🔊'}</button>
-      </header>
-      <div class="read pv-now ${hint.cls}">${hint.text}</div>${pv.read}
+
+    const topHtml = `
+      <div class="pill">VOYAGE ${v.number}/${TUNING.voyages}</div>
+      <div class="pill dim">PAY ×${v.hazardMult.toFixed(2).replace(/\.?0+$/, '')}</div>
+      <div class="hull" title="Hull points. Green: free. Striped amber or red: already owed to a vibe-coded medium or large leak in the deck. Dark: lost.">HULL ${hull}</div>
+      <div class="deck" title="Cards left in the deck. Coloured cards are vibe-coded leaks that will burst: red large (2 hull), amber medium (1 hull), green small (no hull).">DECK ${pv.deck}${deckCards || (pv.deck ? '' : '<i>empty</i>')}
+        <b class="pv-deck">${v.drawPile.length ? `${bad} will burst${v.patchedDamageInDeck ? `, ${v.patchedDamageInDeck} hull` : ''}` : v.over ? '' : 'last card'}</b>${pv.bad}</div>
+      <div class="pill chopper-${v.chopper}" title="${CHOPPER_TITLE[v.chopper]}">🚁 ${CHOPPER_LABEL[v.chopper]}</div>
+      ${riskHtml(odds, hullOdds, 'pv-now pv-keep')}${pv.risk}
+      <span class="grow"></span>
+      ${this.seedLabel ? `<div class="pill dim">${esc(this.seedLabel)}</div>` : ''}
+      <button class="icon" data-act="mute" title="Sound [M]">${isMuted() ? '🔇' : '🔊'}</button>`;
+    const readHtml = `<div class="read pv-now ${hint.cls}">${hint.text}</div>${pv.read}`;
+    const topdeckHtml = `
+      ${hands}${leaving}
+      <div class="pad ${ready} ${padState}"><div class="heli ${pickup} ${ready} ${landing} ${away}"><img decoding="async" class="chopper" src="assets/sprites/heli_empty.webp" alt="" /><i class="rotor"></i><i class="trotor"></i></div><div class="seats">${gone}</div></div>
+      <div class="planks"><span class="hmark ${ready}">H</span></div>`;
+
+    return {
+      gameCls: `game ${jolt ? 'shake' : ''} ${dealt} ${this.arriving ? 'arrive' : ''}`.replace(/\s+/g, ' ').trim(),
+      jolt,
+      topHtml,
+      readHtml,
+      shipCls,
+      tilt: `${(-1.7 * lost).toFixed(1)}deg`,
+      tiltWas: `${(-1.7 * lostWas).toFixed(1)}deg`,
+      sink: String(lost),
+      sinkWas: String(lostWas),
+      topdeckHtml,
+      rooms,
+      sunk: v.outcome === 'sunk',
+      crewCount: this.crew.length,
+      crewHtml,
+      promptHtml: this.promptHtml(meState.payK),
+      summaryHtml: this.phase === 'summary' ? this.summaryHtml() : '',
+    };
+  }
+
+  private renderGameViewHtml(view: ReturnType<App['buildGameView']>): string {
+    const roomsHtml = view.rooms
+      .map(
+        (r) => `<div class="${r.cls}" data-room="${r.id}" data-fx="${r.fx}" data-kind="${r.kind}" data-size="${r.size}" style="${r.tick ? `--tick:${r.tick}` : ''}">
+          ${r.dio ? renderRoomDiorama(r.id) : ''}
+          <div class="water"><i class="bubbles"></i></div><div class="spray"></div><div class="tape"></div><div class="weld"></div><i class="actor"></i>
+          <span class="rname">${r.name}</span>${r.tagHtml}${r.chipHtml}${r.dmgHtml}
+        </div>`,
+      )
+      .join('');
+    return `<div class="${view.gameCls}">
+      ${view.jolt ? '<div class="alarm"></div>' : ''}
+      <header class="top">${view.topHtml}</header>
+      ${view.readHtml}
       <main class="board">
-        <section class="ship ${shipCls}" style="--tilt:${(-1.7 * lost).toFixed(1)}deg;--tilt-was:${(-1.7 * lostWas).toFixed(1)}deg;--sink:${lost};--sink-was:${lostWas}">
-          <div class="topdeck">
-            ${hands}${leaving}
-            <div class="pad ${ready} ${padState}"><div class="heli ${pickup} ${ready} ${landing} ${away}"><img class="chopper" src="assets/sprites/heli_empty.png" alt="" /><i class="rotor"></i><i class="trotor"></i></div><div class="seats">${gone}</div></div>
-            <div class="planks"><span class="hmark ${ready}">H</span></div>
-          </div>
-          <div class="rooms">${rooms}</div>
-          ${jolt ? '<i class="groan"></i>' : ''}
+        <section class="${view.shipCls}" style="--tilt:${view.tilt};--tilt-was:${view.tiltWas};--sink:${view.sink};--sink-was:${view.sinkWas}">
+          <div class="topdeck">${view.topdeckHtml}</div>
+          <div class="rooms">${roomsHtml}</div>
+          ${view.jolt ? '<i class="groan"></i>' : ''}
         </section>
-        ${v.outcome === 'sunk' ? '<div class="sunkspot"><i></i><i></i></div>' : ''}
-        <aside class="crew" data-n="${this.crew.length}" style="--n:${this.crew.length}">${crew}</aside>
+        ${view.sunk ? '<div class="sunkspot"><i></i><i></i></div>' : ''}
+        <aside class="crew" data-n="${view.crewCount}" style="--n:${view.crewCount}">${view.crewHtml}</aside>
       </main>
-      <footer class="prompt">${this.promptHtml(meState.payK)}</footer>
-      ${this.phase === 'summary' ? this.summaryHtml() : ''}
+      <footer class="prompt">${view.promptHtml}</footer>
+      ${view.summaryHtml}
     </div>`;
+  }
+
+  /**
+   * Patch the live Voyage DOM in place across turns/votes/reveals without destroying the 9 room
+   * diorama subtrees (~75 `<img>` nodes + all continuous sway/valve/water animations) or `.ship`.
+   */
+  private patchGameDom(view: ReturnType<App['buildGameView']>): boolean {
+    const game = this.root.querySelector<HTMLElement>(':scope > .game');
+    const top = game?.querySelector<HTMLElement>(':scope > .top');
+    const board = game?.querySelector<HTMLElement>(':scope > .board');
+    const ship = board?.querySelector<HTMLElement>(':scope > .ship');
+    const topdeck = ship?.querySelector<HTMLElement>(':scope > .topdeck');
+    const roomsEl = ship?.querySelector<HTMLElement>(':scope > .rooms');
+    const crewEl = board?.querySelector<HTMLElement>(':scope > .crew');
+    const promptEl = game?.querySelector<HTMLElement>(':scope > .prompt');
+    if (!game || !top || !board || !ship || !topdeck || !roomsEl || !crewEl || !promptEl) return false;
+    if (roomsEl.children.length !== view.rooms.length) return false;
+
+    // 1. Game container classes & alarm flash
+    const wasShaking = game.classList.contains('shake');
+    if (view.jolt && wasShaking) {
+      game.classList.remove('shake');
+      void game.offsetWidth;
+    }
+    game.className = view.gameCls;
+    delete game.dataset.pv;
+    game.querySelectorAll(':scope > .alarm').forEach((el) => el.remove());
+    if (view.jolt) {
+      const alarm = document.createElement('div');
+      alarm.className = 'alarm';
+      top.before(alarm);
+    }
+
+    // 2. Top bar & read-line previews
+    top.innerHTML = view.topHtml;
+    game.querySelectorAll(':scope > .read').forEach((el) => el.remove());
+    top.insertAdjacentHTML('afterend', view.readHtml);
+
+    // 3. Ship hull state (preserves SeaBackdrop's live translate/rotate styles!)
+    const wasLurch = ship.classList.contains('lurch');
+    if (view.jolt && wasLurch) {
+      ship.classList.remove('lurch');
+      void ship.offsetWidth;
+    }
+    ship.className = view.shipCls;
+    ship.style.setProperty('--tilt', view.tilt);
+    ship.style.setProperty('--tilt-was', view.tiltWas);
+    ship.style.setProperty('--sink', view.sink);
+    ship.style.setProperty('--sink-was', view.sinkWas);
+
+    topdeck.innerHTML = view.topdeckHtml;
+
+    ship.querySelectorAll(':scope > .groan').forEach((el) => el.remove());
+    if (view.jolt) {
+      const groan = document.createElement('i');
+      groan.className = 'groan';
+      ship.appendChild(groan);
+    }
+
+    // 4. Patch each room's classes & metadata in place — .rstage and .water stay untouched!
+    for (const r of view.rooms) {
+      const roomEl = roomsEl.querySelector<HTMLElement>(`:scope > .room[data-room="${r.id}"]`);
+      if (!roomEl) return false;
+      roomEl.className = r.cls;
+      roomEl.dataset.fx = r.fx;
+      roomEl.dataset.kind = r.kind;
+      roomEl.dataset.size = r.size;
+      if (r.tick) roomEl.style.setProperty('--tick', r.tick);
+      else roomEl.style.removeProperty('--tick');
+
+      roomEl.querySelectorAll(':scope > .rtag, :scope > .rsize, :scope > .dmg').forEach((el) => el.remove());
+      const meta = r.tagHtml + r.chipHtml + r.dmgHtml;
+      if (meta) roomEl.insertAdjacentHTML('beforeend', meta);
+    }
+
+    // 5. Sunk bubble spot, crew sidebar, prompt footer, and summary modal
+    const existingSpot = board.querySelector(':scope > .sunkspot');
+    if (view.sunk && !existingSpot) {
+      ship.insertAdjacentHTML('afterend', '<div class="sunkspot"><i></i><i></i></div>');
+    } else if (!view.sunk && existingSpot) {
+      existingSpot.remove();
+    }
+
+    crewEl.dataset.n = String(view.crewCount);
+    crewEl.style.setProperty('--n', String(view.crewCount));
+    crewEl.innerHTML = view.crewHtml;
+    promptEl.innerHTML = view.promptHtml;
+
+    game.querySelectorAll(':scope > .modal').forEach((el) => el.remove());
+    if (view.summaryHtml) game.insertAdjacentHTML('beforeend', view.summaryHtml);
+
+    return true;
   }
 
   private managerHtml(id: ManagerId, table: ReturnType<App['standings']>, hopTo: ManagerId | null): string {
@@ -1129,7 +1408,7 @@ export class App {
     const hit = this.fresh && ((v.current?.kind === 'burst' && m.status === 'aboard') || m.status === 'sunk');
     const won = this.payout && (this.rec?.paidK[id] ?? 0) > 0;
     return `<div class="mgr st-${m.status} ${mine ? 'me' : ''} ${hit ? 'hit' : ''} ${won ? 'won' : ''}" data-id="${id}" style="--c:${p.color}">
-      <span class="pic"><img src="${p.portrait}" alt="" style="${breathDelay(this.crew.indexOf(id))}" /></span>${rank}
+      <span class="pic"><img decoding="async" src="${p.portrait}" alt="" style="${breathDelay(this.crew.indexOf(id))}" /></span>${rank}
       <div class="minfo">
         <div class="mname">${p.name} <em>${mine ? 'YOU' : TEMPERAMENTS[id].title}</em></div>
         ${mine ? hint : `<div class="mtell" title="${esc(TEMPERAMENTS[id].tell)}">${esc(TEMPERAMENTS[id].tell)}</div>`}
@@ -1153,8 +1432,8 @@ export class App {
     return left
       .map(
         (id, k) => `<div class="flyby of${left.length}" style="--k:${k};--c:${PROFILES[id].color}"><div class="flybob">
-      <img class="fuselage" src="assets/sprites/heli_empty.png" alt="" />
-      <div class="cabin"><img class="rider" src="assets/sprites/${id}_seat_a.png" style="--rh:${SEAT_HEIGHT[id] / 435}" alt="" /></div>
+      <img decoding="async" class="fuselage" src="assets/sprites/heli_empty.webp" alt="" />
+      <div class="cabin"><img decoding="async" class="rider" src="assets/sprites/${id}_seat_a.webp" style="--rh:${SEAT_HEIGHT[id] / 435}" alt="" /></div>
       <i class="rotor"></i><i class="trotor"></i>${bills}
       <b class="flyname">${id === this.me ? 'YOU' : PROFILES[id].name} · ${money(this.v.managers[id].bankedK)}</b>
     </div></div>`,
@@ -1164,7 +1443,7 @@ export class App {
 
   /** The player's own figure, which pops up over a choice button while it is hovered or focused. */
   private peek(pose: string): string {
-    return `<span class="peek"><img src="assets/sprites/${this.me}_${pose}.png" alt="" /></span>`;
+    return `<span class="peek"><img decoding="async" src="assets/sprites/${this.me}_${pose}.webp" alt="" /></span>`;
   }
 
   private promptHtml(myPay: number): string {
@@ -1267,7 +1546,7 @@ export class App {
     const fix = voters.filter((id) => rec.choices[id] === 'fix');
     const watching = this.phase === 'watch';
     const faces = (ids: ManagerId[]) =>
-      ids.map((id) => `<img src="${PROFILES[id].portrait}" style="--c:${PROFILES[id].color}" alt="" />`).join('');
+      ids.map((id) => `<img decoding="async" src="${PROFILES[id].portrait}" style="--c:${PROFILES[id].color}" alt="" />`).join('');
     const tally =
       rec.kind === 'leak' && patch.length + fix.length > 0
         ? `<div class="tally">
@@ -1346,7 +1625,7 @@ export class App {
         const say = this.speech[id] ? `<q>${esc(this.speech[id]!)}</q>` : '';
         return `<div class="srow ${id === this.me ? 'me' : ''} ${s.status === 'sunk' ? 'lost' : ''}" style="--c:${PROFILES[id].color};--i:${i}">
           <span class="medal">${medals[i] || i + 1}</span>
-          <span class="pic"><img src="${PROFILES[id].portrait}" alt="" style="${breathDelay(i)}" /></span>
+          <span class="pic"><img decoding="async" src="${PROFILES[id].portrait}" alt="" style="${breathDelay(i)}" /></span>
           <div class="who"><b>${id === this.me ? 'You' : PROFILES[id].name}</b>${say}</div>
           <div class="res">${res}</div>
           <div class="tot"><b data-from="${total - s.bankedK}" data-to="${total}">${money(total)}</b><i>career</i></div>
@@ -1381,7 +1660,7 @@ export class App {
         const id = rank[r];
         const voyages = this.career.history.map((h) => (h.bankedK[id] ? money(h.bankedK[id]) : '✕')).join(' · ');
         return `<div class="stand p${r + 1} ${r === rank.length - 1 ? 'last' : ''} ${id === this.me ? 'me' : ''}" style="--c:${PROFILES[id].color};--h:${PROFILES[id].height}">
-          <img class="champ" data-id="${id}" data-rank="${r}" src="assets/sprites/${id}_${r === 0 ? 'win' : 'sad'}.png" alt="" />
+          <img decoding="async" class="champ" data-id="${id}" data-rank="${r}" src="assets/sprites/${id}_${r === 0 ? 'win' : 'sad'}.webp" alt="" />
           <div class="block"><span class="place">${r + 1}</span>
             <b>${id === this.me ? 'You' : PROFILES[id].name}</b>
             <strong data-from="0" data-to="${this.career.totals[id]}">${money(this.career.totals[id])}</strong>

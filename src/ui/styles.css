@@ -25,13 +25,62 @@ body,
 }
 
 body {
-  background: var(--bg) url('/assets/world/ocean_bg.png') center / cover fixed;
+  /* Deep Arctic night sky & sea fallback (eliminates 1.27 MB ocean_bg.png fetch hidden under full-viewport canvases). */
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 30%, rgba(16, 46, 98, 0.42), transparent 72%),
+    linear-gradient(180deg, #04081c 0%, #071130 48%, #0a1c44 62%, #050e24 100%);
   color: var(--text);
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 14px;
   line-height: 1.45;
   overflow: hidden;
 }
+
+/* Shared chrome used by both Cold Open and Title Screen (kept in core CSS so Cold Open never waits on title.css). */
+.ts-top-utils {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ts-util-pill {
+  background: rgba(9, 16, 34, 0.82);
+  border: 1.5px solid rgba(148, 163, 184, 0.45);
+  color: #e2e8f0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  transition: transform 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.ts-util-pill:hover,
+.ts-util-pill.active {
+  transform: translateY(-1px);
+  border-color: #fde047;
+  color: #fef08a;
+}
+.ts-util-pill.muted {
+  border-color: #ef4444;
+  color: #fca5a5;
+}
+.ts-rivet {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fef08a 0%, #b45309 85%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+.ts-rivet.tl { top: 6px; left: 6px; }
+.ts-rivet.tr { top: 6px; right: 6px; }
+.ts-rivet.bl { bottom: 6px; left: 6px; }
+.ts-rivet.br { bottom: 6px; right: 6px; }
 
 button {
   font: inherit;
@@ -318,6 +367,7 @@ kbd {
   gap: 10px;
   padding: 8px 10px;
   min-height: 0;
+  contain: layout style;
 }
 
 .mgr.me {
@@ -639,8 +689,8 @@ tr.me td {
 }
 
 @keyframes throb {
-  from { filter: brightness(1); }
-  to { filter: brightness(1.25); }
+  from { opacity: 0.8; transform: scale(1); }
+  to { opacity: 1; transform: scale(1.02); }
 }
 
 @keyframes hover {
@@ -1013,7 +1063,7 @@ tr.me td {
 }
 
 .pad .chopper {
-  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.5));
+  filter: none;
 }
 
 .seats {
@@ -1150,9 +1200,7 @@ tr.me td {
 /* ------------------------------------------------------------ end screens: voyage summary and career result */
 
 .modal {
-  background: rgba(3, 6, 14, 0.5);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  background: rgba(3, 6, 14, 0.68);
   overflow: hidden;
 }
 
@@ -1317,7 +1365,6 @@ tr.me td {
   height: 84px;
   z-index: 1;
   image-rendering: pixelated;
-  filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.5));
   animation: flyAcross 7s linear infinite;
 }
 
@@ -1390,7 +1437,6 @@ tr.me td {
 .stand.p3 { animation-delay: 0.15s; }
 
 .champ {
-  filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.6));
   margin-bottom: -4px;
 }
 
@@ -1590,8 +1636,7 @@ tr.me td {
 }
 
 .block {
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(12, 19, 38, 0.94);
 }
 
 @keyframes bannerDrop {
@@ -1651,7 +1696,7 @@ tr.me td {
 
 /* Losers stand beaten but in full colour; only the tilt marks last place. */
 .stand.last .champ {
-  filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.6));
+  filter: none;
 }
 
 .stand:not(.p1) .block strong {
@@ -1988,11 +2033,24 @@ tr.me td {
 
 .deckhand { width: 60px; animation: none; }
 
+/* Grounded contact shadow ellipse (replaces 2 stacked runtime drop-shadow filters across 8 animated sprites). */
+.deckhand::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  width: 46px;
+  height: 10px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0.58) 0%, rgba(0, 0, 0, 0) 74%);
+  pointer-events: none;
+}
+
 .deckhand img {
   transform-origin: 50% 100%;
   animation: breathe 2.5s ease-in-out infinite alternate;
   animation-delay: calc(var(--i, 0) * -0.7s);
-  filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 10px color-mix(in srgb, var(--c) 35%, transparent));
 }
 
 .deckhand.cheer { animation: hop 0.45s ease-out 3; }
@@ -2000,7 +2058,6 @@ tr.me td {
 
 .deckhand.slump img {
   transform: none;
-  filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.6));
   animation: sadBreathe 3.3s ease-in-out infinite alternate;
 }
 
@@ -2220,7 +2277,7 @@ tr.me td {
 /* A leak keeps coming: the water creeps up while the vote is open. */
 .room.s-leaking .water { animation: creep 7s ease-in-out infinite alternate; }
 
-/* Who did the work: a robot slaps the tape on, a wrench welds the plate. */
+/* Who did the work: a robot slaps the tape on, a wrench welds the plate. Hidden via display:none when idle. */
 .actor {
   position: absolute;
   left: 50%;
@@ -2229,8 +2286,9 @@ tr.me td {
   font-size: 44px;
   opacity: 0;
   pointer-events: none;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.7));
+  text-shadow: 0 4px 6px rgba(0, 0, 0, 0.7);
 }
+.room:not(.fx-patched):not(.fx-fixed) .actor { display: none; }
 
 .room.fx-patched .actor::before { content: '🤖'; }
 .room.fx-fixed .actor::before { content: '🔧'; }
@@ -2330,7 +2388,6 @@ tr.me td {
   height: 96px;
   transform: translateY(104%);
   transition: transform 0.22s cubic-bezier(0.3, 1.5, 0.5, 1);
-  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--k, #fff) 55%, transparent));
 }
 
 .choice:hover .peek img,
@@ -2341,16 +2398,16 @@ tr.me td {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.16) 50%, transparent 60%) 140% 0 / 250% 100% no-repeat;
+  background: linear-gradient(105deg, transparent 22%, rgba(255, 255, 255, 0.16) 50%, transparent 78%);
+  opacity: 0;
   pointer-events: none;
 }
 
-.choice:hover::after { animation: sweep 0.7s ease-out; }
+.choice:hover::after { animation: sweep 0.65s ease-out; }
 .choice:hover .ico { animation: nudge 0.5s ease-in-out infinite alternate; }
 
 .choice:active {
   transform: translateY(5px) scale(0.985);
-  filter: brightness(1.25);
 }
 
 /* --- Between screens: a wave sweeps up and away. */
@@ -2461,8 +2518,9 @@ tr.me td {
 }
 
 @keyframes sweep {
-  from { background-position: 140% 0; }
-  to { background-position: -60% 0; }
+  0% { opacity: 0; transform: scaleX(0.7); }
+  40% { opacity: 1; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1); }
 }
 
 @keyframes nudge {
@@ -3121,18 +3179,27 @@ tr.me td {
 
 .wavewipe .w1 { background: linear-gradient(#38bdf8, #0ea5e9); animation-delay: 0s; }
 .wavewipe .w1::before,
-.wavewipe .w1::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 70' preserveAspectRatio='none'%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38 V70 H0Z' fill='%2338bdf8' fill-opacity='1'/%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38' fill='none' stroke='%23e0f2fe' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M14 30 C40 12 70 12 96 26' fill='none' stroke='%23ffffff' stroke-opacity='.7' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 300px 90px repeat-x; animation: crestL300 1.6s linear infinite; }
-@keyframes crestL300 { to { background-position: -300px 0; } }
+.wavewipe .w1::after { right: -300px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 70' preserveAspectRatio='none'%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38 V70 H0Z' fill='%2338bdf8' fill-opacity='1'/%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38' fill='none' stroke='%23e0f2fe' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M14 30 C40 12 70 12 96 26' fill='none' stroke='%23ffffff' stroke-opacity='.7' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 300px 90px repeat-x; }
+.wavewipe .w1::before { animation: crestL300 1.6s linear infinite; }
+.wavewipe .w1::after { animation: crestL300Flip 1.6s linear infinite; }
+@keyframes crestL300 { to { transform: translate3d(-300px, 0, 0); } }
+@keyframes crestL300Flip { from { transform: scaleY(-1); } to { transform: translate3d(-300px, 0, 0) scaleY(-1); } }
 
 .wavewipe .w2 { background: linear-gradient(#1d78c0, #155e9c); animation-delay: 0.08s; }
 .wavewipe .w2::before,
-.wavewipe .w2::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 70' preserveAspectRatio='none'%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38 V70 H0Z' fill='%231d78c0' fill-opacity='1'/%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38' fill='none' stroke='%23bae6fd' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M14 30 C40 12 70 12 96 26' fill='none' stroke='%23ffffff' stroke-opacity='.7' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 380px 90px repeat-x; animation: crestR380 1.6s linear infinite; }
-@keyframes crestR380 { to { background-position: 380px 0; } }
+.wavewipe .w2::after { left: -380px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 70' preserveAspectRatio='none'%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38 V70 H0Z' fill='%231d78c0' fill-opacity='1'/%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38' fill='none' stroke='%23bae6fd' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M14 30 C40 12 70 12 96 26' fill='none' stroke='%23ffffff' stroke-opacity='.7' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 380px 90px repeat-x; }
+.wavewipe .w2::before { animation: crestR380 1.6s linear infinite; }
+.wavewipe .w2::after { animation: crestR380Flip 1.6s linear infinite; }
+@keyframes crestR380 { to { transform: translate3d(380px, 0, 0); } }
+@keyframes crestR380Flip { from { transform: scaleY(-1); } to { transform: translate3d(380px, 0, 0) scaleY(-1); } }
 
 .wavewipe .w3 { background: linear-gradient(#0f3a78, #0b2350 35%, #061230); animation-delay: 0.16s; }
 .wavewipe .w3::before,
-.wavewipe .w3::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 70' preserveAspectRatio='none'%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38 V70 H0Z' fill='%230f3a78' fill-opacity='1'/%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38' fill='none' stroke='%237dd3fc' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M14 30 C40 12 70 12 96 26' fill='none' stroke='%23ffffff' stroke-opacity='.7' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 460px 90px repeat-x; animation: crestL460 1.6s linear infinite; }
-@keyframes crestL460 { to { background-position: -460px 0; } }
+.wavewipe .w3::after { right: -460px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 70' preserveAspectRatio='none'%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38 V70 H0Z' fill='%230f3a78' fill-opacity='1'/%3E%3Cpath d='M0 38 C40 8 80 8 120 38 S200 68 240 38' fill='none' stroke='%237dd3fc' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M14 30 C40 12 70 12 96 26' fill='none' stroke='%23ffffff' stroke-opacity='.7' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 460px 90px repeat-x; }
+.wavewipe .w3::before { animation: crestL460 1.6s linear infinite; }
+.wavewipe .w3::after { animation: crestL460Flip 1.6s linear infinite; }
+@keyframes crestL460 { to { transform: translate3d(-460px, 0, 0); } }
+@keyframes crestL460Flip { from { transform: scaleY(-1); } to { transform: translate3d(-460px, 0, 0) scaleY(-1); } }
 
 .wavewipe .bub,
 .wavewipe .rays {
@@ -3326,15 +3393,15 @@ tr.me td {
   background: linear-gradient(rgba(4, 8, 20, 0.45), rgba(4, 8, 20, 0) 22%, rgba(4, 8, 20, 0) 74%, rgba(4, 8, 20, 0.5));
 }
 
-/* When she sinks she goes all the way under and is gone, leaving only disturbed water. */
+/* When she sinks she goes all the way under and is gone, leaving only disturbed water (compositor-only, zero parent filter). */
 @keyframes goingDown {
-  0% { transform: translateY(calc(var(--sink-was, 0) * 9px)) rotate(var(--tilt-was, 0deg)); filter: none; opacity: 1; }
+  0% { transform: translateY(calc(var(--sink-was, 0) * 9px)) rotate(var(--tilt-was, 0deg)); opacity: 1; }
   5% { transform: translate(-6px, calc(var(--sink-was, 0) * 9px + 3px)) rotate(var(--tilt-was, 0deg)); }
   10% { transform: translate(6px, calc(var(--sink-was, 0) * 9px - 2px)) rotate(var(--tilt-was, 0deg)); }
-  30% { transform: translateY(46px) rotate(-9deg); filter: brightness(0.9); }
-  42% { transform: translateY(40px) rotate(-7.5deg); filter: brightness(0.9); opacity: 1; }
-  78% { opacity: 0.85; }
-  100% { transform: translate(-50px, 96%) rotate(-21deg); filter: brightness(0.8) saturate(0.85) blur(2px); opacity: 0; }
+  30% { transform: translateY(46px) rotate(-9deg); }
+  42% { transform: translateY(40px) rotate(-7.5deg); opacity: 1; }
+  78% { opacity: 0.82; }
+  100% { transform: translate(-50px, 96%) rotate(-21deg); opacity: 0; }
 }
 
 .ship.sinking { pointer-events: none; }
@@ -3398,21 +3465,30 @@ tr.me td {
   bottom: -2%;
   width: 46%;
   height: 62%;
+  overflow: hidden;
   pointer-events: none;
   opacity: 0;
   animation: spotIn 1.2s ease-out 2.4s forwards;
 }
 
-.sunkspot i {
+.sunkspot i:first-child {
   position: absolute;
   inset: 0;
+  overflow: hidden;
+  -webkit-mask: radial-gradient(ellipse 50% 100% at 50% 100%, #000 20%, transparent 70%);
+  mask: radial-gradient(ellipse 50% 100% at 50% 100%, #000 20%, transparent 70%);
+}
+
+.sunkspot i:first-child::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -131px 0;
   background-image:
     radial-gradient(circle, rgba(224, 242, 254, 0.75) 3px, transparent 4px),
     radial-gradient(circle, rgba(224, 242, 254, 0.5) 2px, transparent 3px),
     radial-gradient(circle, rgba(186, 230, 253, 0.45) 5px, transparent 6px);
-  background-size: 97px 131px, 61px 89px, 173px 211px;
-  -webkit-mask: radial-gradient(ellipse 50% 100% at 50% 100%, #000 20%, transparent 70%);
-  mask: radial-gradient(ellipse 50% 100% at 50% 100%, #000 20%, transparent 70%);
+  background-size: 97px 131px, 61px 131px, 173px 131px;
+  background-position: 0 0, 30px 40px, 80px 90px;
   animation: bubbleRise 3.2s linear infinite;
 }
 
@@ -3430,8 +3506,8 @@ tr.me td {
 }
 
 @keyframes bubbleRise {
-  from { background-position: 0 0, 30px 40px, 80px 90px; }
-  to { background-position: 0 -131px, 30px -49px, 80px -121px; }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, -131px, 0); }
 }
 
 @keyframes foamRing {

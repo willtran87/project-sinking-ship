@@ -23,6 +23,32 @@ const RAIN_LAYERS = [
 const RAIN_SLANT = 0.3;
 
 /**
+ * Precomputed per-layer raindrop tables: 4 floats per drop `[speed, len, yFrac, xFrac]`, grown on
+ * demand so `drawRain` never runs ~1,300 `Math.sin` calls or allocates 3 `Path2D`s per frame.
+ */
+const rainTables: Array<Float32Array> = [new Float32Array(0), new Float32Array(0), new Float32Array(0)];
+
+export function getRainTable(layerIdx: number, count: number): Float32Array {
+  const existing = rainTables[layerIdx];
+  const needed = count * 4;
+  if (existing.length >= needed) return existing;
+  const layer = RAIN_LAYERS[layerIdx];
+  const table = new Float32Array(needed);
+  const speedSpan = layer.speed[1] - layer.speed[0];
+  const lenSpan = layer.len[1] - layer.len[0];
+  for (let i = 0; i < count; i++) {
+    const seed = i + layerIdx * 1000;
+    const o = i * 4;
+    table[o] = layer.speed[0] + noise01(seed) * speedSpan;
+    table[o + 1] = layer.len[0] + noise01(seed + 400) * lenSpan;
+    table[o + 2] = noise01(seed + 200);
+    table[o + 3] = noise01(seed + 100);
+  }
+  rainTables[layerIdx] = table;
+  return table;
+}
+
+/**
  * Lightning, as on the title: one strike roughly every 13 seconds, at an unpredictable moment. Returns
  * where this strike is in its life (`local`, or -1 between strikes) and how bright its flash is: a
  * sharp first flash, then a softer second one.
@@ -82,21 +108,27 @@ export function drawRain(ctx: CanvasRenderingContext2D, t: number, cssW: number,
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const area = (cssW * cssH) / (1600 * 900);
   const span = cssW + cssH * RAIN_SLANT;
+  const hWrap = cssH + 80;
+  const xBase = cssH * RAIN_SLANT * 0.5;
+  const tDrift = t * 40;
   ctx.lineCap = 'round';
-  RAIN_LAYERS.forEach((layer, li) => {
+  for (let li = 0; li < RAIN_LAYERS.length; li++) {
+    const layer = RAIN_LAYERS[li];
     const n = Math.round(layer.perScreen * area);
-    const path = new Path2D();
+    if (n <= 0) continue;
+    const table = getRainTable(li, n);
+    ctx.beginPath();
     for (let i = 0; i < n; i++) {
-      const seed = i + li * 1000;
-      const speed = layer.speed[0] + noise01(seed) * (layer.speed[1] - layer.speed[0]);
-      const len = layer.len[0] + noise01(seed + 400) * (layer.len[1] - layer.len[0]);
-      const y = ((noise01(seed + 200) * cssH + t * speed) % (cssH + 80)) - 40;
-      const x = ((noise01(seed + 100) * span + t * 40) % span) - y * RAIN_SLANT + cssH * RAIN_SLANT * 0.5;
-      path.moveTo(x, y);
-      path.lineTo(x - len * RAIN_SLANT, y + len);
+      const o = i * 4;
+      const speed = table[o];
+      const len = table[o + 1];
+      const y = ((table[o + 2] * cssH + t * speed) % hWrap) - 40;
+      const x = ((table[o + 3] * span + tDrift) % span) - y * RAIN_SLANT + xBase;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - len * RAIN_SLANT, y + len);
     }
     ctx.lineWidth = layer.width;
     ctx.strokeStyle = layer.color;
-    ctx.stroke(path);
-  });
+    ctx.stroke();
+  }
 }

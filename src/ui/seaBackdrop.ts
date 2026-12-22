@@ -10,6 +10,8 @@ import { TitleParallaxBackdrop, type TitleParallaxTransform } from '../visuals/T
  */
 export class SeaBackdrop {
   private canvas = document.createElement('canvas');
+  private bgCtx: CanvasRenderingContext2D | null = null;
+  private floodCtx: CanvasRenderingContext2D | null = null;
   private parallax = new TitleParallaxBackdrop();
   private raf = 0;
   private running = false;
@@ -65,6 +67,11 @@ export class SeaBackdrop {
   /** The pixel splash thrown up at the hull's corners on a breach: its droplets, and when the next starts. */
   private splashes = new PixelSplash();
   private splashAt: number | null = null;
+  private onResizeBound: () => void;
+  private onScrollBound: () => void;
+  private onAnimStartBound: (e: AnimationEvent) => void;
+  private onAnimEndBound: (e: AnimationEvent) => void;
+  private onPointerMoveBound: (e: PointerEvent) => void;
 
   constructor() {
     this.parallax.showFlare = false;
@@ -72,9 +79,11 @@ export class SeaBackdrop {
     this.canvas.setAttribute('aria-hidden', 'true');
     this.flood.className = 'flood-sea';
     this.flood.setAttribute('aria-hidden', 'true');
-    window.addEventListener('resize', () => (this.layoutDirty = true));
+    this.onResizeBound = () => (this.layoutDirty = true);
+    this.onScrollBound = () => (this.layoutDirty = true);
+    window.addEventListener('resize', this.onResizeBound);
     // On a phone the voyage screen scrolls under the window-fixed flood canvas: measure the rooms again.
-    window.addEventListener('scroll', () => (this.layoutDirty = true), { passive: true });
+    window.addEventListener('scroll', this.onScrollBound, { passive: true });
     // The screen's shake (the quake animation on .game) moves the flood canvas with it; it is placed
     // back over the window once when the shake starts, and put back when it ends.
     const onShake = (e: AnimationEvent, on: boolean) => {
@@ -90,15 +99,18 @@ export class SeaBackdrop {
         this.flood.style.top = '';
       }
     };
-    document.addEventListener('animationstart', (e) => onShake(e, true));
-    document.addEventListener('animationend', (e) => onShake(e, false));
-    document.addEventListener('animationcancel', (e) => onShake(e, false));
-    window.addEventListener('pointermove', (e) => {
+    this.onAnimStartBound = (e) => onShake(e, true);
+    this.onAnimEndBound = (e) => onShake(e, false);
+    document.addEventListener('animationstart', this.onAnimStartBound);
+    document.addEventListener('animationend', this.onAnimEndBound);
+    document.addEventListener('animationcancel', this.onAnimEndBound);
+    this.onPointerMoveBound = (e) => {
       this.parallax.setNormalizedPointer(
         (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2,
         (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2,
       );
-    });
+    };
+    window.addEventListener('pointermove', this.onPointerMoveBound, { passive: true });
   }
 
   start(): void {
@@ -120,6 +132,22 @@ export class SeaBackdrop {
     this.running = false;
     cancelAnimationFrame(this.raf);
     this.canvas.style.display = 'none';
+  }
+
+  dispose(): void {
+    this.stop();
+    window.removeEventListener('resize', this.onResizeBound);
+    window.removeEventListener('scroll', this.onScrollBound);
+    document.removeEventListener('animationstart', this.onAnimStartBound);
+    document.removeEventListener('animationend', this.onAnimEndBound);
+    document.removeEventListener('animationcancel', this.onAnimEndBound);
+    window.removeEventListener('pointermove', this.onPointerMoveBound);
+    this.canvas.width = 0;
+    this.canvas.height = 0;
+    this.canvas.remove();
+    this.flood.width = 0;
+    this.flood.height = 0;
+    this.flood.remove();
   }
 
   /**
@@ -189,7 +217,7 @@ export class SeaBackdrop {
       c.width = this.canvas.width;
       c.height = this.canvas.height;
     }
-    const ctx = c.getContext('2d');
+    const ctx = (this.floodCtx ??= c.getContext('2d'));
     if (!ctx) return null;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
@@ -359,7 +387,7 @@ export class SeaBackdrop {
       this.canvas.width = w;
       this.canvas.height = h;
     }
-    const ctx = this.canvas.getContext('2d');
+    const ctx = (this.bgCtx ??= this.canvas.getContext('2d', { alpha: false }));
     if (!ctx) return;
 
     // The painted scene is 1376 x 768, fitted to the window's height with the sea along the bottom edge.
@@ -402,7 +430,7 @@ export class SeaBackdrop {
         this.drawSplash(fctx, game, dt, dpr);
       }
     } else if (this.flood.isConnected && this.flood.width) {
-      this.flood.getContext('2d')?.clearRect(0, 0, this.flood.width, this.flood.height);
+      (this.floodCtx ??= this.flood.getContext('2d'))?.clearRect(0, 0, this.flood.width, this.flood.height);
     }
     // Move the ship last, after anything above that reads the layout, so a read never follows a
     // style change in the same frame.

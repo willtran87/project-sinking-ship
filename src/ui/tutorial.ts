@@ -4,9 +4,8 @@
  */
 import { PROFILES } from '../content/lines';
 import { MANAGER_IDS, SeededRng, TUNING, pickCrew, type ManagerId } from '../core/rules';
-import { savedCrewSize } from './title';
+import { savedCrewSize } from './prefs';
 import { TEMPERAMENTS } from '../core/rivals';
-import { roomArt } from './assets';
 import { hasRoomDiorama, renderRoomDiorama } from './roomDioramas';
 import { sfx } from './sound';
 import './tutorial.css';
@@ -29,7 +28,7 @@ const mult = (x: number): string => `×${x.toFixed(2).replace(/\.?0+$/, '')}`;
 
 const room = (id: string, name: string, state: string, tag = '', extra = ''): string => {
   const dio = hasRoomDiorama(id);
-  return `<div class="room ${dio ? 'has-diorama' : ''} s-${state} ${extra}" ${dio ? '' : `style="--img:url('${roomArt(id)}')"`}>
+  return `<div class="room ${dio ? 'has-diorama' : ''} s-${state} ${extra}">
     ${dio ? renderRoomDiorama(id) : ''}
     <div class="water"><i class="bubbles"></i></div><div class="spray"></div><div class="tape"></div><div class="weld"></div><i class="actor"></i>
     <span class="rname">${name}</span>${tag ? `<span class="rtag">${tag}</span>` : ''}
@@ -63,6 +62,7 @@ export class Tutorial {
   /** Hands-on lesson 8: whether the player has pressed Resign. */
   private flown = false;
   private replay = 0;
+  private onKeyBound: (e: KeyboardEvent) => void;
 
   constructor(
     parent: HTMLElement,
@@ -75,7 +75,14 @@ export class Tutorial {
     this.el.setAttribute('aria-label', 'Tutorial');
     parent.appendChild(this.el);
     this.el.addEventListener('click', (e) => this.onClick(e));
-    window.addEventListener('keydown', (e) => this.onKey(e), true);
+    this.onKeyBound = (e) => this.onKey(e);
+    window.addEventListener('keydown', this.onKeyBound, true);
+  }
+
+  dispose(): void {
+    this.hide();
+    window.removeEventListener('keydown', this.onKeyBound, true);
+    this.el.remove();
   }
 
   get visible(): boolean {
@@ -165,7 +172,7 @@ export class Tutorial {
     const p = PROFILES[id];
     return `<div class="tfig ${opts.cls ?? ''}" style="--c:${p.color};--h:${p.height};--d:${opts.delay ?? 0}s">
       ${opts.vote ? `<i class="vb v-${opts.vote}">${opts.vote === 'wait' ? '?' : ICON[opts.vote]}</i>` : ''}
-      <img src="assets/sprites/${id}_${pose}.png" alt="" /><span class="${opts.you ? 'you' : ''}">${opts.you ? 'YOU' : p.name}</span></div>`;
+      <img src="assets/sprites/${id}_${pose}.webp" alt="" /><span class="${opts.you ? 'you' : ''}">${opts.you ? 'YOU' : p.name}</span></div>`;
   }
 
   /** The table picked on the title screen (4, 6 or all 8), with the player first. Fixed, so lessons agree. */
@@ -213,7 +220,7 @@ export class Tutorial {
         ],
         stage: () => `<div class="tscene s-deck">
           <div class="tcrew">${this.crew().map((id, i) => this.fig(id, i === 0 ? '2' : '0', { you: i === 0, delay: i * 0.12, cls: 'in' })).join('')}</div>
-          <div class="theli hoverer"><img src="assets/sprites/heli_empty.png" alt="" /><i class="rotor"></i><i class="trotor"></i></div>
+          <div class="theli hoverer"><img src="assets/sprites/heli_empty.webp" alt="" /><i class="rotor"></i><i class="trotor"></i></div>
           <div class="tplanks"></div><div class="thull"><span>S.S. SYNERGY</span><div class="tports">${'<i></i>'.repeat(7)}</div></div>
           <div class="tmoon"></div>
         </div>`,
@@ -395,12 +402,12 @@ export class Tutorial {
           </div>
           ${
             this.flown
-              ? `<div class="tfly"><div class="flybob"><img class="fuselage" src="assets/sprites/heli_empty.png" alt="" />
-                  <div class="cabin"><img class="rider" src="assets/sprites/${me}_seat_a.png" alt="" /></div><i class="rotor"></i><i class="trotor"></i>
+              ? `<div class="tfly"><div class="flybob"><img class="fuselage" src="assets/sprites/heli_empty.webp" alt="" />
+                  <div class="cabin"><img class="rider" src="assets/sprites/${me}_seat_a.webp" alt="" /></div><i class="rotor"></i><i class="trotor"></i>
                   ${'<i class="bill"></i>'.repeat(6)}</div></div>
                  <p class="tverdict leave"><b>Banked ${money(230)}.</b> Whatever happens to the ship now, that money is yours.</p>
                  <button class="treplay" data-t="replay">↻ Again</button>`
-              : `<div class="theli hoverer ready"><img src="assets/sprites/heli_empty.png" alt="" /><i class="rotor"></i><i class="trotor"></i></div>
+              : `<div class="theli hoverer ready"><img src="assets/sprites/heli_empty.webp" alt="" /><i class="rotor"></i><i class="trotor"></i></div>
                  <div class="tbtns one"><button class="choice leave" data-t="fly"><i class="ico">🚁</i><b>RESIGN</b><span>Bank ${money(230)}</span></button></div>`
           }
         </div>`,

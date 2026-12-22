@@ -2,6 +2,9 @@ import './coldOpen.css';
 import { audioContext, isMuted, sfx, toggleMute } from './sound';
 import { music } from './music';
 import { TitleParallaxBackdrop } from '../visuals/TitleParallaxBackdrop';
+import { FrameTaskQueue, shouldShowColdOpen } from './prefs';
+
+export { shouldShowColdOpen };
 
 
 /** Base pixel art frame dimensions matching TitleSplashAnimator (1376 x 768). */
@@ -148,10 +151,10 @@ interface Bubble {
  * to a screen (`?preview=` or `?seed=`). It opens on its "Press to board" plaque, which also offers
  * a skip straight to the Title Screen.
  */
-export function shouldShowColdOpen(): boolean {
-  const q = new URLSearchParams(location.search);
-  return !(q.get('intro') === '0' || q.has('preview') || q.has('seed'));
-}
+const S3_HANDS_X = 435;
+const S3_HANDS_Y = 205;
+const S3_HANDS_W = 430;
+const S3_HANDS_H = 285;
 
 /**
  * Cinematic 3-Scene Multi-Layered Cold Open ("The Keynote vs. The Keel"):
@@ -163,6 +166,8 @@ export function shouldShowColdOpen(): boolean {
 export class ColdOpen {
   private rootEl: HTMLElement;
   private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D | null = null;
+  private workQueue = new FrameTaskQueue(6);
   private mode: 'hidden' | 'gate' | 'playing' | 'handoff' = 'hidden';
   private rafId: number | null = null;
   private lastNow = 0;
@@ -228,31 +233,103 @@ export class ColdOpen {
   // Procedural WebAudio cleanup handles
   private audioCleanup: Array<() => void> = [];
 
+  // Cached playing-HUD refs & measurements (eliminates 60 Hz querySelector + offsetHeight forced layout thrash)
+  private topBarEl: HTMLElement | null = null;
+  private botBarEl: HTMLElement | null = null;
+  private topBarH = 56;
+  private botBarH = 76;
+  private exhibitEl: HTMLElement | null = null;
+  private kickerEl: HTMLElement | null = null;
+  private capTxtEl: HTMLElement | null = null;
+  private capWrapEl: HTMLElement | null = null;
+  private pipEls: HTMLElement[] = [];
+  private pipLastRatio: number[] = [];
+  private lastCaptionChars = -1;
+  private lastCaptionScene = -1;
+  private lastWrapOpacity = '';
+  private onKeyBound: (e: KeyboardEvent) => void;
+  private onResizeBound: () => void;
+
   constructor(
     parent: HTMLElement,
     private onComplete: (kind: 'handoff' | 'skip') => void,
     private onMuteChanged: () => void = () => undefined,
+    private onPlaybackStart: () => void = () => undefined,
   ) {
     this.rootEl = document.createElement('section');
     this.rootEl.className = 'co-overlay hidden';
     this.rootEl.setAttribute('aria-label', 'Opening sequence');
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'co-canvas';
+    this.ctx = this.canvas.getContext('2d', { alpha: false });
     parent.appendChild(this.rootEl);
 
-    window.addEventListener('keydown', (e) => this.onKey(e), true);
-    window.addEventListener('resize', () => this.visible && this.syncCanvasSize());
+    this.onKeyBound = (e) => this.onKey(e);
+    this.onResizeBound = () => this.visible && this.syncCanvasSize();
+    window.addEventListener('keydown', this.onKeyBound, true);
+    window.addEventListener('resize', this.onResizeBound);
+  }
+
+  public dispose(): void {
+    this.hide();
+    this.workQueue.dispose();
+    window.removeEventListener('keydown', this.onKeyBound, true);
+    window.removeEventListener('resize', this.onResizeBound);
+    for (const c of [
+      this.s3HandsMask,
+      this.s2CausticCanvas,
+      this.sbPanelsCanvas,
+      this.sbWheelRedHub,
+      this.sbWheelAmberHub,
+      this.s3ReflCanvas,
+      this.sdPhoneGreenCanvas,
+      this.sdCausticCanvas,
+      this.canvas,
+    ]) {
+      if (c) {
+        c.width = 0;
+        c.height = 0;
+      }
+    }
+    this.s3HandsMask = null;
+    this.s2CausticCanvas = null;
+    this.sbPanelsCanvas = null;
+    this.sbWheelRedHub = null;
+    this.sbWheelAmberHub = null;
+    this.s3ReflCanvas = null;
+    this.sdPhoneGreenCanvas = null;
+    this.sdCausticCanvas = null;
+    this.rootEl.remove();
   }
 
   public get visible(): boolean {
     return this.mode !== 'hidden';
   }
 
-  private preloadAssets(): void {
-    const names = [
-      's1_sky',
-      's1_ship',
-      's1_crowd',
+  private preloadKeys(names: readonly string[]): void {
+    for (const key of names) {
+      if (this.imgs[key]) continue;
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        this.loaded[key] = true;
+        if (key === 's3_room') this.workQueue.enqueue(() => this.buildScene3HandsMask(img));
+        if (key === 'sb_bridge') this.workQueue.enqueue(() => this.buildBridgeWheelAlertMasks(img));
+        if (key === 'sd_cabin') this.workQueue.enqueue(() => this.buildCabinPhoneMask(img));
+      };
+      img.src = `assets/intro/${key}.webp?v=15`;
+      this.imgs[key] = img;
+    }
+  }
+
+  /** Gate only preloads Scene 1 so players skipping straight to Title don't download Scenes 2–5. */
+  private preloadGateAssets(): void {
+    this.preloadKeys(['s1_sky', 's1_ship', 's1_crowd']);
+  }
+
+  /** Called on Board so Scenes 2–5 stream in during the 950ms plaque fade & Scene 1. */
+  private preloadRemainingAssets(): void {
+    this.preloadKeys([
       'sb_icebergs',
       'sb_bridge',
       'sb_mug',
@@ -264,41 +341,23 @@ export class ColdOpen {
       's3_storm',
       's3_room',
       's3_flood',
-    ];
-    for (const key of names) {
-      if (this.imgs[key]) continue;
-      const img = new Image();
-      img.src = `assets/intro/${key}.webp?v=15`;
-      img.onload = () => {
-        this.loaded[key] = true;
-        if (key === 's3_room') this.buildScene3HandsMask(img);
-        if (key === 'sb_bridge') this.buildBridgeWheelAlertMasks(img);
-        if (key === 'sd_cabin') this.buildCabinPhoneMask(img);
-      };
-      this.imgs[key] = img;
-    }
+    ]);
   }
 
   /**
    * Extracts manager silhouette pixels (luma < 32) overlapping the projector screen region
-   * so animated green/red chart lines pass cleanly behind raised hands and heads.
+   * tightly cropped to 430x285 (88% less backing store than a full 1376x768 canvas) so
+   * animated green/red chart lines pass cleanly behind raised hands and heads.
    */
   private buildScene3HandsMask(roomImg: HTMLImageElement): void {
-    const w = roomImg.naturalWidth || SCENE_W;
-    const h = roomImg.naturalHeight || SCENE_H;
     const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
+    c.width = S3_HANDS_W;
+    c.height = S3_HANDS_H;
     const ctx = c.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
-    // Screen bounding region in 1376x768 space: x=435..865, y=205..490
-    const rx = 435;
-    const ry = 205;
-    const rw = 430;
-    const rh = 285;
-    ctx.drawImage(roomImg, rx, ry, rw, rh, rx, ry, rw, rh);
-    const imgData = ctx.getImageData(rx, ry, rw, rh);
+    ctx.drawImage(roomImg, S3_HANDS_X, S3_HANDS_Y, S3_HANDS_W, S3_HANDS_H, 0, 0, S3_HANDS_W, S3_HANDS_H);
+    const imgData = ctx.getImageData(0, 0, S3_HANDS_W, S3_HANDS_H);
     const d = imgData.data;
     for (let i = 0; i < d.length; i += 4) {
       if (d[i + 3] < 128) {
@@ -313,7 +372,7 @@ export class ColdOpen {
         d[i + 3] = 255;
       }
     }
-    ctx.putImageData(imgData, rx, ry);
+    ctx.putImageData(imgData, 0, 0);
     this.s3HandsMask = c;
   }
 
@@ -415,8 +474,9 @@ export class ColdOpen {
    */
   public show(): void {
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    this.preloadAssets();
+    this.preloadGateAssets();
     this.stopAudio();
+    this.canvas.style.opacity = '';
     this.rootEl.classList.remove('hidden', 'flash-handoff');
     this.mode = 'gate';
     this.gateTime = 0;
@@ -432,8 +492,17 @@ export class ColdOpen {
     this.stopLoop();
     this.stopAudio();
     this.mode = 'hidden';
+    this.topBarEl = null;
+    this.botBarEl = null;
+    this.exhibitEl = null;
+    this.kickerEl = null;
+    this.capTxtEl = null;
+    this.capWrapEl = null;
+    this.pipEls = [];
+    this.pipLastRatio = [];
     this.rootEl.classList.add('hidden');
     this.rootEl.classList.remove('flash-handoff');
+    this.canvas.style.opacity = '';
     this.rootEl.innerHTML = '';
   }
 
@@ -445,6 +514,7 @@ export class ColdOpen {
     if (this.mode !== 'gate' || this.rootEl.classList.contains('boarding')) return;
     sfx.click();
     music.stop();
+    this.preloadRemainingAssets();
     if (this.reducedMotion) {
       this.beginPlayback();
       return;
@@ -465,6 +535,7 @@ export class ColdOpen {
     this.renderPlayingDom();
     this.syncCanvasSize();
     this.startLoop();
+    this.onPlaybackStart();
     this.rootEl.querySelector<HTMLButtonElement>('#co-btn-skip')?.focus({ preventScroll: true });
   }
 
@@ -488,19 +559,22 @@ export class ColdOpen {
     // Mount TitleScreen underneath at peak white-out with chopper crane-down active!
     this.onComplete('handoff');
 
+    // Fill the opaque canvas white once and fade via compositor-only CSS opacity (zero per-frame canvas redraws).
+    const ctx = this.ctx ?? this.canvas.getContext('2d', { alpha: false });
+    if (ctx) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#f0f9ff';
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+    this.canvas.style.opacity = '1';
+
     const fadeDur = this.reducedMotion ? 180 : 520;
     const t0 = performance.now();
     const fadeTick = (now: number) => {
       if (this.mode !== 'handoff') return;
       const u = Math.min(1, (now - t0) / fadeDur);
       const alpha = (1 - u) * (1 - u);
-      const ctx = this.canvas.getContext('2d');
-      if (ctx) {
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        ctx.fillStyle = `rgba(240, 249, 255, ${alpha.toFixed(3)})`;
-        ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-      }
+      this.canvas.style.opacity = alpha.toFixed(3);
       if (u < 1) {
         this.rafId = window.requestAnimationFrame(fadeTick);
       } else {
@@ -617,8 +691,27 @@ export class ColdOpen {
       </div>`;
     this.rootEl.appendChild(botBar);
 
+    // Cache HUD references & bar heights once instead of querying/measuring DOM every rAF tick.
+    this.topBarEl = topBar;
+    this.botBarEl = botBar;
+    this.exhibitEl = topBar.querySelector<HTMLElement>('#co-exhibit-txt');
+    this.kickerEl = botBar.querySelector<HTMLElement>('#co-cap-kicker');
+    this.capTxtEl = botBar.querySelector<HTMLElement>('#co-cap-txt');
+    this.capWrapEl = botBar.querySelector<HTMLElement>('.co-caption-wrap');
+    this.pipEls = Array.from(botBar.querySelectorAll<HTMLElement>('[data-pip]'));
+    this.pipLastRatio = this.pipEls.map(() => -1);
+    this.lastCaptionChars = -1;
+    this.lastCaptionScene = -1;
+    this.lastWrapOpacity = '';
+    this.measureLetterboxBars();
+
     this.rootEl.querySelector('#co-btn-mute')?.addEventListener('click', () => this.handleMuteToggle());
     this.rootEl.querySelector('#co-btn-skip')?.addEventListener('click', () => this.skip());
+  }
+
+  private measureLetterboxBars(): void {
+    this.topBarH = this.topBarEl?.offsetHeight || 56;
+    this.botBarH = this.botBarEl?.offsetHeight || 76;
   }
 
   private updateHudForTime(rawT: number): void {
@@ -628,30 +721,44 @@ export class ColdOpen {
       this.currentSceneIdx = idx;
       this.rootEl.dataset.scene = String(idx);
       const meta = SCENES[idx];
-      const exEl = this.rootEl.querySelector('#co-exhibit-txt');
-      const kickEl = this.rootEl.querySelector('#co-cap-kicker');
-      if (exEl) exEl.textContent = meta.exhibit;
-      if (kickEl) kickEl.textContent = meta.kicker;
+      if (this.exhibitEl) this.exhibitEl.textContent = meta.exhibit;
+      if (this.kickerEl) this.kickerEl.textContent = meta.kicker;
       this.onEnterScene(idx);
     }
 
-    // Typewriter reveal paced unhurriedly so captions read calmly alongside the artwork
+    // Typewriter reveal: only touch textContent when the visible character count actually advances.
     const typeSpan = idx === 1 || idx === 3 ? 2.85 : 2.4;
     const fullText = SCENES[idx].caption;
     const chars = this.reducedMotion ? fullText.length : Math.min(fullText.length, Math.floor((localT / typeSpan) * fullText.length) + 1);
-    const txtEl = this.rootEl.querySelector('#co-cap-txt');
-    if (txtEl) txtEl.textContent = fullText.slice(0, chars);
-    // The caption dips out and back in across each crafted transition.
-    const wrap = this.rootEl.querySelector<HTMLElement>('.co-caption-wrap');
-    const fromCut = Math.min(...CRAFTED_CUTS.map((c) => Math.abs(rawT - c)));
-    if (wrap) wrap.style.opacity = fromCut < 0.55 ? (fromCut / 0.55).toFixed(2) : '';
+    if (this.capTxtEl && (chars !== this.lastCaptionChars || idx !== this.lastCaptionScene)) {
+      this.lastCaptionChars = chars;
+      this.lastCaptionScene = idx;
+      this.capTxtEl.textContent = fullText.slice(0, chars);
+    }
 
-    // Update scene progress pips
-    this.rootEl.querySelectorAll<HTMLElement>('[data-pip]').forEach((el) => {
-      const p = Number(el.dataset.pip);
-      const pct = p < idx ? 100 : p > idx ? 0 : Math.min(100, (localT / dur) * 100);
-      el.style.width = `${pct.toFixed(1)}%`;
-    });
+    // The caption dips out and back in across each crafted transition.
+    if (this.capWrapEl) {
+      let fromCut = Infinity;
+      for (let i = 0; i < CRAFTED_CUTS.length; i++) {
+        const d = Math.abs(rawT - CRAFTED_CUTS[i]);
+        if (d < fromCut) fromCut = d;
+      }
+      const nextOp = fromCut < 0.55 ? (fromCut / 0.55).toFixed(2) : '';
+      if (nextOp !== this.lastWrapOpacity) {
+        this.lastWrapOpacity = nextOp;
+        this.capWrapEl.style.opacity = nextOp;
+      }
+    }
+
+    // Update scene progress pips via compositor-only scaleX (zero layout invalidation per frame).
+    for (let i = 0; i < this.pipEls.length; i++) {
+      const ratio = i < idx ? 1 : i > idx ? 0 : Math.min(1, Math.max(0, localT / dur));
+      const quant = Math.round(ratio * 1000) / 1000;
+      if (quant !== this.pipLastRatio[i]) {
+        this.pipLastRatio[i] = quant;
+        this.pipEls[i].style.transform = `scaleX(${quant})`;
+      }
+    }
   }
 
   // ------------------------------------------------------------------ PARTICLES & SCENE EVENTS
@@ -744,13 +851,14 @@ export class ColdOpen {
   private syncCanvasSize(): void {
     const cssW = Math.max(320, window.innerWidth);
     const cssH = Math.max(240, window.innerHeight);
-    const dpr = Math.min(2.25, Math.max(1, window.devicePixelRatio || 1));
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
     const fbW = Math.round(cssW * dpr);
     const fbH = Math.round(cssH * dpr);
     if (this.canvas.width !== fbW || this.canvas.height !== fbH) {
       this.canvas.width = fbW;
       this.canvas.height = fbH;
     }
+    if (this.mode === 'playing') this.measureLetterboxBars();
   }
 
   private startLoop(): void {
@@ -790,11 +898,11 @@ export class ColdOpen {
    * waves), calm and clear: no rain, lightning, flare or ship.
    */
   private drawGateBackdrop(t: number, dt: number): void {
-    const ctx = this.canvas.getContext('2d');
+    const ctx = this.ctx ?? (this.ctx = this.canvas.getContext('2d', { alpha: false }));
     if (!ctx) return;
     const w = this.canvas.width;
     const h = this.canvas.height;
-    const dpr = Math.min(2.25, Math.max(1, window.devicePixelRatio || 1));
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
     const cssW = w / dpr;
     const cssH = h / dpr;
     // The painted scene is 1376 x 768, fitted to the window's height with the sea along the bottom edge.
@@ -813,7 +921,7 @@ export class ColdOpen {
   }
 
   private drawPlayingScene(rawT: number, dt: number): void {
-    const ctx = this.canvas.getContext('2d');
+    const ctx = this.ctx ?? (this.ctx = this.canvas.getContext('2d', { alpha: false }));
     if (!ctx) return;
 
     const t = Math.max(0, rawT);
@@ -825,11 +933,9 @@ export class ColdOpen {
     ctx.fillStyle = '#030712';
     ctx.fillRect(0, 0, fbW, fbH);
 
-    // Frame the 1376x768 cinema canvas inside the aperture between the top and bottom letterbox bars
-    const topEl = this.rootEl.querySelector<HTMLElement>('.co-bar-top');
-    const botEl = this.rootEl.querySelector<HTMLElement>('.co-bar-bottom');
-    const topPx = (topEl ? topEl.offsetHeight : 56) * dpr;
-    const botPx = (botEl ? botEl.offsetHeight : 76) * dpr;
+    // Frame the 1376x768 cinema canvas inside the aperture between the cached top and bottom letterbox bars
+    const topPx = this.topBarH * dpr;
+    const botPx = this.botBarH * dpr;
     const availH = Math.max(120, fbH - topPx - botPx);
 
     // Fitted whole inside the aperture, like a film: a wider window shows dark bars at the sides, a
@@ -4796,7 +4902,7 @@ export class ColdOpen {
     // 2b. Live Animated Chart on the Rear Bulkhead Screen, occluded by raised manager hands!
     this.drawScene3ProjectorChart(ctx, t);
     if (this.s3HandsMask) {
-      ctx.drawImage(this.s3HandsMask, 0, 0);
+      ctx.drawImage(this.s3HandsMask, S3_HANDS_X, S3_HANDS_Y);
     }
 
     // 2c. Sweeping Crimson Emergency Klaxon Cones from ceiling cage beacons

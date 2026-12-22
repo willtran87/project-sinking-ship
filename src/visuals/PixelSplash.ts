@@ -94,12 +94,15 @@ export class PixelSplash {
     const snap = (val: number) => Math.round(val / P) * P;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    const live: Drop[] = [];
-    const born: Drop[] = [];
-    for (const d of this.drops) {
+    const drops = this.drops;
+    const initialLen = drops.length;
+    let write = 0;
+    let ripplesAdded = 0;
+    for (let i = 0; i < initialLen; i++) {
+      const d = drops[i];
       if (d.delay > 0) {
         d.delay -= dt;
-        live.push(d);
+        drops[write++] = d;
         continue;
       }
       d.age += dt;
@@ -116,14 +119,15 @@ export class PixelSplash {
       if (d.age >= d.life) continue;
       // A drop falling back into the sea is gone, and leaves a little ripple spreading both ways.
       if (d.kind === 'drop' && d.vy > 0 && d.y > d.y0 + P) {
-        if (Math.random() < 0.5 && this.drops.length + born.length < MAX_DROPS) {
+        if (Math.random() < 0.5 && initialLen + ripplesAdded < MAX_DROPS) {
           for (const side of [-1, 1]) {
-            born.push({ x: d.x, y: d.y0, y0: d.y0, vx: side * (30 + Math.random() * 40) * u, vy: 0, age: 0, life: 0.35 + Math.random() * 0.2, delay: 0, size: P * 2, tint: 0, kind: 'ripple', twinkle: false });
+            drops.push({ x: d.x, y: d.y0, y0: d.y0, vx: side * (30 + Math.random() * 40) * u, vy: 0, age: 0, life: 0.35 + Math.random() * 0.2, delay: 0, size: P * 2, tint: 0, kind: 'ripple', twinkle: false });
+            ripplesAdded++;
           }
         }
         continue;
       }
-      live.push(d);
+      drops[write++] = d;
       const k = d.age / d.life;
       const fade = k < 0.65 ? 1 : 1 - (k - 0.65) / 0.35;
       const x = snap(d.x);
@@ -158,7 +162,11 @@ export class PixelSplash {
         }
       }
     }
+    // Compact any newly appended ripples down into the write slot in place (zero per-frame array GC).
+    for (let i = initialLen; i < drops.length; i++) {
+      drops[write++] = drops[i];
+    }
+    drops.length = write;
     ctx.restore();
-    this.drops = born.length ? live.concat(born) : live;
   }
 }

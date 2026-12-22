@@ -49,9 +49,26 @@ function hash01(n: number): number {
 export class HullPourEffect {
   private built: BuiltJet[] = [];
 
+  /** Pre-bake 16 looping 2x2 pixel-art frames for each of the 4 decoupled hull pour cascades (idempotent). */
+  public ensureBuilt(): void {
+    if (this.built.length > 0) return;
+    this.build();
+  }
+
+  /** Release all pre-baked offscreen frames. */
+  public dispose(): void {
+    for (const bj of this.built) {
+      for (const f of bj.frames) {
+        f.width = 0;
+        f.height = 0;
+      }
+    }
+    this.built = [];
+  }
+
   /** Pre-bake 16 looping 2x2 pixel-art frames for each of the 4 decoupled hull pour cascades. */
   public build(): void {
-    this.built = [];
+    this.dispose();
 
     JETS.forEach((jet, j) => {
       const [mx, my] = jet.mouth;

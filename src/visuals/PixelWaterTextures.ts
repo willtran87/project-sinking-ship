@@ -1,4 +1,3 @@
-
 export interface SharedPixelWaterAssets {
   cloudBankA: HTMLCanvasElement;
   cloudBankB: HTMLCanvasElement;
@@ -6,15 +5,90 @@ export interface SharedPixelWaterAssets {
   icebergsFar: HTMLCanvasElement;
   icebergsNear: HTMLCanvasElement;
   aurora: HTMLCanvasElement;
-  funnelPuffs: HTMLCanvasElement[];
-  waterCaustics: HTMLCanvasElement;
-  flotsamDuck: HTMLCanvasElement;
-  flotsamRing: HTMLCanvasElement;
-  roomWaterBody: HTMLCanvasElement;
-  waterfallChute: HTMLCanvasElement;
 }
 
 let cachedAssets: SharedPixelWaterAssets | null = null;
+let cachedFunnelPuffs: HTMLCanvasElement[] | null = null;
+
+const hexCache = new Map<string, readonly [number, number, number]>();
+
+function parseHexRgb(hex: string): readonly [number, number, number] {
+  let rgb = hexCache.get(hex);
+  if (rgb) return rgb;
+  const n = parseInt(hex.slice(1), 16);
+  rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255] as const;
+  hexCache.set(hex, rgb);
+  return rgb;
+}
+
+/**
+ * Pure pixel-art rasterizer writing directly into a flat RGBA `Uint8ClampedArray` at `scale`×
+ * resolution (zero intermediate low-res canvas, zero per-pixel `fillStyle`/`fillRect` calls).
+ * Exact `source-over` alpha compositing is preserved if a pixel is ever written more than once.
+ */
+export function rasterizePixelArt(
+  logicalW: number,
+  logicalH: number,
+  scale: number,
+  wrapX: boolean,
+  paintFn: (
+    setPx: (x: number, y: number, hex: string, alpha?: number) => void,
+    w: number,
+    h: number,
+  ) => void,
+): { width: number; height: number; data: Uint8ClampedArray } {
+  const outW = logicalW * scale;
+  const outH = logicalH * scale;
+  const data = new Uint8ClampedArray(outW * outH * 4);
+
+  paintFn(
+    (x, y, hex, alpha = 1) => {
+      const iy = Math.floor(y);
+      if (iy < 0 || iy >= logicalH) return;
+      let px = Math.floor(x);
+      if (wrapX) {
+        px = ((px % logicalW) + logicalW) % logicalW;
+      } else if (px < 0 || px >= logicalW) {
+        return;
+      }
+      if (alpha <= 0) return;
+      const aClamped = alpha >= 1 ? 1 : alpha;
+      const aByte = Math.round(aClamped * 255);
+      if (aByte <= 0) return;
+
+      const [sr, sg, sb] = parseHexRgb(hex);
+      const baseX = px * scale;
+      const baseY = iy * scale;
+
+      for (let sy = 0; sy < scale; sy++) {
+        const rowOff = (baseY + sy) * outW;
+        for (let sx = 0; sx < scale; sx++) {
+          const i = (rowOff + baseX + sx) * 4;
+          const daByte = data[i + 3];
+          if (daByte === 0 || aByte === 255) {
+            data[i] = sr;
+            data[i + 1] = sg;
+            data[i + 2] = sb;
+            data[i + 3] = aByte;
+          } else {
+            const sa = aByte / 255;
+            const da = daByte / 255;
+            const outA = sa + da * (1 - sa);
+            const inv = 1 / outA;
+            data[i] = Math.round((sr * sa + data[i] * da * (1 - sa)) * inv);
+            data[i + 1] = Math.round((sg * sa + data[i + 1] * da * (1 - sa)) * inv);
+            data[i + 2] = Math.round((sb * sa + data[i + 2] * da * (1 - sa)) * inv);
+            data[i + 3] = Math.round(outA * 255);
+          }
+        }
+      }
+    },
+    logicalW,
+    logicalH,
+  );
+
+  return { width: outW, height: outH, data };
+}
 
 function createPixelArtCanvas(
   logicalW: number,
@@ -27,36 +101,14 @@ function createPixelArtCanvas(
     h: number,
   ) => void,
 ): HTMLCanvasElement {
-  const low = document.createElement('canvas');
-  low.width = logicalW;
-  low.height = logicalH;
-  const lctx = low.getContext('2d')!;
-  lctx.imageSmoothingEnabled = false;
-
-  paintFn(
-    (x, y, hex, alpha = 1) => {
-      if (y < 0 || y >= logicalH) return;
-      let px = x;
-      if (wrapX) {
-        px = ((x % logicalW) + logicalW) % logicalW;
-      } else if (x < 0 || x >= logicalW) {
-        return;
-      }
-      lctx.globalAlpha = alpha;
-      lctx.fillStyle = hex;
-      lctx.fillRect(px, y, 1, 1);
-    },
-    logicalW,
-    logicalH,
-  );
-  lctx.globalAlpha = 1;
-
+  const { width, height, data } = rasterizePixelArt(logicalW, logicalH, scale, wrapX, paintFn);
   const out = document.createElement('canvas');
-  out.width = logicalW * scale;
-  out.height = logicalH * scale;
+  out.width = width;
+  out.height = height;
   const octx = out.getContext('2d')!;
-  octx.imageSmoothingEnabled = false;
-  octx.drawImage(low, 0, 0, out.width, out.height);
+  const imgData = octx.createImageData(width, height);
+  imgData.data.set(data);
+  octx.putImageData(imgData, 0, 0);
   return out;
 }
 
@@ -80,39 +132,43 @@ function buildAsymmetricCloudSprite(
   moonFromRight: boolean,
 ): HTMLCanvasElement {
   return createPixelArtCanvas(logicalW, logicalH, 2, false, (setPx, w, h) => {
-    const densityAt = (px: number, py: number): number => {
-      let maxD = -1;
-      for (const pf of puffs) {
-        const dx = px - pf.cx;
-        const dy = py - pf.cy;
-        const norm = Math.sqrt((dx * dx) / (pf.rx * pf.rx) + (dy * dy) / (pf.ry * pf.ry));
+    // Precompute density grid once per cloud instead of re-evaluating 5× per pixel.
+    const grid = new Float32Array(w * h);
+    const invRx2 = puffs.map((p) => 1 / (p.rx * p.rx));
+    const invRy2 = puffs.map((p) => 1 / (p.ry * p.ry));
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      const basePenalty = y > flatBaseY ? (y - flatBaseY) * 0.18 : 0;
+      for (let x = 0; x < w; x++) {
+        let maxD = -1;
         const billow =
-          Math.sin(px * 0.14 + py * 0.09) * 0.04 + Math.cos(px * 0.27 - py * 0.12) * 0.025;
-        const d = 1 - norm + billow;
-        if (d > maxD) maxD = d;
+          Math.sin(x * 0.14 + y * 0.09) * 0.04 + Math.cos(x * 0.27 - y * 0.12) * 0.025;
+        for (let k = 0; k < puffs.length; k++) {
+          const pf = puffs[k];
+          const dx = x - pf.cx;
+          const dy = y - pf.cy;
+          const d = 1 - Math.sqrt(dx * dx * invRx2[k] + dy * dy * invRy2[k]) + billow;
+          if (d > maxD) maxD = d;
+        }
+        if (basePenalty > 0) maxD -= basePenalty;
+        const edgeDist = Math.min(x, w - 1 - x);
+        if (edgeDist < 18) maxD -= (18 - edgeDist) * 0.06;
+        grid[row + x] = maxD;
       }
-      if (py > flatBaseY) {
-        maxD -= (py - flatBaseY) * 0.18;
-      }
-      // Taper outer horizontal tips cleanly to zero
-      const edgeDist = Math.min(px, w - 1 - px);
-      if (edgeDist < 18) {
-        maxD -= (18 - edgeDist) * 0.06;
-      }
-      return maxD;
-    };
+    }
 
     const lightDx = moonFromRight ? 2 : -2;
 
     for (let y = 2; y < h - 2; y++) {
+      const row = y * w;
       for (let x = 2; x < w - 2; x++) {
-        const d = densityAt(x, y);
+        const d = grid[row + x];
         if (d <= 0) continue;
 
-        const dAbove1 = densityAt(x, y - 1);
-        const dAbove2 = densityAt(x, y - 2);
-        const dMoonSide = densityAt(x + lightDx, y - 1);
-        const dBelow = densityAt(x, y + 2);
+        const dAbove1 = grid[(y - 1) * w + x];
+        const dAbove2 = grid[(y - 2) * w + x];
+        const dMoonSide = grid[(y - 1) * w + x + lightDx];
+        const dBelow = grid[(y + 2) * w + x];
 
         if (dAbove1 <= 0 || (dMoonSide <= 0 && y < flatBaseY - 4)) {
           setPx(x, y, y < flatBaseY - 14 ? '#e0f2fe' : '#bae6fd', 0.92);
@@ -328,21 +384,26 @@ function buildFunnelSteamPuffs(): HTMLCanvasElement[] {
 
   return specs.map((sp, stageIdx) =>
     createPixelArtCanvas(sp.size, sp.size, 2, false, (setPx, w, h) => {
-      const density = (px: number, py: number): number => {
-        let best = -1;
-        for (const b of sp.blobs) {
-          const d = 1 - Math.hypot(px - b.x, py - b.y) / b.r;
-          if (d > best) best = d;
+      const grid = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) {
+        const row = y * w;
+        for (let x = 0; x < w; x++) {
+          let best = -1;
+          for (const b of sp.blobs) {
+            const d = 1 - Math.hypot(x - b.x, y - b.y) / b.r;
+            if (d > best) best = d;
+          }
+          grid[row + x] = best;
         }
-        return best;
-      };
+      }
       const baseAlpha = 0.88 - stageIdx * 0.13;
       for (let y = 1; y < h - 1; y++) {
+        const row = y * w;
         for (let x = 1; x < w - 1; x++) {
-          const d = density(x, y);
+          const d = grid[row + x];
           if (d <= 0) continue;
-          const dTopRight = density(x + 1, y - 1);
-          const dBotLeft = density(x - 1, y + 1);
+          const dTopRight = grid[(y - 1) * w + x + 1];
+          const dBotLeft = grid[(y + 1) * w + x - 1];
           if (dTopRight <= 0.02) {
             setPx(x, y, '#e2e8f0', baseAlpha);
           } else if (dTopRight <= 0.22) {
@@ -358,143 +419,7 @@ function buildFunnelSteamPuffs(): HTMLCanvasElement[] {
   );
 }
 
-/**
- * Translucent Underwater Pixel Caustic Web Tile (`192 x 128`):
- * Projects shimmering submerged light cells inside flooded compartments!
- */
-function buildWaterCausticsTile(): HTMLCanvasElement {
-  return createPixelArtCanvas(96, 64, 2, true, (setPx, w, h) => {
-    for (let y = 0; y < h; y++) {
-      const ay = (y / h) * Math.PI * 2;
-      for (let x = 0; x < w; x++) {
-        const ax = (x / w) * Math.PI * 2;
-        const c1 = Math.sin(ax * 2 + Math.sin(ay * 2) * 0.85);
-        const c2 = Math.cos(ay * 2 - Math.cos(ax * 3) * 0.75);
-        const ridge = 1 - Math.abs(c1 + c2) * 0.85;
-        if (ridge > 0.76) {
-          setPx(x, y, '#e0f2fe', 0.34);
-        } else if (ridge > 0.56) {
-          setPx(x, y, '#7dd3fc', 0.2);
-        }
-      }
-    }
-  });
-}
-
-function buildFlotsamRubberDuck(): HTMLCanvasElement {
-  const rows = [
-    '......................',
-    '........KKKK..........',
-    '.......KYYYYK.........',
-    '......KYYYYYYK........',
-    '......KYYKWKYYKKK.....',
-    '......KYYYYYYKOOOK....',
-    '.......KYYYYYKOOOK....',
-    '....KKKKYYYYYKKKK.....',
-    '...KYYYYYYYYYYYYK.....',
-    '..KYYYYGYYYYGYYYYK....',
-    '..KYYYGGGYYGGGYYYK....',
-    '..KYYYYGGGGGGYYYYK....',
-    '...KYYYYYYYYYYYYK.....',
-    '....KKKKKKKKKKKK......',
-    '...CCCCCCCCCCCCCC.....',
-    '......................',
-  ];
-  const pal: Record<string, string> = {
-    K: '#070b16',
-    Y: '#facc15',
-    G: '#eab308',
-    W: '#f8fafc',
-    O: '#f97316',
-    C: '#7dd3fc',
-  };
-  return createPixelArtCanvas(22, rows.length, 2, false, (setPx) => {
-    for (let y = 0; y < rows.length; y++) {
-      for (let x = 0; x < rows[y].length; x++) {
-        const ch = rows[y][x];
-        if (pal[ch]) setPx(x, y, pal[ch], ch === 'C' ? 0.75 : 1);
-      }
-    }
-  });
-}
-
-function buildFlotsamLifeRing(): HTMLCanvasElement {
-  const rows = [
-    '..........................',
-    '......KKKKKKKKKKKKKK......',
-    '....KKWWWWOOOOOOWWWWKK....',
-    '...KWWWWWOOOOOOOOOWWWWK...',
-    '..KWWWKKKKKKKKKKKKKKWWWK..',
-    '..KOOOK............KOOOK..',
-    '..KOOOK............KOOOK..',
-    '...KWWKKKKKKKKKKKKKKWWK...',
-    '....KKWWWWOOOOOOWWWWKK....',
-    '......KKKKKKKKKKKKKK......',
-    '....CCCCCCCCCCCCCCCCCC....',
-    '..........................',
-  ];
-  const pal: Record<string, string> = {
-    K: '#070b16',
-    W: '#f8fafc',
-    O: '#f97316',
-    C: '#bae6fd',
-  };
-  return createPixelArtCanvas(26, rows.length, 2, false, (setPx) => {
-    for (let y = 0; y < rows.length; y++) {
-      for (let x = 0; x < rows[y].length; x++) {
-        const ch = rows[y][x];
-        if (pal[ch]) setPx(x, y, pal[ch], ch === 'C' ? 0.78 : 1);
-      }
-    }
-  });
-}
-
-function buildRoomWaterBodyTile(): HTMLCanvasElement {
-  return createPixelArtCanvas(96, 64, 2, true, (setPx, w, h) => {
-    for (let y = 0; y < h; y++) {
-      const vFrac = y / Math.max(1, h - 1);
-      for (let x = 0; x < w; x++) {
-        const angX = (x / w) * Math.PI * 2;
-        const angY = (y / h) * Math.PI * 2;
-        const swellLight =
-          Math.sin(angX + Math.sin(angY) * 0.75) * 0.52 +
-          Math.cos(angY - angX * 2) * 0.34;
-
-        const shade = 1 - vFrac * 0.74 + swellLight * 0.24;
-        let col: string;
-        if (shade > 0.88) col = '#38bdf8';
-        else if (shade > 0.66) col = '#0284c7';
-        else if (shade > 0.44) col = '#0369a1';
-        else if (shade > 0.22) col = '#075985';
-        else col = '#0c4a6e';
-
-        setPx(x, y, col, 0.62);
-      }
-    }
-  });
-}
-
-function buildWaterfallChuteTile(): HTMLCanvasElement {
-  return createPixelArtCanvas(28, 64, 2, true, (setPx, w, h) => {
-    for (let y = 0; y < h; y++) {
-      const angY = (y / h) * Math.PI * 2;
-      for (let x = 3; x < w - 3; x++) {
-        const centerFactor = 1 - Math.abs(x - w * 0.5) / (w * 0.5 - 3);
-        const ribbon = Math.sin((x - 3) * 0.65 + angY * 2) * 0.5 + centerFactor * 0.6;
-        if (ribbon > 0.78) {
-          setPx(x, y, '#f0fdfa', 0.9);
-        } else if (ribbon > 0.46) {
-          setPx(x, y, '#67e8f9', 0.82);
-        } else if (ribbon > 0.16) {
-          setPx(x, y, '#0284c7', 0.72);
-        } else {
-          setPx(x, y, '#075985', 0.48);
-        }
-      }
-    }
-  });
-}
-
+/** Shared procedural night-sky backdrop sprites (built once on first demand). */
 export function getSharedPixelWaterAssets(): SharedPixelWaterAssets {
   if (cachedAssets) return cachedAssets;
   cachedAssets = {
@@ -537,12 +462,30 @@ export function getSharedPixelWaterAssets(): SharedPixelWaterAssets {
     icebergsFar: buildIcebergLayerTile('far'),
     icebergsNear: buildIcebergLayerTile('near'),
     aurora: buildAuroraRibbonTile(),
-    funnelPuffs: buildFunnelSteamPuffs(),
-    waterCaustics: buildWaterCausticsTile(),
-    flotsamDuck: buildFlotsamRubberDuck(),
-    flotsamRing: buildFlotsamLifeRing(),
-    roomWaterBody: buildRoomWaterBodyTile(),
-    waterfallChute: buildWaterfallChuteTile(),
   };
   return cachedAssets;
+}
+
+/** Lazily built funnel steam puffs (only needed on the Title Screen). */
+export function getSharedFunnelPuffs(): HTMLCanvasElement[] {
+  if (!cachedFunnelPuffs) cachedFunnelPuffs = buildFunnelSteamPuffs();
+  return cachedFunnelPuffs;
+}
+
+/** Release all cached offscreen procedural canvases (for clean teardown/tests). */
+export function disposeSharedPixelWaterAssets(): void {
+  if (cachedAssets) {
+    for (const canvas of Object.values(cachedAssets)) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    cachedAssets = null;
+  }
+  if (cachedFunnelPuffs) {
+    for (const canvas of cachedFunnelPuffs) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    cachedFunnelPuffs = null;
+  }
 }

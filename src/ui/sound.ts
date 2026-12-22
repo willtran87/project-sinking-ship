@@ -1,11 +1,27 @@
 /** Tiny synthesised sound effects: no audio files. */
 let ctx: AudioContext | null = null;
 let muted = localStorage.getItem('ss_pfl_muted') === '1';
+let visBound = false;
+
+function bindAudioVisibility(): void {
+  if (visBound || typeof document === 'undefined') return;
+  visBound = true;
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.hidden) {
+      if (ctx.state === 'running') void ctx.suspend();
+    } else if (!muted && ctx.state === 'suspended') {
+      void ctx.resume();
+    }
+  });
+}
 
 function audio(): AudioContext | null {
   if (muted) return null;
+  if (typeof document !== 'undefined' && document.hidden) return null;
   try {
     ctx ??= new AudioContext();
+    bindAudioVisibility();
     if (ctx.state === 'suspended') void ctx.resume();
     return ctx;
   } catch {

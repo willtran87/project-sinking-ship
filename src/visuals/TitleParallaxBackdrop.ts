@@ -17,6 +17,213 @@ export interface TitleParallaxTransform {
 }
 
 /**
+ * Process-wide cache for the ocean wave sheets, crest lookup table, and static pre-rendered
+ * sky/glow sprites. Previously each `TitleParallaxBackdrop` instance (Gate, Title, Voyage, End)
+ * loaded its own 5 images and ran its own 1376x260 `getImageData` crest scan.
+ */
+interface SharedBackdropArt {
+  horizonWaveImg: HTMLImageElement;
+  midWaveImg: HTMLImageElement;
+  foreWaveImg: HTMLImageElement;
+  sternSurfImg: HTMLImageElement;
+  bowSurfImg: HTMLImageElement;
+  horizonLoaded: boolean;
+  midLoaded: boolean;
+  foreLoaded: boolean;
+  sternSurfLoaded: boolean;
+  bowSurfLoaded: boolean;
+  midCrestY: Uint16Array | null;
+  sternRoller: HTMLCanvasElement | null;
+  moonSprite: HTMLCanvasElement | null;
+  moonPathGlow: HTMLCanvasElement | null;
+  portholeGlow: HTMLCanvasElement | null;
+}
+
+let sharedArt: SharedBackdropArt | null = null;
+let sharedInitCount = 0;
+const skyGradCache = new WeakMap<CanvasRenderingContext2D, CanvasGradient>();
+
+function buildMidCrestProfile(midWaveImg: HTMLImageElement): Uint16Array | null {
+  const iw = midWaveImg.naturalWidth || 1376;
+  const ih = midWaveImg.naturalHeight || 260;
+  const c = document.createElement('canvas');
+  c.width = iw;
+  c.height = ih;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  if (!g) return null;
+  g.drawImage(midWaveImg, 0, 0);
+  const d = g.getImageData(0, 0, iw, ih).data;
+  const prof = new Uint16Array(iw);
+  for (let x = 0; x < iw; x++) {
+    let top = ih;
+    for (let y = 0; y < ih; y++) {
+      if (d[(y * iw + x) * 4 + 3] > 128) {
+        top = y;
+        break;
+      }
+    }
+    prof[x] = top;
+  }
+  // Immediately release temporary backing store.
+  c.width = 0;
+  c.height = 0;
+  return prof;
+}
+
+function buildMoonSprite(): HTMLCanvasElement {
+  const size = 200;
+  const cx = 100;
+  const cy = 100;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+
+  const halo = ctx.createRadialGradient(cx, cy, 12, cx, cy, 98);
+  halo.addColorStop(0, 'rgba(224, 242, 254, 0.32)');
+  halo.addColorStop(0.45, 'rgba(56, 189, 248, 0.11)');
+  halo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, size, size);
+
+  const R = 36;
+  for (let dy = -R; dy <= R; dy += 2) {
+    for (let dx = -R; dx <= R; dx += 2) {
+      const distSq = dx * dx + dy * dy;
+      if (distSq > R * R) continue;
+      const cutDx = dx - 14;
+      const cutDy = dy + 4;
+      const inShadow = cutDx * cutDx + cutDy * cutDy < 31 * 31;
+      if (inShadow) {
+        ctx.fillStyle = 'rgba(15, 32, 68, 0.52)';
+        ctx.fillRect(cx + dx, cy + dy, 2, 2);
+      } else {
+        const edge = distSq > (R - 5) * (R - 5);
+        const innerRim = cutDx * cutDx + cutDy * cutDy < 34 * 34;
+        ctx.fillStyle = edge || innerRim ? '#f8fafc' : '#bae6fd';
+        ctx.fillRect(cx + dx, cy + dy, 2, 2);
+      }
+    }
+  }
+  return c;
+}
+
+function buildMoonPathGlow(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 310;
+  c.height = 95;
+  const ctx = c.getContext('2d')!;
+  const glow = ctx.createRadialGradient(155, 28, 6, 155, 34, 150);
+  glow.addColorStop(0, 'rgba(186, 230, 253, 0.22)');
+  glow.addColorStop(0.55, 'rgba(56, 189, 248, 0.08)');
+  glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 310, 95);
+  return c;
+}
+
+function buildPortholeGlow(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 20;
+  const ctx = c.getContext('2d')!;
+  const grad = ctx.createRadialGradient(16, 9, 1, 16, 10, 16);
+  grad.addColorStop(0, 'rgba(254, 240, 138, 1)');
+  grad.addColorStop(0.6, 'rgba(250, 204, 21, 0.4)');
+  grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 32, 20);
+  return c;
+}
+
+function getSharedBackdropArt(): SharedBackdropArt {
+  if (sharedArt) return sharedArt;
+  sharedInitCount++;
+
+  const horizonWaveImg = new Image();
+  const midWaveImg = new Image();
+  const foreWaveImg = new Image();
+  const sternSurfImg = new Image();
+  const bowSurfImg = new Image();
+
+  const art: SharedBackdropArt = {
+    horizonWaveImg,
+    midWaveImg,
+    foreWaveImg,
+    sternSurfImg,
+    bowSurfImg,
+    horizonLoaded: false,
+    midLoaded: false,
+    foreLoaded: false,
+    sternSurfLoaded: false,
+    bowSurfLoaded: false,
+    midCrestY: null,
+    sternRoller: null,
+    moonSprite: null,
+    moonPathGlow: null,
+    portholeGlow: null,
+  };
+
+  horizonWaveImg.onload = () => {
+    art.horizonLoaded = true;
+  };
+  horizonWaveImg.src = 'assets/world/ocean_layer_horizon.png';
+
+  midWaveImg.onload = () => {
+    art.midLoaded = true;
+    art.midCrestY = buildMidCrestProfile(midWaveImg);
+  };
+  midWaveImg.src = 'assets/world/ocean_layer_mid.png';
+
+  foreWaveImg.onload = () => {
+    art.foreLoaded = true;
+  };
+  foreWaveImg.src = 'assets/world/ocean_layer_fore.png';
+
+  sternSurfImg.onload = () => {
+    art.sternSurfLoaded = true;
+  };
+  sternSurfImg.src = 'assets/sprites/fx_surf_stern.webp';
+
+  bowSurfImg.onload = () => {
+    art.bowSurfLoaded = true;
+  };
+  bowSurfImg.src = 'assets/sprites/fx_surf_bow.webp';
+
+  sharedArt = art;
+  return art;
+}
+
+/** Diagnostic counter for tests verifying shared ocean asset deduplication. */
+export function getSharedBackdropInitCount(): number {
+  return sharedInitCount;
+}
+
+/** Dispose cached offscreen sprites and reset shared backdrop state. */
+export function disposeSharedBackdropAssets(): void {
+  if (!sharedArt) return;
+  for (const c of [sharedArt.sternRoller, sharedArt.moonSprite, sharedArt.moonPathGlow, sharedArt.portholeGlow]) {
+    if (c) {
+      c.width = 0;
+      c.height = 0;
+    }
+  }
+  sharedArt = null;
+}
+
+function getSkyGradient(ctx: CanvasRenderingContext2D): CanvasGradient {
+  let g = skyGradCache.get(ctx);
+  if (!g) {
+    g = ctx.createLinearGradient(0, -40, 0, 460);
+    g.addColorStop(0, '#04081c');
+    g.addColorStop(0.52, '#071130');
+    g.addColorStop(1, '#0a1c44');
+    skyGradCache.set(ctx, g);
+  }
+  return g;
+}
+
+/**
  * Multi-Plane Painterly High-Resolution Pixel-Art Parallax Stage for TitleScreen:
  * - Sculpted Arctic night sky, crescent moon, silk aurora ribbons, silver-lined storm clouds & glaciers
  * - Broken silver-cyan moonlight reflection path ("Moon-Path") across horizon & mid swells
@@ -28,52 +235,10 @@ export class TitleParallaxBackdrop {
   private smoothPtrY = 0;
   private targetPtrX = 0;
   private targetPtrY = 0;
-
-  private horizonWaveImg: HTMLImageElement;
-  private midWaveImg: HTMLImageElement;
-  private foreWaveImg: HTMLImageElement;
-  private sternSurfImg: HTMLImageElement;
-  private bowSurfImg: HTMLImageElement;
-
-  private horizonLoaded = false;
-  private midLoaded = false;
-  private foreLoaded = false;
-  private sternSurfLoaded = false;
-  private bowSurfLoaded = false;
-  /** First opaque y-row (0..259) for each x-column of `ocean_layer_mid.png` so distant hull surf rides the exact painted crest. */
-  private midCrestY: Uint16Array | null = null;
+  private art: SharedBackdropArt;
 
   constructor() {
-    this.horizonWaveImg = new Image();
-    this.horizonWaveImg.src = 'assets/world/ocean_layer_horizon.png';
-    this.horizonWaveImg.onload = () => {
-      this.horizonLoaded = true;
-    };
-
-    this.midWaveImg = new Image();
-    this.midWaveImg.src = 'assets/world/ocean_layer_mid.png';
-    this.midWaveImg.onload = () => {
-      this.midLoaded = true;
-      this.buildMidCrestProfile();
-    };
-
-    this.foreWaveImg = new Image();
-    this.foreWaveImg.src = 'assets/world/ocean_layer_fore.png';
-    this.foreWaveImg.onload = () => {
-      this.foreLoaded = true;
-    };
-
-    this.sternSurfImg = new Image();
-    this.sternSurfImg.src = 'assets/sprites/fx_surf_stern.png';
-    this.sternSurfImg.onload = () => {
-      this.sternSurfLoaded = true;
-    };
-
-    this.bowSurfImg = new Image();
-    this.bowSurfImg.src = 'assets/sprites/fx_surf_bow.png';
-    this.bowSurfImg.onload = () => {
-      this.bowSurfLoaded = true;
-    };
+    this.art = getSharedBackdropArt();
   }
 
   /** The distress flare. On for the title; the voyage and end screens turn it off. */
@@ -134,30 +299,6 @@ export class TitleParallaxBackdrop {
     };
   }
 
-  private buildMidCrestProfile(): void {
-    const iw = this.midWaveImg.naturalWidth || 1376;
-    const ih = this.midWaveImg.naturalHeight || 260;
-    const c = document.createElement('canvas');
-    c.width = iw;
-    c.height = ih;
-    const g = c.getContext('2d');
-    if (!g) return;
-    g.drawImage(this.midWaveImg, 0, 0);
-    const d = g.getImageData(0, 0, iw, ih).data;
-    const prof = new Uint16Array(iw);
-    for (let x = 0; x < iw; x++) {
-      let top = ih;
-      for (let y = 0; y < ih; y++) {
-        if (d[(y * iw + x) * 4 + 3] > 128) {
-          top = y;
-          break;
-        }
-      }
-      prof[x] = top;
-    }
-    this.midCrestY = prof;
-  }
-
   public drawBackgroundAndBehindShipOcean(
     ctx: CanvasRenderingContext2D,
     t: number,
@@ -165,14 +306,11 @@ export class TitleParallaxBackdrop {
     includeMidSwells = true,
   ): void {
     const assets = getSharedPixelWaterAssets();
+    const art = this.art;
     const { pxBase, pyBase } = tr;
 
-    // 1. Deep Arctic Night Sky Gradient + Occasional Distant Sheet-Lightning Rim Glow
-    const skyGrad = ctx.createLinearGradient(0, -40, 0, 460);
-    skyGrad.addColorStop(0, '#04081c');
-    skyGrad.addColorStop(0.52, '#071130');
-    skyGrad.addColorStop(1, '#0a1c44');
-    ctx.fillStyle = skyGrad;
+    // 1. Deep Arctic Night Sky Gradient (cached per canvas context) + Occasional Sheet-Lightning Rim Glow
+    ctx.fillStyle = getSkyGradient(ctx);
     ctx.fillRect(this.minX, this.skyTop, this.maxX - this.minX, 470 - this.skyTop);
 
     // Subtle distant storm sheet-lightning pulse behind horizon clouds every ~16s
@@ -204,7 +342,9 @@ export class TitleParallaxBackdrop {
       const sx = ((i * 197 + 44) % starSpanX) + this.minX + p0x;
       const sy = ((i * 59 + 18) % starSpanY) + this.skyTop + p0y;
       // Keep stars clear of the moon's dark inner shadow disc!
-      if (Math.hypot(sx - moonX, sy - moonY) < 42) continue;
+      const dxm = sx - moonX;
+      const dym = sy - moonY;
+      if (dxm * dxm + dym * dym < 42 * 42) continue;
       const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * (1.35 + (i % 5) * 0.38) + i * 1.7));
       ctx.fillStyle =
         i % 4 === 0
@@ -303,8 +443,8 @@ export class TitleParallaxBackdrop {
       80 - t * 1.4 + pxBase * 0.32,
     );
 
-    if (this.horizonLoaded) {
-      this.drawOrbitalWavePlane(ctx, this.horizonWaveImg, {
+    if (art.horizonLoaded) {
+      this.drawOrbitalWavePlane(ctx, art.horizonWaveImg, {
         baseY: horizonY - 4,
         drawH: 192,
         scrollX: -t * 6.5 + pxBase * 0.38,
@@ -340,12 +480,13 @@ export class TitleParallaxBackdrop {
    * on Title/Defeat, or *in front of* the distant horizon ship on Victory so rolling painted waves swallow her naturally.
    */
   public drawMidOceanSwells(ctx: CanvasRenderingContext2D, t: number, tr: TitleParallaxTransform): void {
-    if (!this.midLoaded) return;
+    const art = this.art;
+    if (!art.midLoaded) return;
     const { pxBase, pyBase } = tr;
     const horizonY = Math.round(426 + pyBase * 0.34);
     const moonX = 686 + Math.round(pxBase * 0.08);
 
-    this.drawOrbitalWavePlane(ctx, this.midWaveImg, {
+    this.drawOrbitalWavePlane(ctx, art.midWaveImg, {
       baseY: horizonY + 50,
       drawH: 256,
       scrollX: -t * 13.5 + pxBase * 0.56,
@@ -362,24 +503,25 @@ export class TitleParallaxBackdrop {
 
   /** Exact scene-space Y of the upper `ocean_layer_mid.png` painted wave crest at `worldX`. */
   public getUpperMidWaveSurfaceY(worldX: number, t: number, tr: TitleParallaxTransform): number {
+    const art = this.art;
     const horizonY = Math.round(426 + tr.pyBase * 0.34);
     const baseY = horizonY + 50;
-    const iw = this.midWaveImg.naturalWidth || 1376;
-    const ih = this.midWaveImg.naturalHeight || 260;
+    const iw = art.midWaveImg.naturalWidth || 1376;
+    const ih = art.midWaveImg.naturalHeight || 260;
     const orbX = Math.cos(t * 1.65 + 0.9) * 4.5;
     const orbY = Math.sin(t * 1.65 + 0.9) * 2.8;
     const wrappedX = ((Math.round(-t * 13.5 + tr.pxBase * 0.56 + orbX) % iw) + iw) % iw;
     const destY = Math.round(baseY + orbY);
-    if (!this.midCrestY || this.midCrestY.length !== iw) {
+    if (!art.midCrestY || art.midCrestY.length !== iw) {
       return destY + 34;
     }
     const imgX = (((Math.round(worldX) - wrappedX) % iw) + iw) % iw;
-    return destY + Math.round((this.midCrestY[imgX] * 256) / ih);
+    return destY + Math.round((art.midCrestY[imgX] * 256) / ih);
   }
 
   /** The lower of the two mid-ocean swell planes behind the ship. */
   private drawLowerSwell(ctx: CanvasRenderingContext2D, t: number, horizonY: number, pxBase: number): void {
-    this.drawOrbitalWavePlane(ctx, this.midWaveImg, {
+    this.drawOrbitalWavePlane(ctx, this.art.midWaveImg, {
       baseY: horizonY + 124,
       drawH: 262,
       scrollX: 688 + t * 18.5 + pxBase * 0.72,
@@ -396,7 +538,7 @@ export class TitleParallaxBackdrop {
    * Laid over a flooding ship's rooms.
    */
   public drawFloodSwell(ctx: CanvasRenderingContext2D, t: number, tr: TitleParallaxTransform): void {
-    if (this.midLoaded) this.drawLowerSwell(ctx, t, Math.round(426 + tr.pyBase * 0.34), tr.pxBase);
+    if (this.art.midLoaded) this.drawLowerSwell(ctx, t, Math.round(426 + tr.pyBase * 0.34), tr.pxBase);
   }
 
   /**
@@ -468,19 +610,17 @@ export class TitleParallaxBackdrop {
     ctx.restore();
   }
 
-  /** One painted breaker cut from the foreground wave art, with its sides feathered out. */
-  private sternRoller: HTMLCanvasElement | null = null;
-
   private buildSternRoller(): HTMLCanvasElement {
+    const foreWaveImg = this.art.foreWaveImg;
     const sx = 150;
     const sw = 540;
-    const sh = this.foreWaveImg.naturalHeight || 256;
+    const sh = foreWaveImg.naturalHeight || 256;
     const c = document.createElement('canvas');
     c.width = sw;
     c.height = sh;
     const g = c.getContext('2d')!;
     g.imageSmoothingEnabled = false;
-    g.drawImage(this.foreWaveImg, sx, 0, sw, sh, 0, 0, sw, sh);
+    g.drawImage(foreWaveImg, sx, 0, sw, sh, 0, 0, sw, sh);
     // Fade both sides to nothing so the breaker has no cut edges.
     const fade = g.createLinearGradient(0, 0, sw, 0);
     fade.addColorStop(0, 'rgba(0,0,0,0)');
@@ -500,13 +640,14 @@ export class TitleParallaxBackdrop {
    * foreground wave planes drawn afterwards cover their lower halves.
    */
   private drawSternSwell(ctx: CanvasRenderingContext2D, t: number, shipOffsetX: number, shipOffsetY: number): void {
+    const art = this.art;
     const ox = shipOffsetX * 0.9;
     const oy = shipOffsetY * 0.85;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
 
     // 1. Swell: the mid-ocean texture drawn in thin columns, each slid down to follow the hull's edge.
-    if (this.midLoaded) {
+    if (art.midLoaded) {
       const surface: Array<[number, number]> = [
         [this.minX, 604],
         [-60, 548],
@@ -520,12 +661,20 @@ export class TitleParallaxBackdrop {
         [570, 676],
         [680, 740],
       ];
-      const iw = this.midWaveImg.naturalWidth || 1376;
-      const ih = this.midWaveImg.naturalHeight || 260;
+      const iw = art.midWaveImg.naturalWidth || 1376;
+      const ih = art.midWaveImg.naturalHeight || 260;
       const step = 4;
       const drift = t * 14;
       let seg = 0;
-      for (let x = surface[0][0]; x < surface[surface.length - 1][0]; x += step) {
+      const startX = surface[0][0];
+      const endX = surface[surface.length - 1][0];
+
+      // Batch the deep-water skirt beneath all columns into a single polygon fill instead of ~195 fillRect calls.
+      ctx.beginPath();
+      let startedPoly = false;
+      let lastDx = Math.round(startX + ox);
+      let maxBottom = 0;
+      for (let x = startX; x < endX; x += step) {
         while (seg < surface.length - 2 && x >= surface[seg + 1][0]) seg++;
         const [x0, y0] = surface[seg];
         const [x1, y1] = surface[seg + 1];
@@ -533,22 +682,36 @@ export class TitleParallaxBackdrop {
         const heave = Math.sin(x * 0.02 - t * 1.6) * 5 + Math.sin(x * 0.047 + t * 2.2) * 2;
         const top = Math.round(y0 + (y1 - y0) * u * u * (3 - 2 * u) + heave + oy) - 26;
         const srcX = (((Math.round(x * 0.9 + drift) % iw) + iw) % iw) & ~1;
-        ctx.drawImage(this.midWaveImg, Math.min(srcX, iw - step), 0, step, ih, Math.round(x + ox), top, step, ih + 40);
-        // Solid deep water below the texture so nothing shows through.
+        const dx = Math.round(x + ox);
+        ctx.drawImage(art.midWaveImg, Math.min(srcX, iw - step), 0, step, ih, dx, top, step, ih + 40);
+        const skirtY = top + ih + 38;
+        if (!startedPoly) {
+          ctx.moveTo(dx, skirtY);
+          startedPoly = true;
+        } else {
+          ctx.lineTo(dx, skirtY);
+        }
+        lastDx = dx + step;
+        if (skirtY + 300 > maxBottom) maxBottom = skirtY + 300;
+      }
+      if (startedPoly) {
+        ctx.lineTo(lastDx, maxBottom);
+        ctx.lineTo(Math.round(startX + ox), maxBottom);
+        ctx.closePath();
         ctx.fillStyle = '#0a2350';
-        ctx.fillRect(Math.round(x + ox), top + ih + 38, step, 300);
+        ctx.fill();
       }
     }
 
     // 2. Breaker: one painted roller curling over the stern tip, bobbing on a slow orbit.
-    if (this.foreLoaded) {
-      this.sternRoller ??= this.buildSternRoller();
+    if (art.foreLoaded) {
+      art.sternRoller ??= this.buildSternRoller();
       const scale = 1.18;
-      const w = Math.round(this.sternRoller.width * scale);
-      const h = Math.round(this.sternRoller.height * scale);
+      const w = Math.round(art.sternRoller.width * scale);
+      const h = Math.round(art.sternRoller.height * scale);
       const bx = Math.round(-96 + ox + Math.cos(t * 1.25) * 7);
       const by = Math.round(492 + oy + Math.sin(t * 1.25) * 5);
-      ctx.drawImage(this.sternRoller, bx, by, w, h);
+      ctx.drawImage(art.sternRoller, bx, by, w, h);
       ctx.fillStyle = '#0c2d63';
       ctx.fillRect(bx + 40, by + h - 2, w - 200, 120);
 
@@ -578,20 +741,17 @@ export class TitleParallaxBackdrop {
 
   /** Porthole shimmer, the stern swell and the surf cushions: everything that hugs the title ship. */
   private drawShipContact(ctx: CanvasRenderingContext2D, t: number, shipOffsetX: number, shipOffsetY: number): void {
+    const art = this.art;
 
-    // 1. Subtle Warm Golden Porthole Shimmer on the Dark Waterline Below the Hull
+    // 1. Subtle Warm Golden Porthole Shimmer on the Dark Waterline Below the Hull (cached sprite, 0 per-frame gradients)
     const portholeXs = [558, 601, 649, 707, 766, 832, 902, 1080];
+    art.portholeGlow ??= buildPortholeGlow();
     ctx.save();
     for (let i = 0; i < portholeXs.length; i++) {
       const basePx = portholeXs[i] + shipOffsetX;
       const basePy = 652 + shipOffsetY * 0.65 + (i === 7 ? -10 : 0);
-      const reflGrad = ctx.createRadialGradient(basePx, basePy + 3, 1, basePx, basePy + 4, 16);
-      const alpha = 0.18 + 0.06 * Math.sin(t * 2.8 + i * 1.3);
-      reflGrad.addColorStop(0, `rgba(254, 240, 138, ${alpha})`);
-      reflGrad.addColorStop(0.6, `rgba(250, 204, 21, ${alpha * 0.4})`);
-      reflGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
-      ctx.fillStyle = reflGrad;
-      ctx.fillRect(basePx - 16, basePy - 6, 32, 20);
+      ctx.globalAlpha = 0.18 + 0.06 * Math.sin(t * 2.8 + i * 1.3);
+      ctx.drawImage(art.portholeGlow, basePx - 16, basePy - 6);
     }
     ctx.restore();
 
@@ -601,34 +761,34 @@ export class TitleParallaxBackdrop {
     // 2. Painterly Stern & Bow Seafoam Surge Cushions Hugging the Hull Waterline
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    if (this.sternSurfLoaded) {
+    if (art.sternSurfLoaded) {
       const sw = 236;
       const sh = 96;
       const sx = Math.round(256 + shipOffsetX * 0.92 + Math.cos(t * 2.1) * 5);
       const sy = Math.round(608 + shipOffsetY * 0.85 + Math.sin(t * 2.1) * 3);
       ctx.globalAlpha = 0.9;
-      ctx.drawImage(this.sternSurfImg, sx, sy, sw, sh);
+      ctx.drawImage(art.sternSurfImg, sx, sy, sw, sh);
     }
-    if (this.bowSurfLoaded) {
+    if (art.bowSurfLoaded) {
       const bw = 278;
       const bh = 108;
       const bx = Math.round(1078 + shipOffsetX * 0.95 + Math.cos(t * 2.35 + 1.2) * 6);
       const by = Math.round(628 + shipOffsetY * 0.88 + Math.sin(t * 2.35 + 1.2) * 3.5);
       ctx.globalAlpha = 0.94;
-      ctx.drawImage(this.bowSurfImg, bx, by, bw, bh);
+      ctx.drawImage(art.bowSurfImg, bx, by, bw, bh);
     }
     ctx.restore();
-
   }
 
   /** The two rolling wave planes nearest the viewer, with sparkle on their crests. */
   private drawForegroundSea(ctx: CanvasRenderingContext2D, t: number, pxBase: number, pyBase: number): void {
+    const art = this.art;
     // 3. Secondary Foreground Atlantic Swell Plane (`ocean_layer_mid.png` at 0.96x Parallax)
     const midFgBaseY = Math.round(644 + pyBase * 0.86);
-    if (this.midLoaded) {
+    if (art.midLoaded) {
       ctx.save();
       ctx.globalAlpha = 0.92;
-      this.drawOrbitalWavePlane(ctx, this.midWaveImg, {
+      this.drawOrbitalWavePlane(ctx, art.midWaveImg, {
         baseY: midFgBaseY,
         drawH: 196,
         scrollX: 320 + t * 23 + pxBase * 0.96,
@@ -643,8 +803,8 @@ export class TitleParallaxBackdrop {
 
     // 4. Primary Foreground Curling Sapphire & Creamy-Whitecap Ocean Rollers (`ocean_layer_fore.png` at 1.24x Parallax)
     const foreBaseY = Math.round(648 + pyBase * 1.04);
-    if (this.foreLoaded) {
-      this.drawOrbitalWavePlane(ctx, this.foreWaveImg, {
+    if (art.foreLoaded) {
+      this.drawOrbitalWavePlane(ctx, art.foreWaveImg, {
         baseY: foreBaseY,
         drawH: 186,
         scrollX: -t * 31 + pxBase * 1.24,
@@ -664,14 +824,10 @@ export class TitleParallaxBackdrop {
     t: number,
     pxBase: number,
   ): void {
-    // Soft atmospheric silver-cyan horizon glow right below the crescent moon
+    // Soft atmospheric silver-cyan horizon glow right below the crescent moon (cached sprite)
     const pathX = Math.round(moonX + pxBase * 0.22);
-    const glow = ctx.createRadialGradient(pathX, horizonY + 18, 6, pathX, horizonY + 24, 150);
-    glow.addColorStop(0, 'rgba(186, 230, 253, 0.22)');
-    glow.addColorStop(0.55, 'rgba(56, 189, 248, 0.08)');
-    glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(pathX - 155, horizonY - 10, 310, 95);
+    this.art.moonPathGlow ??= buildMoonPathGlow();
+    ctx.drawImage(this.art.moonPathGlow, pathX - 155, horizonY - 10);
 
     // Perspective-widening broken 2px pixel-art silver shimmer bars on the water!
     for (let row = 0; row < 14; row++) {
@@ -763,31 +919,7 @@ export class TitleParallaxBackdrop {
   }
 
   private drawPixelCrescentMoon(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
-    const halo = ctx.createRadialGradient(cx, cy, 12, cx, cy, 98);
-    halo.addColorStop(0, 'rgba(224, 242, 254, 0.32)');
-    halo.addColorStop(0.45, 'rgba(56, 189, 248, 0.11)');
-    halo.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = halo;
-    ctx.fillRect(cx - 100, cy - 100, 200, 200);
-
-    const R = 36;
-    for (let dy = -R; dy <= R; dy += 2) {
-      for (let dx = -R; dx <= R; dx += 2) {
-        const distSq = dx * dx + dy * dy;
-        if (distSq > R * R) continue;
-        const cutDx = dx - 14;
-        const cutDy = dy + 4;
-        const inShadow = cutDx * cutDx + cutDy * cutDy < 31 * 31;
-        if (inShadow) {
-          ctx.fillStyle = 'rgba(15, 32, 68, 0.52)';
-          ctx.fillRect(cx + dx, cy + dy, 2, 2);
-        } else {
-          const edge = distSq > (R - 5) * (R - 5);
-          const innerRim = cutDx * cutDx + cutDy * cutDy < 34 * 34;
-          ctx.fillStyle = edge || innerRim ? '#f8fafc' : '#bae6fd';
-          ctx.fillRect(cx + dx, cy + dy, 2, 2);
-        }
-      }
-    }
+    this.art.moonSprite ??= buildMoonSprite();
+    ctx.drawImage(this.art.moonSprite, cx - 100, cy - 100);
   }
 }

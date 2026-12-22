@@ -90,10 +90,8 @@
   text-align: center;
   gap: 14px;
   padding: 26px 28px 22px;
-  /* Frosted glass in a brass frame: the storm shows softly through it. */
-  background: linear-gradient(180deg, rgba(14, 26, 52, 0.72) 0%, rgba(6, 12, 26, 0.84) 100%);
-  -webkit-backdrop-filter: blur(7px) saturate(1.15);
-  backdrop-filter: blur(7px) saturate(1.15);
+  /* Dark brass-framed archive plaque (no backdrop-filter over the live 60 fps canvas). */
+  background: linear-gradient(180deg, rgba(12, 22, 46, 0.88) 0%, rgba(6, 12, 26, 0.94) 100%);
   border: 2px solid #d4a13e;
   border-radius: 14px;
   box-shadow:
@@ -151,6 +149,7 @@
 }
 
 .co-board-btn {
+  position: relative;
   margin-top: 4px;
   width: 100%;
   display: inline-flex;
@@ -168,22 +167,35 @@
   cursor: pointer;
   box-shadow:
     0 5px 0 #082f49,
-    0 10px 26px rgba(14, 165, 233, 0.4),
+    0 10px 26px rgba(14, 165, 233, 0.38),
     inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+/* Fixed halo faded by opacity (compositor-only; avoids animating box-shadow every frame). */
+.co-board-btn::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    0 10px 34px rgba(56, 189, 248, 0.68),
+    0 0 22px rgba(253, 224, 71, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  opacity: 0;
   animation: coBoardGlow 2.6s ease-in-out infinite;
 }
 
-/* A slow pulse of light, so it reads as the way in. */
 @keyframes coBoardGlow {
-  0%, 100% { box-shadow: 0 5px 0 #082f49, 0 10px 26px rgba(14, 165, 233, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
-  50% { box-shadow: 0 5px 0 #082f49, 0 10px 34px rgba(56, 189, 248, 0.68), 0 0 22px rgba(253, 224, 71, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+  0%, 100% { opacity: 0.12; }
+  50% { opacity: 1; }
 }
 
 .co-board-btn:hover,
 .co-board-btn:focus-visible {
   transform: translateY(-1px);
-  filter: brightness(1.08);
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
   box-shadow:
     0 6px 0 #082f49,
     0 0 28px rgba(56, 189, 248, 0.65),
@@ -230,8 +242,8 @@
 }
 
 @keyframes coPlaqueArrive {
-  from { opacity: 0; transform: translateY(18px) scale(0.985); filter: blur(3px); }
-  to { opacity: 1; transform: none; filter: none; }
+  from { opacity: 0; transform: translateY(18px) scale(0.985); }
+  to { opacity: 1; transform: none; }
 }
 
 /* Boarding: the plaque fades and sinks away, the sea dims to black... */
@@ -241,7 +253,7 @@
 .co-overlay.boarding .co-gate-stage { animation: coFadeDown 0.95s ease-in both; }
 
 @keyframes coPlaqueLeave {
-  to { opacity: 0; transform: translateY(22px) scale(0.98); filter: blur(4px); }
+  to { opacity: 0; transform: translateY(22px) scale(0.98); }
 }
 
 @keyframes coFadeDown {
@@ -269,8 +281,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 clamp(16px, 3vw, 36px);
-  background: rgba(3, 6, 15, 0.94);
-  backdrop-filter: blur(6px);
+  background: rgba(3, 6, 15, 0.96);
 }
 
 .co-bar-top {
@@ -363,7 +374,9 @@
 
 .co-pip-fill {
   height: 100%;
-  width: 0%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
   background: var(--co-accent);
   box-shadow: 0 0 8px var(--co-ambi-glow);
   transition: background-color 0.65s ease, box-shadow 0.65s ease;
@@ -383,7 +396,8 @@
 @media (prefers-reduced-motion: reduce) {
   .co-plaque,
   .co-rec-dot,
-  .co-board-btn {
+  .co-board-btn,
+  .co-board-btn::after {
     animation: none;
   }
 }
