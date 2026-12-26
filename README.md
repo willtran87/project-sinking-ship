@@ -4,6 +4,13 @@ A ten-minute push-your-luck game. You are one of eight engineering managers on t
 
 **Play it in your browser:** https://willtran87.github.io/project-sinking-ship/
 
+![Large Leakage Model title screen showing the S.S. Synergy listing at sea with eight managers on deck and a helicopter overhead](docs/screenshots/title.jpg)
+
+| Mid-Voyage Vote | Leak Burst & Chopper |
+| :---: | :---: |
+| ![Large Leakage Model voyage screen with a medium leak in the Product Container and Vibe vs. Engineer voting](docs/screenshots/voyage.jpg) | ![Large Leakage Model burst screen with the AI Lounge flooded, ship doomed, and chopper waiting on deck for Stay or Resign](docs/screenshots/burst.jpg) |
+| *Secret vote: Vibe code for quick cash or Engineer it for good* | *A vibe-coded leak bursts, flooding the room as the one-trip chopper lands* |
+
 ## How to play
 
 Each time the game loads, a short opening is ready to play: four scenes from the S.S. Synergy's archive, from her launch day keynote to the night she starts taking on water. It waits on a calm night at sea with a quiet lullaby (once the browser allows sound, after your first click or key press). Press **▶ Press to board** (or Enter) to watch it, or skip straight to the title screen; replay it any time with **🎬 Intro**.
