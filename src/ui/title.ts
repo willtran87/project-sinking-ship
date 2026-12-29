@@ -8,6 +8,7 @@ import { isMuted, sfx, titleAudio, toggleMute } from './sound';
 import { sfx as ambience } from './SoundFX';
 import { FRAME_H, TitleSplashAnimator, titleFrame } from './TitleSplashAnimator';
 import { CREW_KEY, savedCrewSize } from './prefs';
+import { safeStorage } from './safeStorage';
 import { prefetchRoomBackgrounds } from './roomDioramas';
 
 export { savedCrewSize };
@@ -61,7 +62,7 @@ export class TitleScreen {
     private onTutorial: (id: ManagerId) => void = () => undefined,
     private onReplayIntro: () => void = () => undefined,
   ) {
-    const saved = localStorage.getItem(PICK_KEY) as ManagerId | null;
+    const saved = safeStorage.getItem(PICK_KEY) as ManagerId | null;
     this.selectedId = saved && MANAGER_IDS.includes(saved) ? saved : 'justin';
     this.animator = new TitleSplashAnimator(
       (id) => this.select(id),
@@ -156,7 +157,7 @@ export class TitleScreen {
     titleAudio.start();
     if (id === this.selectedId) return this.animator.triggerCharacterBark(id);
     this.selectedId = id;
-    localStorage.setItem(PICK_KEY, id);
+    safeStorage.setItem(PICK_KEY, id);
     if (!this.patchSelectionInPlace()) this.render();
   }
 
@@ -164,7 +165,7 @@ export class TitleScreen {
     sfx.click();
     if (n === this.crewSize) return;
     this.crewSize = n;
-    localStorage.setItem(CREW_KEY, String(n));
+    safeStorage.setItem(CREW_KEY, String(n));
     if (!this.patchCrewSizeInPlace()) this.render();
   }
 

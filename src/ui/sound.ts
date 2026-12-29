@@ -1,6 +1,8 @@
+import { safeStorage } from './safeStorage';
+
 /** Tiny synthesised sound effects: no audio files. */
 let ctx: AudioContext | null = null;
-let muted = localStorage.getItem('ss_pfl_muted') === '1';
+let muted = safeStorage.getItem('ss_pfl_muted') === '1';
 let visBound = false;
 
 function bindAudioVisibility(): void {
@@ -106,7 +108,7 @@ export function isMuted(): boolean {
 
 export function toggleMute(): boolean {
   muted = !muted;
-  localStorage.setItem('ss_pfl_muted', muted ? '1' : '0');
+  safeStorage.setItem('ss_pfl_muted', muted ? '1' : '0');
   return muted;
 }
 
