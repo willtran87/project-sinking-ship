@@ -1,10 +1,11 @@
 import { CREW_SIZES, type CrewSize } from '../core/rules';
+import { safeStorage } from './safeStorage';
 
 export const CREW_KEY = 'ss_pfl_crew';
 
 /** The crew size picked last time, or the full table. */
 export function savedCrewSize(): CrewSize {
-  const n = Number(localStorage.getItem(CREW_KEY));
+  const n = Number(safeStorage.getItem(CREW_KEY));
   return (CREW_SIZES as readonly number[]).includes(n) ? (n as CrewSize) : 8;
 }
 

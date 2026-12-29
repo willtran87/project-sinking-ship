@@ -28,6 +28,7 @@ import { isMuted, sfx, toggleMute } from './sound';
 import type { ColdOpen } from './coldOpen';
 import type { TitleScreen } from './title';
 import { savedCrewSize, shouldShowColdOpen } from './prefs';
+import { safeStorage } from './safeStorage';
 
 type Phase = 'title' | 'tutorial' | 'choose' | 'reveal' | 'watch' | 'summary' | 'final';
 
@@ -104,7 +105,7 @@ const names = (ids: ManagerId[], me: ManagerId): string =>
 
 function loadStats(): Stats {
   try {
-    return { careers: 0, wins: 0, bestK: 0, ...JSON.parse(localStorage.getItem(STATS_KEY) ?? '{}') };
+    return { careers: 0, wins: 0, bestK: 0, ...JSON.parse(safeStorage.getItem(STATS_KEY) ?? '{}') };
   } catch {
     return { careers: 0, wins: 0, bestK: 0 };
   }
@@ -157,7 +158,7 @@ export class App {
   private podiumTimer = 0;
   private chatTimer = 0;
   private lastTalker: ManagerId | null = null;
-  private coaching = !localStorage.getItem(COACH_KEY);
+  private coaching = !safeStorage.getItem(COACH_KEY);
   private coachShown = new Set<string>();
   private seedLabel = '';
   private stats = loadStats();
@@ -631,7 +632,7 @@ export class App {
     }
     if (this.coaching) {
       this.coaching = false;
-      localStorage.setItem(COACH_KEY, '1');
+      safeStorage.setItem(COACH_KEY, '1');
     }
     this.phase = 'summary';
     this.render();
@@ -663,7 +664,7 @@ export class App {
     this.stats.careers += 1;
     if (this.wonLast) this.stats.wins += 1;
     this.stats.bestK = Math.max(this.stats.bestK, total);
-    localStorage.setItem(STATS_KEY, JSON.stringify(this.stats));
+    safeStorage.setItem(STATS_KEY, JSON.stringify(this.stats));
     if (this.wonLast) sfx.port();
     this.phase = 'final';
     this.render();
